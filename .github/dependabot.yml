@@ -46,6 +46,11 @@ updates:
       interval: weekly
     commit-message:
       prefix: build
+    # A PostgreSQL major does not start on the stack's existing data until the
+    # volume is upgraded with pg_upgrade, which is done by hand.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
