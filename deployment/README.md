@@ -98,7 +98,7 @@ The apply and deploy jobs run in the **`production` environment**, which only `m
 
 ## Doppler Settings
 
-Project `crowded`, config `prd`, the only environment deployed for now (the design also has `dev` and `stg`, [ADR 0013](../docs/deliverables/adr/0013-single-azure-vm-docker-swarm-with-terraform.md#environments)). The service token in `DOPPLER_TOKEN` already identifies the project and config, so the scripts take no project or config name.
+Project `labdsof_project`, config `prd`, the only environment deployed for now (the design also has `dev` and `stg`, [ADR 0013](../docs/deliverables/adr/0013-single-azure-vm-docker-swarm-with-terraform.md#environments)). The service token in `DOPPLER_TOKEN` already identifies the project and config, so the scripts take no project or config name.
 
 | Key | Secret | Meaning |
 |---|---|---|
