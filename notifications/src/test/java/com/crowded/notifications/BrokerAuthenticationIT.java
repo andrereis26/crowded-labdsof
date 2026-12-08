@@ -2,6 +2,8 @@ package com.crowded.notifications;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.rabbitmq.client.Channel;
+import com.rabbitmq.client.Connection;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpAuthenticationException;
@@ -31,21 +33,20 @@ class BrokerAuthenticationIT extends IntegrationTest {
   }
 
   @Test
-  void refusesNotificationsPublishingAMessage() {
-    assertThatThrownBy(
-            () ->
-                rabbit.execute(
-                    channel -> {
-                      channel.confirmSelect();
-                      channel.basicPublish(
-                          "crowded.events",
-                          "notification.requested",
-                          null,
-                          "{}".getBytes(StandardCharsets.UTF_8));
-                      channel.waitForConfirmsOrDie(5_000);
-                      return null;
-                    }))
-        .hasStackTraceContaining("ACCESS_REFUSED");
+  void refusesNotificationsPublishingAMessage() throws Exception {
+    // A plain channel: Spring's cached one would replace the closed channel and hide the refusal.
+    CachingConnectionFactory connections = BROKER.connectAs(TestBroker.USERNAME, BROKER.password());
+    try (Connection connection = connections.getRabbitConnectionFactory().newConnection()) {
+      Channel channel = connection.createChannel();
+      channel.confirmSelect();
+      channel.basicPublish(
+          "crowded.events", "notification.requested", null, "{}".getBytes(StandardCharsets.UTF_8));
+
+      assertThatThrownBy(() -> channel.waitForConfirmsOrDie(5_000))
+          .hasStackTraceContaining("ACCESS_REFUSED");
+    } finally {
+      connections.destroy();
+    }
   }
 
   @Test
