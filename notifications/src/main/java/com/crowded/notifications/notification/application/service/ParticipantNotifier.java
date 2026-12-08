@@ -6,12 +6,15 @@ import com.crowded.notifications.notification.domain.exception.UnsupportedNotifi
 import com.crowded.notifications.notification.domain.model.Notification;
 import com.crowded.notifications.notification.domain.model.NotificationText;
 import com.crowded.notifications.notification.domain.model.OfficialChange;
+import com.crowded.notifications.notification.domain.model.PushDelivery;
 import com.crowded.notifications.notification.domain.model.Recipient;
 import com.crowded.notifications.notification.domain.repository.ConnectionRepository;
 import com.crowded.notifications.notification.domain.repository.NotificationAnnouncements;
 import com.crowded.notifications.notification.domain.repository.NotificationRepository;
 import com.crowded.notifications.notification.domain.repository.OfficialChangeRepository;
 import com.crowded.notifications.notification.domain.repository.OperationalAlertRepository;
+import com.crowded.notifications.notification.domain.repository.PushDeliveryRepository;
+import com.crowded.notifications.notification.domain.repository.PushDeviceRepository;
 import com.crowded.notifications.notification.domain.repository.WeatherWarningRepository;
 import com.crowded.notifications.notification.domain.service.RecipientSelector;
 import java.time.Clock;
@@ -38,6 +41,8 @@ public class ParticipantNotifier {
   private final ConnectionRepository connections;
   private final NotificationRepository notifications;
   private final NotificationAnnouncements announcements;
+  private final PushDeviceRepository devices;
+  private final PushDeliveryRepository pushes;
   private final Clock clock;
 
   ParticipantNotifier(
@@ -47,6 +52,8 @@ public class ParticipantNotifier {
       ConnectionRepository connections,
       NotificationRepository notifications,
       NotificationAnnouncements announcements,
+      PushDeviceRepository devices,
+      PushDeliveryRepository pushes,
       Clock clock) {
     this.changes = changes;
     this.alerts = alerts;
@@ -54,13 +61,16 @@ public class ParticipantNotifier {
     this.connections = connections;
     this.notifications = notifications;
     this.announcements = announcements;
+    this.devices = devices;
+    this.pushes = pushes;
     this.clock = clock;
   }
 
   /**
-   * Stores one notification per participant who wants it, in one transaction, and announces each
-   * one stored to the live streams once it commits. A notification that already existed is not
-   * announced again, so a redelivered message shows no second banner.
+   * Stores one notification per participant who wants it, in one transaction, with a push to each
+   * of their devices, and announces each one stored to the live streams once it commits. A
+   * notification that already existed is not announced or pushed again, so a redelivered message
+   * shows no second banner.
    *
    * @return how many notifications were stored; none for a request already processed
    * @throws UnsupportedNotificationTypeException for a type other than an official change, an
@@ -86,6 +96,10 @@ public class ParticipantNotifier {
               text.apply(recipient),
               now);
       if (notifications.addIfAbsent(notification)) {
+        pushes.addAll(
+            devices.findByUser(recipient.userId()).stream()
+                .map(device -> PushDelivery.schedule(notification, device, now))
+                .toList());
         announcements.announce(notification.getId());
         stored++;
       }

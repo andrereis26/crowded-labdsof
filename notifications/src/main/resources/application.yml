@@ -52,6 +52,15 @@ crowded:
   metrics:
     # Prometheus's password for /actuator/prometheus (ADR 0022).
     password: ${METRICS_PASSWORD}
+  push:
+    fcm:
+      # The Google service account key file (JSON) that FCM accepts, a secret.
+      # Empty turns push off: notifications still reach the notification center.
+      service-account: ${FCM_SERVICE_ACCOUNT:}
+      url: https://fcm.googleapis.com
+    # How often due pushes are sent, and how many are claimed at a time.
+    poll-interval: 2s
+    batch-size: 20
 
 logging:
   structured:
