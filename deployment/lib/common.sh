@@ -155,8 +155,9 @@ stack_deploy() {
 }
 
 # First 12 hex digits of the SHA-256 of every file in a folder, in name order:
-# the version of the observability configs, which Swarm cannot change in place.
-observability_version() {
+# the version of the RabbitMQ and observability configs, which Swarm cannot
+# change in place.
+folder_version() {
   find "$1" -type f -print0 | LC_ALL=C sort -z | xargs -0 cat | sha256sum | cut -c1-12
 }
 

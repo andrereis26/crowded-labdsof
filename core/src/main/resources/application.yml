@@ -62,6 +62,9 @@ spring:
           public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
 
 crowded:
+  metrics:
+    # Prometheus's password for /actuator/prometheus (ADR 0022).
+    password: ${METRICS_PASSWORD}
   jwt:
     # Private key Core signs tokens with. Only Core gets it.
     private-key-location: ${JWT_PRIVATE_KEY_LOCATION}

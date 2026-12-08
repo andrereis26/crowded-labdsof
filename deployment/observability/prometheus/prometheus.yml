@@ -8,6 +8,10 @@ scrape_configs:
   # Request latency and errors, notification latency, outbox lag, JVM.
   - job_name: services
     metrics_path: /actuator/prometheus
+    # The services and RabbitMQ refuse a scrape without it (ADR 0022).
+    basic_auth: &metrics-credentials
+      username: prometheus
+      password_file: /run/secrets/metrics_password
     dns_sd_configs:
       - names: [tasks.core, tasks.jobs, tasks.notifications]
         type: A
@@ -22,6 +26,7 @@ scrape_configs:
     metrics_path: /metrics/detailed
     params:
       family: [queue_coarse_metrics]
+    basic_auth: *metrics-credentials
     dns_sd_configs:
       - names: [tasks.rabbitmq]
         type: A

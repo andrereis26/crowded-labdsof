@@ -9,17 +9,17 @@
 # observability/docker-compose.observability.yml. No simulator is deployed.
 
 # Each service connects as its own database user, which writes only the
-# tables that service owns (ADR 0002, ADR 0012): DB_USERNAME and the
-# DB_PASSWORD secret are set per service.
+# tables that service owns (ADR 0002, ADR 0012), and as its own RabbitMQ user,
+# which uses only that service's exchange and queues (ADR 0022): DB_USERNAME,
+# RABBITMQ_USERNAME and their password secrets are set per service.
 x-backend-environment: &backend-environment
   DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}
   RABBITMQ_HOST: rabbitmq
-  RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}
   REDIS_HOST: redis
   JWT_PUBLIC_KEY_LOCATION: file:/run/secrets/jwt_public_key
   # Every file in /run/secrets becomes a property named after the file, so the
-  # secrets mounted as DB_PASSWORD, RABBITMQ_PASSWORD and REDIS_PASSWORD fill
-  # the placeholders of the same name in application.yml.
+  # secrets mounted as DB_PASSWORD, RABBITMQ_PASSWORD, REDIS_PASSWORD and
+  # METRICS_PASSWORD fill the placeholders of the same name in application.yml.
   SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/
   JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75.0
 
@@ -152,11 +152,14 @@ services:
     environment:
       <<: *backend-environment
       DB_USERNAME: crowded_core
+      RABBITMQ_USERNAME: crowded_core
       JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt_private_key
     secrets:
       - { source: core_db_password, target: DB_PASSWORD }
-      - { source: rabbitmq_password, target: RABBITMQ_PASSWORD }
+      - { source: core_rabbitmq_password, target: RABBITMQ_PASSWORD }
       - { source: redis_password, target: REDIS_PASSWORD }
+      # Prometheus's password for /actuator/prometheus.
+      - { source: metrics_password, target: METRICS_PASSWORD }
       - jwt_public_key
       - jwt_private_key
       # Read as the property of the same name by the config tree import.
@@ -176,10 +179,13 @@ services:
     environment:
       <<: *backend-environment
       DB_USERNAME: crowded_jobs
+      RABBITMQ_USERNAME: crowded_jobs
     secrets:
       - { source: jobs_db_password, target: DB_PASSWORD }
-      - { source: rabbitmq_password, target: RABBITMQ_PASSWORD }
+      - { source: jobs_rabbitmq_password, target: RABBITMQ_PASSWORD }
       - { source: redis_password, target: REDIS_PASSWORD }
+      # Prometheus's password for /actuator/prometheus.
+      - { source: metrics_password, target: METRICS_PASSWORD }
       - jwt_public_key
     # `edge` reaches the internet, for IPMA's open data.
     networks: [edge, backend]
@@ -195,10 +201,13 @@ services:
     environment:
       <<: *backend-environment
       DB_USERNAME: crowded_notifications
+      RABBITMQ_USERNAME: crowded_notifications
     secrets:
       - { source: notifications_db_password, target: DB_PASSWORD }
-      - { source: rabbitmq_password, target: RABBITMQ_PASSWORD }
+      - { source: notifications_rabbitmq_password, target: RABBITMQ_PASSWORD }
       - { source: redis_password, target: REDIS_PASSWORD }
+      # Prometheus's password for /actuator/prometheus.
+      - { source: metrics_password, target: METRICS_PASSWORD }
       - jwt_public_key
     networks: [edge, backend]
     deploy:
@@ -253,9 +262,20 @@ services:
     image: rabbitmq:4.4-alpine
     # RabbitMQ names its data after the host name: keep it stable across tasks.
     hostname: rabbitmq
+    # Creates the administrator and one user per service from the secrets
+    # below, then starts RabbitMQ (ADR 0022).
+    entrypoint: ["sh", "/usr/local/bin/crowded-rabbitmq-start.sh"]
+    environment:
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}
+    configs:
+      - source: rabbitmq_start
+        target: /usr/local/bin/crowded-rabbitmq-start.sh
     secrets:
-      - source: rabbitmq_conf
-        target: /etc/rabbitmq/conf.d/20-crowded.conf
+      - rabbitmq_password
+      - core_rabbitmq_password
+      - jobs_rabbitmq_password
+      - notifications_rabbitmq_password
+      - metrics_password
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -325,9 +345,18 @@ secrets:
   rabbitmq_password:
     external: true
     name: ${RABBITMQ_PASSWORD_SECRET:?RABBITMQ_PASSWORD_SECRET is required}
-  rabbitmq_conf:
+  core_rabbitmq_password:
     external: true
-    name: ${RABBITMQ_CONF_SECRET:?RABBITMQ_CONF_SECRET is required}
+    name: ${CORE_RABBITMQ_PASSWORD_SECRET:?CORE_RABBITMQ_PASSWORD_SECRET is required}
+  jobs_rabbitmq_password:
+    external: true
+    name: ${JOBS_RABBITMQ_PASSWORD_SECRET:?JOBS_RABBITMQ_PASSWORD_SECRET is required}
+  notifications_rabbitmq_password:
+    external: true
+    name: ${NOTIFICATIONS_RABBITMQ_PASSWORD_SECRET:?NOTIFICATIONS_RABBITMQ_PASSWORD_SECRET is required}
+  metrics_password:
+    external: true
+    name: ${METRICS_PASSWORD_SECRET:?METRICS_PASSWORD_SECRET is required}
   redis_password:
     external: true
     name: ${REDIS_PASSWORD_SECRET:?REDIS_PASSWORD_SECRET is required}
@@ -351,3 +380,6 @@ configs:
   router_routes:
     file: ./router/routes.conf
     name: crowded_router_routes_${ROUTER_CONF_VERSION:?ROUTER_CONF_VERSION is required}
+  rabbitmq_start:
+    file: ./rabbitmq/start.sh
+    name: crowded_rabbitmq_start_${RABBITMQ_CONF_VERSION:?RABBITMQ_CONF_VERSION is required}

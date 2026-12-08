@@ -4,10 +4,21 @@
 # value below from .env. Ports are bound to 127.0.0.1 only.
 services:
   rabbitmq:
-    image: rabbitmq:4.1-alpine
+    # Started as in a deployment (ADR 0022): the administrator and one user per
+    # service, with the passwords of .env.
+    image: rabbitmq:4.4-alpine
+    entrypoint: ["sh", "/usr/local/bin/crowded-rabbitmq-start.sh"]
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME is required}
+    volumes:
+      # Relative to database/, the folder of the first Compose file.
+      - ../deployment/rabbitmq/start.sh:/usr/local/bin/crowded-rabbitmq-start.sh:ro
+    secrets:
+      - rabbitmq_password
+      - core_rabbitmq_password
+      - jobs_rabbitmq_password
+      - notifications_rabbitmq_password
+      - metrics_password
     ports:
       - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
     healthcheck:
@@ -33,3 +44,16 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+# Files in /run/secrets, filled from the variables of .env.
+secrets:
+  rabbitmq_password:
+    environment: RABBITMQ_PASSWORD
+  core_rabbitmq_password:
+    environment: CORE_RABBITMQ_PASSWORD
+  jobs_rabbitmq_password:
+    environment: JOBS_RABBITMQ_PASSWORD
+  notifications_rabbitmq_password:
+    environment: NOTIFICATIONS_RABBITMQ_PASSWORD
+  metrics_password:
+    environment: METRICS_PASSWORD

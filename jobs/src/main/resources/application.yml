@@ -38,6 +38,9 @@ spring:
           public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
 
 crowded:
+  metrics:
+    # Prometheus's password for /actuator/prometheus (ADR 0022).
+    password: ${METRICS_PASSWORD}
   weather:
     # IPMA's open data (no key). Warnings are checked every 5 minutes, so one is
     # detected within 10 minutes; each district's forecast once an hour.

@@ -7,6 +7,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The service starts against PostgreSQL, RabbitMQ and Redis, reports itself and each of them
- * healthy, and gives Prometheus its metrics, all without a token.
+ * healthy without a token, and gives its metrics only to Prometheus (ADR 0022).
  */
 class ApplicationIT extends IntegrationTest {
 
@@ -50,15 +52,34 @@ class ApplicationIT extends IntegrationTest {
   void givesPrometheusTheRequestLatency() throws IOException, InterruptedException {
     get("/actuator/health");
 
-    HttpResponse<String> response = get("/actuator/prometheus");
+    HttpResponse<String> response =
+        get("/actuator/prometheus", "prometheus", BROKER.passwordOf("metrics_password"));
 
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.body()).contains("http_server_requests_seconds_bucket{");
   }
 
+  @Test
+  void refusesTheMetricsToAnyoneElse() throws IOException, InterruptedException {
+    assertThat(get("/actuator/prometheus").statusCode()).isEqualTo(401);
+    assertThat(get("/actuator/prometheus", "prometheus", "wrong").statusCode()).isEqualTo(401);
+  }
+
   private HttpResponse<String> get(String path) throws IOException, InterruptedException {
     return HTTP.send(
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> get(String path, String username, String password)
+      throws IOException, InterruptedException {
+    String credentials =
+        Base64.getEncoder()
+            .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8));
+    return HTTP.send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Authorization", "Basic " + credentials)
+            .build(),
         HttpResponse.BodyHandlers.ofString());
   }
 }

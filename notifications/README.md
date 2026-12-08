@@ -44,7 +44,7 @@ Same for `core/`, `jobs/` and `notifications/` ([ADR 0006](../docs/deliverables/
 
 **Prerequisites:** JDK 25 as `JAVA_HOME` (Maven itself comes with the committed wrapper) and Docker, for the infrastructure and the integration tests. [`scripts/local/setup.sh`](../scripts/local/setup.sh) (`setup.ps1` on Windows) checks them and creates `.env` ([Getting Started](../README.md#getting-started)).
 
-**Configuration from `.env`:** `start` sets the variables of [Configuration](#configuration) for this service only: `DB_URL` from `DB_PORT` and `POSTGRES_DB`, `DB_USERNAME=crowded_notifications` with `DB_PASSWORD` from `NOTIFICATIONS_DB_PASSWORD`, `RABBITMQ_*` and `REDIS_*` on `127.0.0.1` with the ports and passwords of `.env`, `JWT_PUBLIC_KEY_LOCATION` pointing at the key of `JWT_PUBLIC_KEY_BASE64`, written to `.local/jwt/`, and `SERVER_PORT` from `NOTIFICATIONS_PORT` (8083).
+**Configuration from `.env`:** `start` sets the variables of [Configuration](#configuration) for this service only: `DB_URL` from `DB_PORT` and `POSTGRES_DB`, `DB_USERNAME=crowded_notifications` with `DB_PASSWORD` from `NOTIFICATIONS_DB_PASSWORD`, `RABBITMQ_USERNAME=crowded_notifications` with `RABBITMQ_PASSWORD` from `NOTIFICATIONS_RABBITMQ_PASSWORD`, `METRICS_PASSWORD`, `RABBITMQ_*` and `REDIS_*` on `127.0.0.1` with the ports and passwords of `.env`, `JWT_PUBLIC_KEY_LOCATION` pointing at the key of `JWT_PUBLIC_KEY_BASE64`, written to `.local/jwt/`, and `SERVER_PORT` from `NOTIFICATIONS_PORT` (8083).
 
 **Running it alone,** from source, without the whole Docker stack:
 
@@ -75,7 +75,7 @@ Same for `core/`, `jobs/` and `notifications/` ([ADR 0006](../docs/deliverables/
 
 Unit tests are `*Test` classes; integration tests are `*IT` classes that extend `IntegrationTest`, which starts PostgreSQL, RabbitMQ and Redis with Testcontainers (Docker must be running). Read the rules in `IntegrationTest` before adding one: all of them share one Spring context, and a test that changes the database, broker or cache takes the `SHARED_STATE` lock ([ADR 0011](../docs/deliverables/adr/0011-ci-pipeline-and-vulnerability-policy.md#integration-tests)).
 
-The `Dockerfile` builds the service and runs it on a JRE as a non-root user; its health check calls `/actuator/health/readiness`. Health and `/actuator/prometheus` are the only endpoints that need no token; the router keeps them inside the Swarm. Logs are JSON lines with the trace id of the request or message, and the metrics include request latency and errors ([Observability](../deployment/observability/README.md#what-the-services-give)). The application does not start without PostgreSQL, RabbitMQ and Redis; [`deployment/`](../deployment/README.md) runs it with them.
+The `Dockerfile` builds the service and runs it on a JRE as a non-root user; its health check calls `/actuator/health/readiness`. Health is the only endpoint that needs no token, and `/actuator/prometheus` needs Prometheus's password instead of one; the router keeps both inside the Swarm. Logs are JSON lines with the trace id of the request or message, and the metrics include request latency and errors ([Observability](../deployment/observability/README.md#what-the-services-give)). The application does not start without PostgreSQL, RabbitMQ and Redis; [`deployment/`](../deployment/README.md) runs it with them.
 
 ## Configuration
 
@@ -86,7 +86,8 @@ The `Dockerfile` builds the service and runs it on a JRE as a non-root user; its
 | `DB_URL` | PostgreSQL JDBC URL, e.g. `jdbc:postgresql://postgres:5432/crowded` | – |
 | `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL user of this service, `crowded_notifications`. It writes only the tables this service owns and cannot change the schema ([`database/`](../database/README.md)) | – |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT` | RabbitMQ broker | –, `5672` |
-| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | RabbitMQ user | – |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | This service's RabbitMQ user, `crowded_notifications`, which may use only its own exchange and queues ([ADR 0022](../docs/deliverables/adr/0022-service-credentials-for-the-broker-and-metrics.md)) | – |
+| `METRICS_PASSWORD` | Password of the user `prometheus`, the only one that may read `/actuator/prometheus` (HTTP Basic) | – |
 | `REDIS_HOST`, `REDIS_PORT` | Redis | –, `6379` |
 | `REDIS_PASSWORD` | Redis password | empty (no auth) |
 | `JWT_PUBLIC_KEY_LOCATION` | Core's public key that checks token signatures, e.g. `file:/run/secrets/jwt-public.pem` | – |

@@ -106,6 +106,15 @@ check_tools() {
   fi
 }
 
+# A new random value for the secret <key>, other than the JWT key pair.
+new_secret() {
+  case "$1" in
+    TICKET_ENTRY_CODE_KEY) openssl rand -base64 32 ;;
+    # Hex: letters and digits only, as the database users need.
+    *) openssl rand -hex 24 ;;
+  esac
+}
+
 # Writes .env: .env.example with every empty value filled with a new secret.
 create_env() {
   local line key value private public
@@ -127,9 +136,7 @@ create_env() {
         case "${key}" in
           JWT_PRIVATE_KEY_BASE64) value="${private}" ;;
           JWT_PUBLIC_KEY_BASE64) value="${public}" ;;
-          TICKET_ENTRY_CODE_KEY) value="$(openssl rand -base64 32)" ;;
-          # Hex: letters and digits only, as the database users and RabbitMQ need.
-          *) value="$(openssl rand -hex 24)" ;;
+          *) value="$(new_secret "${key}")" ;;
         esac
         line="${key}=${value}"
       fi
@@ -147,11 +154,16 @@ check_tools
 
 if [[ -f "${ENV_FILE}" ]]; then
   log "Keeping the existing .env."
-  # A .env from before ticket import gets its key here, so it needs no edit by hand.
-  if ! grep -q "^TICKET_ENTRY_CODE_KEY=" "${ENV_FILE}" && command -v openssl >/dev/null 2>&1; then
-    printf 'TICKET_ENTRY_CODE_KEY=%s
-' "$(openssl rand -base64 32)" >>"${ENV_FILE}"
-    log "Added TICKET_ENTRY_CODE_KEY to .env."
+  # A secret added to .env.example after .env was created gets a value here,
+  # so it needs no edit by hand. The JWT key pair is made only with .env.
+  if command -v openssl >/dev/null 2>&1; then
+    while IFS= read -r key; do
+      case "${key}" in JWT_*) continue ;; esac
+      if ! grep -q "^${key}=" "${ENV_FILE}"; then
+        printf '%s=%s\n' "${key}" "$(new_secret "${key}")" >>"${ENV_FILE}"
+        log "Added ${key} to .env."
+      fi
+    done < <(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=$/\1/p' "${ENV_EXAMPLE}")
   fi
   absent=""
   for key in $(env_keys); do

@@ -48,6 +48,11 @@ spring:
           # Public key of the RSA key pair Core signs tokens with (ADR 0005).
           public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
 
+crowded:
+  metrics:
+    # Prometheus's password for /actuator/prometheus (ADR 0022).
+    password: ${METRICS_PASSWORD}
+
 logging:
   structured:
     format:

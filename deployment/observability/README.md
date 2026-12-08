@@ -4,7 +4,7 @@ The observability stack ([ADR 0009](../../docs/deliverables/adr/0009-observabili
 
 | Path | Contents |
 |---|---|
-| `prometheus/prometheus.yml` | Scrape targets: every replica's `/actuator/prometheus` (Core, Jobs, Notifications) and RabbitMQ's per-queue counts |
+| `prometheus/prometheus.yml` | Scrape targets: every replica's `/actuator/prometheus` (Core, Jobs, Notifications) and RabbitMQ's per-queue counts, as the user `prometheus` with the `METRICS_PASSWORD` secret ([ADR 0022](../../docs/deliverables/adr/0022-service-credentials-for-the-broker-and-metrics.md)) |
 | `loki/loki.yml` | One Loki process on the local disk; logs are kept 14 days |
 | `alloy/config.alloy` | Every container of the stack to Loki, labelled `service` and `stream`, and `level` for the services' JSON lines |
 | `grafana/datasources.yml` | Prometheus and Loki; a `traceId` in a log line links to every line of that trace |

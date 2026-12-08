@@ -32,6 +32,9 @@ services:
     configs:
       - source: prometheus_conf
         target: /etc/prometheus/prometheus.yml
+    # Its password for the services' and RabbitMQ's metrics (ADR 0022); the
+    # secret is declared in docker-compose.swarm.yml.
+    secrets: [metrics_password]
     volumes:
       - prometheus-data:/prometheus
     healthcheck:
