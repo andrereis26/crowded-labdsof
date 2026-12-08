@@ -104,11 +104,11 @@ Intervals, timeouts and rate limits below are initial values. They are checked w
 ### Push Notifications (Firebase Cloud Messaging)
 
 - **Purpose.** Reach the mobile app when it is closed or in the background (FR-069). FCM also delivers to iOS through Apple's push service. Browsers get no push in the MVP.
-- **Protocol.** Notifications calls the FCM HTTP v1 API over HTTPS, authenticated with a Google service account kept as a secret (SR-008). The mobile app registers its device token with Notifications after sign-in and removes it on sign-out.
-- **Data sent.** The device token, a short title and text, and the id of the notification so the app can open the related item. Entry codes and other personal data are never included.
+- **Protocol.** Notifications calls the FCM HTTP v1 API over HTTPS, authenticated with a Google service account kept as a secret (SR-008), and sends to the installation's Firebase Installation ID (`message.fid`; FCM deprecated registration tokens). The mobile app registers that id with Notifications after sign-in and at every start, removes it on sign-out, and unregisters from FCM when the session ends. Without the service account, push is off and every push counts as failed.
+- **Data sent.** The installation's id, the notification's title and text, and its id, type, event, cause and creation time, so the app can open the related item. Entry codes and other personal data are never included.
 - **Data received.** The delivery result. A token reported as invalid or unregistered is removed.
-- **Limits.** Critical notifications must reach the device within 1 minute (NFR-001). Each notification is pushed once per device, and the app discards a push for a notification it has already shown, so retries never notify twice (NFR-003).
-- **Failures.** The notification is already stored in the notification center and shown as a live banner on open clients. Push is retried with backoff, and failures are logged and shown on the operational dashboard (NFR-020). This is the degraded mode demonstrated in the final presentation (see [Degraded Operation](#degraded-operation)).
+- **Limits.** Critical notifications must reach the device within 1 minute (NFR-001): the push of a stored notification is due at once, and Notifications sends due pushes every 2 seconds. Each notification has one `push_delivery` per device, created with it in the same transaction and only when the notification is new, so a redelivered message pushes nothing twice (NFR-003).
+- **Failures.** The notification is already stored in the notification center and shown as a live banner on open clients. Push is retried with backoff (10 s, then three times longer each time up to 10 minutes, six attempts), apart from the message that created the notification; failures are logged and counted in `crowded_push_attempts_total` by outcome for the operational dashboard (NFR-020). This is the degraded mode demonstrated in the final presentation (see [Degraded Operation](#degraded-operation)).
 
 ### Not Covered Yet
 

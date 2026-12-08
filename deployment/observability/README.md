@@ -22,6 +22,7 @@ Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` an
   | `http_server_requests_seconds` | Request latency (histogram), by `uri`, `method`, `status`, `outcome` and `exception`: the error counts are its `outcome="SERVER_ERROR"` and `status="4xx"` series |
   | `logback_events_total{level="error"}` | Errors logged |
   | `crowded_notification_latency_seconds` | Notifications: from the change's commit in Core until its notifications are stored |
+  | `crowded_push_attempts_total` | Notifications: push attempts by `outcome` (`sent`, `retrying`, `abandoned`, `device_removed`); `retrying` and `abandoned` rise while FCM is down or push is off |
   | `crowded_outbox_lag_seconds` | Core: from the change's commit until RabbitMQ confirmed its message |
   | `crowded_outbox_waiting_seconds` | Core: how long the oldest unconfirmed message has waited, such as while RabbitMQ is down |
   | `rabbitmq_detailed_queue_messages` | RabbitMQ: messages per queue, `notifications.dlq` included |
