@@ -470,10 +470,14 @@ class Ticket {
 /// One of the participant's connections as P1 lists it: an event, with the
 /// ticket when the connection was made with one.
 class ConnectedEvent {
-  const ConnectedEvent({required this.event, this.ticket});
+  const ConnectedEvent({required this.event, this.ticket, this.connectionId});
 
   final Event event;
   final Ticket? ticket;
+
+  /// Core's id of the connection, which per-event notification settings
+  /// name.
+  final String? connectionId;
 }
 
 enum NotificationKind {
@@ -493,6 +497,11 @@ enum NotificationKind {
 
   /// Read by screen readers on the notification icon.
   final String typeLabel;
+
+  /// Turning these off may hide a cancellation or a safety instruction, so
+  /// the participant confirms it first.
+  bool get critical =>
+      this == NotificationKind.officialChange || this == NotificationKind.alert;
 }
 
 enum NotificationFilter {
@@ -614,37 +623,32 @@ class TicketImport {
   final String? importId;
 }
 
-/// What a participant receives for one event (C2, "Por evento").
-enum EventNotificationLevel {
-  all('Tudo'),
-  officialOnly('Só alterações oficiais'),
-  none('Nada');
+/// A participant's notification settings (C2): each type on or off for every
+/// event, and the choices made for one event, which win.
+class NotificationSettings {
+  NotificationSettings({
+    Map<NotificationKind, bool>? overall,
+    Map<String, Map<NotificationKind, bool>>? perEvent,
+  }) : overall = {...?overall},
+       perEvent = {
+         for (final MapEntry(:key, :value) in (perEvent ?? {}).entries)
+           key: {...value},
+       };
 
-  const EventNotificationLevel(this.label);
+  /// The types changed for every event; the others are on.
+  final Map<NotificationKind, bool> overall;
 
-  final String label;
-}
+  /// By event id, the types changed for that event.
+  final Map<String, Map<NotificationKind, bool>> perEvent;
 
-/// Which organization requests reach the participant (C2).
-enum RequestNotificationLevel {
-  all('Todos'),
-  urgentOnly('Só urgentes'),
-  none('Nenhum');
+  bool isOn(NotificationKind kind) => overall[kind] ?? true;
 
-  const RequestNotificationLevel(this.label);
+  /// For one event: its own choice, else the overall one.
+  bool isOnFor(String eventId, NotificationKind kind) =>
+      perEvent[eventId]?[kind] ?? isOn(kind);
 
-  final String label;
-}
-
-/// Notification preferences (C2).
-class NotificationPreferences {
-  bool officialChanges = true;
-  bool organizerAlerts = true;
-  bool weatherAlerts = true;
-  bool recognitions = true;
-  RequestNotificationLevel requests = RequestNotificationLevel.urgentOnly;
-  bool confirmationPrompts = true;
-  final Map<String, EventNotificationLevel> perEvent = {};
+  NotificationSettings copy() =>
+      NotificationSettings(overall: overall, perEvent: perEvent);
 }
 
 /// The signed-in participant. Crowded keeps only the email, no name (data

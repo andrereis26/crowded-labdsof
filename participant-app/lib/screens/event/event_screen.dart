@@ -9,6 +9,7 @@ import '../../ui/ui.dart';
 import '../../utils/pt_format.dart';
 import '../report/confirmation_request.dart';
 import '../report/report_flow.dart';
+import '../shared/notification_settings.dart';
 import '../shared/provenance_label.dart';
 import '../shared/shell.dart';
 import '../shared/shell.dart' as shell show reportAction;
@@ -388,6 +389,12 @@ class _EventPageData {
       title: 'Histórico de alterações',
       subtitle: changeSummary(event),
       onTap: () => context.push('/event/${event.id}/history'),
+    ),
+    AppListTile(
+      icon: Icons.notifications_none,
+      title: 'Notificações deste evento',
+      subtitle: eventNotificationSummary(store.notificationSettings, event.id),
+      onTap: () => showEventNotificationSettings(context, event),
     ),
   ];
 }

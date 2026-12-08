@@ -1762,25 +1762,75 @@ void main() {
     });
   });
 
-  testWidgets('C2 updates notification preferences', (tester) async {
+  testWidgets('C2 keeps the settings on the device without Notifications', (
+    tester,
+  ) async {
     final store = await _pump(tester, location: '/account/notifications');
 
     expect(find.text('Só alterações oficiais'), findsOneWidget);
     await tester.tap(find.text('Avisos meteorológicos'));
     await tester.pumpAndSettle();
-    expect(store.preferences.weatherAlerts, isFalse);
-
-    await tester.tap(find.text('Todos'));
-    await tester.pumpAndSettle();
-    expect(store.preferences.requests, RequestNotificationLevel.all);
+    expect(store.notificationSettings.isOn(NotificationKind.weather), isFalse);
 
     await tester.ensureVisible(find.text('A Tempestade'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('A Tempestade'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nada'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Reconhecimentos'),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(store.levelFor('a-tempestade'), EventNotificationLevel.none);
+    expect(
+      store.notificationSettings.isOnFor(
+        'a-tempestade',
+        NotificationKind.recognition,
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets('P5 opens the event\'s notification settings', (tester) async {
+    await _pump(
+      tester,
+      location: '/event/jazz-no-parque',
+      size: const Size(390, 3000),
+    );
+
+    await tester.ensureVisible(find.text('Notificações deste evento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Só alterações oficiais'), findsOneWidget);
+    await tester.tap(find.text('Notificações deste evento'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Jazz no Parque'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('P5 opens the event\'s settings as a dialog on desktop', (
+    tester,
+  ) async {
+    await _pump(tester, location: '/event/jazz-no-parque', size: _desktop);
+
+    await tester.ensureVisible(find.text('Notificações deste evento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notificações deste evento'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Atualizações dos reportes'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('C3 deletes the account only after confirmation', (tester) async {

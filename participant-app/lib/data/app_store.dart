@@ -12,6 +12,7 @@ import 'demo_data.dart';
 import 'events_api.dart';
 import 'password_strength.dart';
 import 'models.dart';
+import 'notification_settings_api.dart';
 import 'notifications_api.dart';
 import 'tickets_api.dart';
 
@@ -32,6 +33,7 @@ class AppStore extends ChangeNotifier {
     this._session,
     this.ticketsApi,
     this.connectionsApi,
+    this.settingsApi,
   }) : _clock = clock ?? DateTime.now,
        _auth = auth ?? HttpAuthApi() {
     // Core's APIs send the session's token or cookies, and refresh it.
@@ -46,8 +48,16 @@ class AppStore extends ChangeNotifier {
     _public = connectionsApi == null ? demo.publicIds : {};
     _left = demo.leftEvents;
     _requests = demo.yesNoRequests;
-    _preferences = NotificationPreferences()
-      ..perEvent[demo.jazzNoParque.id] = EventNotificationLevel.officialOnly;
+    _settings = connectionsApi == null
+        ? NotificationSettings(
+            perEvent: {
+              demo.jazzNoParque.id: {
+                for (final kind in NotificationKind.values)
+                  kind: kind == NotificationKind.officialChange,
+              },
+            },
+          )
+        : NotificationSettings();
     _confirmations = demo.confirmationRequests;
     _recognitions = demo.recognitions;
     _ideas = demo.ideaPrompts;
@@ -66,12 +76,15 @@ class AppStore extends ChangeNotifier {
   /// once the screens use the real sign-in.
   final ConnectionsApi? connectionsApi;
 
+  /// Notifications' settings. Without it, the settings stay on this device.
+  final NotificationSettingsApi? settingsApi;
+
   late final Map<String, Event> _registered;
   late List<Ticket> _tickets;
   late Set<String> _public;
   late Map<String, DateTime> _left;
   late List<AppNotification> _requests;
-  late NotificationPreferences _preferences;
+  late NotificationSettings _settings;
   late List<ConfirmationRequest> _confirmations;
   late List<Recognition> _recognitions;
   late List<IdeaPrompt> _ideas;
@@ -246,7 +259,7 @@ class AppStore extends ChangeNotifier {
     _confirmations = [];
     _recognitions = [];
     _contributions = [];
-    _preferences = NotificationPreferences();
+    _settings = NotificationSettings();
     pendingImport = null;
     unawaited(_auth.signOut());
     _session = null;
@@ -256,17 +269,67 @@ class AppStore extends ChangeNotifier {
   static bool _looksLikeEmail(String value) =>
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim());
 
-  // Notification preferences (C2).
+  // Notification settings (C2, and per event from P5).
 
-  NotificationPreferences get preferences => _preferences;
+  NotificationSettings get notificationSettings => _settings;
 
-  void updatePreferences(void Function(NotificationPreferences p) change) {
-    change(_preferences);
-    notifyListeners();
+  /// By event id, the connection that per-event settings name in
+  /// Notifications.
+  final Map<String, String> _connectionIds = {};
+
+  /// Loads the settings from Notifications. Without [settingsApi] or a
+  /// session, or when it fails, the settings shown stay.
+  Future<void> refreshNotificationSettings() async {
+    final api = settingsApi;
+    final session = _session;
+    if (api == null || session == null) return;
+    try {
+      final loaded = await api.read();
+      if (_session != session) return;
+      _settings = loaded;
+      notifyListeners();
+    } on NotificationsException {
+      // Shown again from the next load.
+    }
   }
 
-  EventNotificationLevel levelFor(String eventId) =>
-      _preferences.perEvent[eventId] ?? EventNotificationLevel.all;
+  /// Turns [kind] on or off for every event or, with [eventId], for that
+  /// event only. Shows the change at once and undoes it when Notifications
+  /// refuses it. Returns an error message, or null when saved.
+  Future<String?> changeNotificationSetting(
+    NotificationKind kind, {
+    required bool enabled,
+    String? eventId,
+  }) async {
+    final choices = eventId == null
+        ? _settings.overall
+        : (_settings.perEvent[eventId] ??= {});
+    final had = choices.containsKey(kind);
+    final before = choices[kind];
+    choices[kind] = enabled;
+    notifyListeners();
+    final api = settingsApi;
+    if (api == null || _session == null) return null;
+    final connectionId = eventId == null ? null : _connectionIds[eventId];
+    try {
+      if (eventId != null && connectionId == null) {
+        // Not yet in the participant's list from Core.
+        throw const NotificationsException('CONNECTION_NOT_FOUND');
+      }
+      await api.change(kind, enabled: enabled, connectionId: connectionId);
+      return null;
+    } on NotificationsException {
+      if (choices[kind] == enabled) {
+        if (had) {
+          choices[kind] = before!;
+        } else {
+          choices.remove(kind);
+        }
+        notifyListeners();
+      }
+      return 'Não foi possível guardar a alteração. Tenta de novo.';
+    }
+  }
 
   /// Events with a ticket or joined with an access code, soonest first.
   List<Event> get connectedEvents =>
@@ -545,6 +608,8 @@ class AppStore extends ChangeNotifier {
     _follows.clear();
     _fromCore.clear();
     _connected.clear();
+    _connectionIds.clear();
+    _settings = NotificationSettings();
     _coreOrder = {};
     _connectionsAccount++;
     _connectionsLoad = null;
@@ -664,6 +729,12 @@ class AppStore extends ChangeNotifier {
     _connected
       ..clear()
       ..addAll({for (final e in list.events) e.event.id: e.event});
+    _connectionIds
+      ..clear()
+      ..addAll({
+        for (final e in list.events)
+          if (e.connectionId != null) e.event.id: e.connectionId!,
+      });
     _coreOrder = {
       for (final (index, e) in list.events.indexed) e.event.id: index,
     };
@@ -760,6 +831,7 @@ class AppStore extends ChangeNotifier {
     _failures = 0;
     refreshNotifications();
     _connect();
+    unawaited(refreshNotificationSettings());
   }
 
   void _stopNotifications() {

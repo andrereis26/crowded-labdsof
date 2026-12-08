@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'data/app_store.dart';
 import 'data/auth_api.dart';
 import 'data/connections_api.dart';
+import 'data/notification_settings_api.dart';
 import 'dev/component_gallery.dart';
 import 'data/models.dart';
 import 'data/tickets_api.dart';
@@ -243,6 +244,7 @@ class _CrowdedAppState extends State<CrowdedApp> {
       auth: auth,
       ticketsApi: HttpTicketsApi(client: auth.client()),
       connectionsApi: HttpConnectionsApi(client: auth.client()),
+      settingsApi: HttpNotificationSettingsApi(client: auth.client),
     );
     unawaited(store.restoreSession());
     return store;

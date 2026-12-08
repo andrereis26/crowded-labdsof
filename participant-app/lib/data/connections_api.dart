@@ -187,6 +187,7 @@ ConnectedEvent? _connectedEventFromJson(Map<String, dynamic> json) {
   final ticket = json['ticket'];
   return ConnectedEvent(
     event: event,
+    connectionId: connectionId,
     ticket: ticket is Map<String, dynamic>
         ? Ticket(
             id: connectionId,
