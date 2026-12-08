@@ -188,8 +188,8 @@
   - Local identity: both apps sign in with Core (`POST /auth/login`) and the
     database's demo accounts (`database/README.md`); the screens after sign-in
     still use demo data (`backoffice/src/data/`, `participant-app/lib/data/`)
-    until #148, except the participant app's notification center, which reads
-    Notifications, and its event page, history and change pages (P5–P7) for an
+    until #148, except the participant app's notification center and notification
+    settings (C2), which read Notifications, and its event page, history and change pages (P5–P7) for an
     event Core knows (`/event/<uuid>`, e.g. a seeded one), which read Core.
 - Graph: auto
 - Hooks: `lefthook.yml` (pre-commit formats staged files and runs gitleaks; pre-push
