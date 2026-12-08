@@ -34,16 +34,17 @@ class WeatherIT extends IntegrationTest {
 
   @Autowired private WeatherWatch watch;
   @Autowired private JdbcTemplate jdbc;
-  @Autowired private RabbitTemplate rabbit;
-  @Autowired private RabbitAdmin admin;
+  private final RabbitTemplate rabbit = operatorRabbit();
+  private final RabbitAdmin admin = operatorAdmin();
   @Autowired private TopicExchange crowdedEvents;
 
   private Queue core;
 
   @BeforeEach
   void listenAsCore() {
-    // Not exclusive: the template may receive on another connection than the admin's.
-    core = new Queue("weather-it-" + UUID.randomUUID(), false, false, false);
+    // Durable: RabbitMQ 4.4 refuses a transient queue that is not exclusive, and it cannot be
+    // exclusive since the template may receive on another connection than the admin's.
+    core = new Queue("weather-it-" + UUID.randomUUID(), true, false, false);
     admin.declareQueue(core);
     admin.declareBinding(BindingBuilder.bind(core).to(crowdedEvents).with("weather.updated"));
   }

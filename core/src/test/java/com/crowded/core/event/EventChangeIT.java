@@ -54,8 +54,8 @@ class EventChangeIT extends IntegrationTest {
 
   @LocalServerPort private int port;
   @Autowired private JdbcTemplate jdbc;
-  @Autowired private AmqpAdmin amqp;
-  @Autowired private RabbitTemplate rabbit;
+  private final AmqpAdmin amqp = operatorAdmin();
+  private final RabbitTemplate rabbit = operatorRabbit();
   @Autowired private JsonMapper json;
 
   private final UUID organization = UUID.randomUUID();
@@ -105,7 +105,7 @@ class EventChangeIT extends IntegrationTest {
         Timestamp.from(START.plus(3, ChronoUnit.HOURS)));
     TopicExchange exchange = new TopicExchange("crowded.events", true, false);
     amqp.declareExchange(exchange);
-    Queue listener = new Queue(queue, false, false, false);
+    Queue listener = new Queue(queue, true, false, false);
     amqp.declareQueue(listener);
     Binding binding = BindingBuilder.bind(listener).to(exchange).with("notification.requested");
     amqp.declareBinding(binding);

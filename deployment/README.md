@@ -9,6 +9,7 @@ Everything needed to run Crowded on the Docker Swarm host ([ADR 0013](../docs/de
 | `remote-deploy.sh` | Prepares the host, deploys a release, checks it and rolls back if it fails |
 | `remote-rollback.sh` | Deploys an earlier release again |
 | `lib/common.sh` | Functions both scripts share |
+| `rabbitmq/start.sh` | RabbitMQ's entrypoint: creates the administrator, one user per service and the metrics user from the secrets, then starts RabbitMQ ([ADR 0022](../docs/deliverables/adr/0022-service-credentials-for-the-broker-and-metrics.md)) |
 | `router/nginx.conf` | The router: HTTPS on 443, and port 80 for Let's Encrypt and the redirect ([TLS](#tls)) |
 | `router/routes.conf` | The router's routes, rate limit and SSE settings, which the local gateway serves too |
 
@@ -106,8 +107,10 @@ Project `crowded`, config `prd`, the only environment deployed for now (the desi
 | `POSTGRES_PASSWORD` | Yes | Password of that user |
 | `CORE_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `NOTIFICATIONS_DB_PASSWORD` | Yes | Passwords of the database users `crowded_core`, `crowded_jobs` and `crowded_notifications`, which the `database` job creates. Letters and digits only. Each service gets only its own |
 | `SEED_DEMO_DATA` | No | `true` loads the demo data ([`database/`](../database/README.md#demo-accounts)). Optional, default `false`. On in development and staging; production sets it too while it simulates them ([ADR 0013](../docs/deliverables/adr/0013-single-azure-vm-docker-swarm-with-terraform.md#environments)) |
-| `RABBITMQ_USERNAME` | No | RabbitMQ user of the services |
-| `RABBITMQ_PASSWORD` | Yes | Password of that user. Use letters and digits only: it is written into a RabbitMQ config file |
+| `RABBITMQ_USERNAME` | No | RabbitMQ's administrator, for operators only ([ADR 0022](../docs/deliverables/adr/0022-service-credentials-for-the-broker-and-metrics.md)) |
+| `RABBITMQ_PASSWORD` | Yes | Password of that user |
+| `CORE_RABBITMQ_PASSWORD`, `JOBS_RABBITMQ_PASSWORD`, `NOTIFICATIONS_RABBITMQ_PASSWORD` | Yes | Passwords of the RabbitMQ users `crowded_core`, `crowded_jobs` and `crowded_notifications`, which RabbitMQ creates at every start (`rabbitmq/start.sh`). Each may use only its service's exchange and queues, and each service gets only its own |
+| `METRICS_PASSWORD` | Yes | Password of the user `prometheus`, the only one that may read the services' `/actuator/prometheus` and RabbitMQ's metrics |
 | `REDIS_PASSWORD` | Yes | Redis password |
 | `JWT_PRIVATE_KEY` | Yes | PEM private key Core signs tokens with ([ADR 0005](../docs/deliverables/adr/0005-authentication-in-core-with-jwt.md)). Only Core gets it |
 | `JWT_PUBLIC_KEY` | Yes | PEM public key every service checks tokens with |
@@ -128,7 +131,7 @@ Generate the entry-code key once and store the printed value in Doppler:
 openssl rand -base64 32
 ```
 
-Secrets reach the containers as files in `/run/secrets`, never as environment variables, so `docker inspect` does not show them. The backend services read them through Spring Boot's config tree import; PostgreSQL through `POSTGRES_PASSWORD_FILE`; Redis and RabbitMQ through a config file. Rotating a secret is changing it in Doppler and deploying: the new value becomes a new Swarm secret, and the services restart with it.
+Secrets reach the containers as files in `/run/secrets`, never as environment variables, so `docker inspect` does not show them. The backend services read them through Spring Boot's config tree import; PostgreSQL through `POSTGRES_PASSWORD_FILE`; Redis through a config file; RabbitMQ through `rabbitmq/start.sh`, which writes its users as definitions RabbitMQ imports at every start. Rotating a secret is changing it in Doppler and deploying: the new value becomes a new Swarm secret, and the services restart with it.
 
 ## Routes
 
@@ -143,7 +146,7 @@ Secrets reach the containers as files in `/run/secrets`, never as environment va
 
 The backoffice is built with Vite's `base: '/backoffice/'`, so its asset URLs keep the prefix the router removes.
 
-`/api/actuator` and `/api/notifications/actuator` answer 404: health and metrics stay inside the Swarm, where Prometheus scrapes them. The router is the only service with published ports (80 and 443); the data stores are on an internal network that the router cannot reach.
+`/api/actuator` and `/api/notifications/actuator` answer 404: health and metrics stay inside the Swarm, where Prometheus scrapes them with the user `prometheus` and `METRICS_PASSWORD`; without it, the metrics answer 401. The router is the only service with published ports (80 and 443); the data stores are on an internal network that the router cannot reach.
 
 ## TLS
 

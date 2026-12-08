@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.parallel.ResourceAccessMode.READ;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -13,7 +15,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 /**
  * Base class of every integration test (ADR 0011). All of them share one set of containers, started
@@ -43,7 +44,7 @@ public abstract class IntegrationTest {
       new PostgreSQLContainer("postgres:18-alpine")
           .withNetwork(NETWORK)
           .withNetworkAliases(TestDatabase.POSTGRES_HOST);
-  private static final RabbitMQContainer RABBITMQ = new RabbitMQContainer("rabbitmq:4.1-alpine");
+  static final TestBroker BROKER = new TestBroker();
   private static final GenericContainer<?> REDIS =
       new GenericContainer<>("redis:8.2-alpine").withExposedPorts(6379);
   private static final TestJwtKeys JWT_KEYS = TestJwtKeys.generate();
@@ -51,7 +52,7 @@ public abstract class IntegrationTest {
 
   static {
     // Stopped by Testcontainers when the test JVM exits.
-    Startables.deepStart(POSTGRES, RABBITMQ, REDIS).join();
+    Startables.deepStart(POSTGRES, BROKER.container(), REDIS).join();
     DATABASE = TestDatabase.migrate(NETWORK, POSTGRES);
   }
 
@@ -60,15 +61,26 @@ public abstract class IntegrationTest {
     return JWT_KEYS.token(userId.toString(), issuedAt);
   }
 
+  /** The broker as its administrator, for what another service or an operator does. */
+  protected static RabbitTemplate operatorRabbit() {
+    return BROKER.operator();
+  }
+
+  /** Declarations as the broker's administrator, such as another service's queue. */
+  protected static RabbitAdmin operatorAdmin() {
+    return BROKER.operatorAdmin();
+  }
+
   @DynamicPropertySource
   static void connectToContainers(DynamicPropertyRegistry registry) {
     registry.add("DB_URL", POSTGRES::getJdbcUrl);
     registry.add("DB_USERNAME", () -> TestDatabase.USERNAME);
     registry.add("DB_PASSWORD", DATABASE::password);
-    registry.add("RABBITMQ_HOST", RABBITMQ::getHost);
-    registry.add("RABBITMQ_PORT", RABBITMQ::getAmqpPort);
-    registry.add("RABBITMQ_USERNAME", RABBITMQ::getAdminUsername);
-    registry.add("RABBITMQ_PASSWORD", RABBITMQ::getAdminPassword);
+    registry.add("RABBITMQ_HOST", BROKER::host);
+    registry.add("RABBITMQ_PORT", BROKER::port);
+    registry.add("RABBITMQ_USERNAME", () -> TestBroker.USERNAME);
+    registry.add("RABBITMQ_PASSWORD", BROKER::password);
+    registry.add("METRICS_PASSWORD", () -> BROKER.passwordOf("metrics_password"));
     registry.add("REDIS_HOST", REDIS::getHost);
     registry.add("REDIS_PORT", () -> REDIS.getMappedPort(6379));
     registry.add("JWT_PUBLIC_KEY_LOCATION", JWT_KEYS::publicKeyLocation);

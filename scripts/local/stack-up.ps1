@@ -104,7 +104,10 @@ function Add-StackSecret([string]$Key, [string]$Value) {
 }
 
 Write-Step 'Creating the secrets'
-foreach ($key in 'POSTGRES_PASSWORD', 'CORE_DB_PASSWORD', 'JOBS_DB_PASSWORD', 'NOTIFICATIONS_DB_PASSWORD', 'RABBITMQ_PASSWORD', 'REDIS_PASSWORD') {
+$secretKeys = 'POSTGRES_PASSWORD', 'CORE_DB_PASSWORD', 'JOBS_DB_PASSWORD', 'NOTIFICATIONS_DB_PASSWORD',
+    'RABBITMQ_PASSWORD', 'CORE_RABBITMQ_PASSWORD', 'JOBS_RABBITMQ_PASSWORD', 'NOTIFICATIONS_RABBITMQ_PASSWORD',
+    'METRICS_PASSWORD', 'REDIS_PASSWORD'
+foreach ($key in $secretKeys) {
     Add-StackSecret $key $config[$key]
 }
 Add-StackSecret 'JWT_PRIVATE_KEY' (ConvertFrom-Base64Text $config.JWT_PRIVATE_KEY_BASE64 'JWT_PRIVATE_KEY_BASE64')
@@ -113,8 +116,6 @@ Add-StackSecret 'TICKET_ENTRY_CODE_KEY' $config.TICKET_ENTRY_CODE_KEY
 # Swarm refuses an empty secret; Core reads a blank key as none.
 $groqApiKey = if ($config['GROQ_API_KEY']) { $config['GROQ_API_KEY'] } else { ' ' }
 Add-StackSecret 'GROQ_API_KEY' $groqApiKey
-# RabbitMQ reads its default user from a config file, not from a secret file.
-Add-StackSecret 'RABBITMQ_CONF' "default_user = $($config.RABBITMQ_USERNAME)`ndefault_pass = $($config.RABBITMQ_PASSWORD)"
 if ($WithObservability) {
     # Only on 127.0.0.1, so a default is fine here; Doppler has the real one.
     $grafanaPassword = if ($config.GRAFANA_ADMIN_PASSWORD) { $config.GRAFANA_ADMIN_PASSWORD } else { 'admin' }
@@ -123,9 +124,12 @@ if ($WithObservability) {
 
 # --- 4. Deployment --------------------------------------------------------------
 # Swarm configs cannot change, so the router's is named after its hash, and
-# the observability configs after their folder's.
+# the RabbitMQ and observability configs after their folder's.
 $routerFiles = 'nginx.conf', 'routes.conf' | ForEach-Object { [IO.Path]::Combine($Root, 'deployment', 'router', $_) }
 $stackEnvironment.ROUTER_CONF_VERSION = Get-ShortHash -Text (($routerFiles | ForEach-Object { [IO.File]::ReadAllText($_) }) -join '')
+$rabbitmqFiles = Get-ChildItem -LiteralPath ([IO.Path]::Combine($Root, 'deployment', 'rabbitmq')) -Recurse -File |
+    Sort-Object -Property FullName
+$stackEnvironment.RABBITMQ_CONF_VERSION = Get-ShortHash -Text (($rabbitmqFiles | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join '')
 $observabilityFiles = Get-ChildItem -LiteralPath ([IO.Path]::Combine($Root, 'deployment', 'observability')) -Recurse -File |
     Sort-Object -Property FullName
 $stackEnvironment.OBSERVABILITY_CONF_VERSION = Get-ShortHash -Text (($observabilityFiles | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join '')

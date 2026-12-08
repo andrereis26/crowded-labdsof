@@ -43,6 +43,7 @@ case "${app}" in
     port_open "${DB_PORT}" || die "nothing listens on 127.0.0.1:${DB_PORT}: run scripts/local/infra-up.sh first."
     write_jwt_keys
     password_var="$(upper_name "${app}")_DB_PASSWORD"
+    broker_password_var="$(upper_name "${app}")_RABBITMQ_PASSWORD"
     env_vars=(
       "SERVER_PORT=${port}"
       "DB_URL=jdbc:postgresql://127.0.0.1:${DB_PORT}/${POSTGRES_DB}"
@@ -50,12 +51,13 @@ case "${app}" in
       "DB_PASSWORD=${!password_var}"
       "RABBITMQ_HOST=127.0.0.1"
       "RABBITMQ_PORT=${RABBITMQ_PORT}"
-      "RABBITMQ_USERNAME=${RABBITMQ_USERNAME}"
-      "RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}"
+      "RABBITMQ_USERNAME=crowded_${app}"
+      "RABBITMQ_PASSWORD=${!broker_password_var}"
       "REDIS_HOST=127.0.0.1"
       "REDIS_PORT=${REDIS_PORT}"
       "REDIS_PASSWORD=${REDIS_PASSWORD}"
       "JWT_PUBLIC_KEY_LOCATION=file:${STATE_DIR}/jwt/public.pem"
+      "METRICS_PASSWORD=${METRICS_PASSWORD}"
     )
     # Only Core signs tokens.
     [[ "${app}" == core ]] && env_vars+=("JWT_PRIVATE_KEY_LOCATION=file:${STATE_DIR}/jwt/private.pem")

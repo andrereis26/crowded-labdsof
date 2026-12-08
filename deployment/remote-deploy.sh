@@ -39,7 +39,8 @@ source "${SCRIPT_DIR}/lib/common.sh"
 # Doppler key -> Swarm secret. The stack file reads the secret's versioned name
 # from <KEY>_SECRET.
 SECRET_KEYS=(POSTGRES_PASSWORD CORE_DB_PASSWORD JOBS_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD
-  RABBITMQ_PASSWORD REDIS_PASSWORD JWT_PRIVATE_KEY JWT_PUBLIC_KEY TICKET_ENTRY_CODE_KEY GROQ_API_KEY
+  RABBITMQ_PASSWORD CORE_RABBITMQ_PASSWORD JOBS_RABBITMQ_PASSWORD NOTIFICATIONS_RABBITMQ_PASSWORD
+  METRICS_PASSWORD REDIS_PASSWORD JWT_PRIVATE_KEY JWT_PUBLIC_KEY TICKET_ENTRY_CODE_KEY GROQ_API_KEY
   GRAFANA_ADMIN_PASSWORD)
 # Doppler keys that are configuration, not secrets: written to the release as is.
 CONFIG_KEYS=(POSTGRES_DB POSTGRES_USER RABBITMQ_USERNAME)
@@ -171,19 +172,12 @@ create_secret() {
 }
 
 create_secrets() {
-  local key value rabbitmq_password=""
+  local key value
   for key in "${SECRET_KEYS[@]}"; do
     value="$(doppler_get "${key}")" || die "Doppler has no ${key}"
     [[ -n "${value}" ]] || die "Doppler's ${key} is empty"
-    [[ "${key}" == RABBITMQ_PASSWORD ]] && rabbitmq_password="${value}"
     printf -v "${key}_SECRET" '%s' "$(printf '%s' "${value}" | create_secret "${key}")"
   done
-
-  # RabbitMQ reads its default user from a config file, not from a secret file.
-  # Read by write_release through ${!var}.
-  # shellcheck disable=SC2034
-  printf -v RABBITMQ_CONF_SECRET '%s' "$(printf 'default_user = %s\ndefault_pass = %s\n' \
-    "${RABBITMQ_USERNAME}" "${rabbitmq_password}" | create_secret RABBITMQ_CONF)"
 }
 
 # --- 4. Release ------------------------------------------------------------------
@@ -192,7 +186,7 @@ write_release() {
   local release_dir="$1" key var service
   mkdir -p "${release_dir}"
   cp "${SCRIPT_DIR}/${STACK_FILE_NAME}" "${release_dir}/"
-  cp -r "${SCRIPT_DIR}/router" "${SCRIPT_DIR}/observability" "${release_dir}/"
+  cp -r "${SCRIPT_DIR}/router" "${SCRIPT_DIR}/rabbitmq" "${SCRIPT_DIR}/observability" "${release_dir}/"
 
   {
     printf '# Release %s, deployed %s\n' "${RELEASE_ID}" "$(date -u +%FT%TZ)"
@@ -204,14 +198,15 @@ write_release() {
     for key in "${CONFIG_KEYS[@]}" "${OPTIONAL_CONFIG_KEYS[@]}"; do
       printf '%s=%q\n' "${key}" "${!key}"
     done
-    for key in "${SECRET_KEYS[@]}" RABBITMQ_CONF; do
+    for key in "${SECRET_KEYS[@]}"; do
       var="${key}_SECRET"
       printf '%s=%q\n' "${var}" "${!var}"
     done
     # Swarm configs cannot change either, so the router's is versioned the same way.
     printf '%s=%q\n' ROUTER_CONF_VERSION "$(cat "${release_dir}/router/nginx.conf" "${release_dir}/router/routes.conf" | sha256sum | cut -c1-12)"
+    printf '%s=%q\n' RABBITMQ_CONF_VERSION "$(folder_version "${release_dir}/rabbitmq")"
     printf '%s=%q\n' TLS_DOMAIN "${TLS_DOMAIN}"
-    printf '%s=%q\n' OBSERVABILITY_CONF_VERSION "$(observability_version "${release_dir}/observability")"
+    printf '%s=%q\n' OBSERVABILITY_CONF_VERSION "$(folder_version "${release_dir}/observability")"
   } >"${release_dir}/release.env"
   chmod 600 "${release_dir}/release.env"
 }
@@ -247,7 +242,7 @@ clean_up() {
   done < <(docker secret ls --filter "label=crowded.stack=${STACK_NAME}" --format '{{.Name}}')
 
   # Configs are named crowded_<name>_<version>, the version being
-  # ROUTER_CONF_VERSION or OBSERVABILITY_CONF_VERSION.
+  # ROUTER_CONF_VERSION, RABBITMQ_CONF_VERSION or OBSERVABILITY_CONF_VERSION.
   local config
   while read -r config; do
     grep -q "=${config##*_}\$" <<<"${in_use}" || docker config rm "${config}" >/dev/null 2>&1 || true

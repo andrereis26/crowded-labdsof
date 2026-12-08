@@ -102,6 +102,13 @@ function Get-RandomTicketEntryCodeKey {
     return [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 }
 
+# A new random value for the secret $Key, other than the JWT key pair.
+function Get-RandomSecret([string]$Key) {
+    if ($Key -eq 'TICKET_ENTRY_CODE_KEY') { return Get-RandomTicketEntryCodeKey }
+    # Hex: letters and digits only, as the database users need.
+    return [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
+}
+
 # Writes .env: .env.example with every empty value filled with a new secret.
 function Initialize-DotEnv {
     $rsa = [System.Security.Cryptography.RSA]::Create(2048)
@@ -117,9 +124,7 @@ function Initialize-DotEnv {
             $value = switch ($key) {
                 'JWT_PRIVATE_KEY_BASE64' { $private }
                 'JWT_PUBLIC_KEY_BASE64' { $public }
-                'TICKET_ENTRY_CODE_KEY' { Get-RandomTicketEntryCodeKey }
-                # Hex: letters and digits only, as the database users and RabbitMQ need.
-                default { [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant() }
+                default { Get-RandomSecret $key }
             }
             "$key=$value"
         } else {
@@ -136,10 +141,15 @@ Test-Tool
 
 if (Test-Path -LiteralPath $EnvFile) {
     Write-Step 'Keeping the existing .env.'
-    # A .env from before ticket import gets its key here, so it needs no edit by hand.
-    if (-not (Select-String -LiteralPath $EnvFile -Pattern '^TICKET_ENTRY_CODE_KEY=' -Quiet)) {
-        [IO.File]::AppendAllText($EnvFile, "TICKET_ENTRY_CODE_KEY=$(Get-RandomTicketEntryCodeKey)`n", [System.Text.UTF8Encoding]::new($false))
-        Write-Step 'Added TICKET_ENTRY_CODE_KEY to .env.'
+    # A secret added to .env.example after .env was created gets a value here,
+    # so it needs no edit by hand. The JWT key pair is made only with .env.
+    foreach ($line in Get-Content -LiteralPath $EnvExample) {
+        if ($line -notmatch '^([A-Za-z_][A-Za-z0-9_]*)=$' -or $Matches[1] -like 'JWT_*') { continue }
+        $key = $Matches[1]
+        if (-not (Select-String -LiteralPath $EnvFile -Pattern "^$key=" -Quiet)) {
+            [IO.File]::AppendAllText($EnvFile, "$key=$(Get-RandomSecret $key)`n", [System.Text.UTF8Encoding]::new($false))
+            Write-Step "Added $key to .env."
+        }
     }
     $present = @(Get-Content -LiteralPath $EnvFile | ForEach-Object { if ($_ -match '^([A-Za-z_][A-Za-z0-9_]*)=') { $Matches[1] } })
     $absent = @(Get-EnvKey | Where-Object { $present -notcontains $_ })

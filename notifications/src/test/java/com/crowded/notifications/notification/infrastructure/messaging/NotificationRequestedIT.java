@@ -70,7 +70,7 @@ class NotificationRequestedIT extends IntegrationTest {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
-  @Autowired private RabbitTemplate rabbit;
+  private final RabbitTemplate rabbit = operatorRabbit();
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ParticipantNotifier notifier;
   @Autowired private MeterRegistry meters;

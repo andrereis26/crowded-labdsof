@@ -169,7 +169,7 @@ Also uses: `POST /events/{eventId}/changes` (journey 3).
 
 ### Router
 
-The Router (NGINX) is the single entry point ([Technical Design](technical-design.md#logical-view-level-2)), over HTTPS with a Let's Encrypt certificate ([ADR 0021](adr/0021-browser-sessions-in-cookies-with-refresh-tokens.md)). It sends the requests for the endpoints marked Core to Core, and those marked Notifications to Notifications, keeping the SSE streams open without response buffering ([ADR 0007](adr/0007-live-updates-with-server-sent-events.md)). The services do not call each other: everything between them goes through the Message Broker, authenticated (SR-012).
+The Router (NGINX) is the single entry point ([Technical Design](technical-design.md#logical-view-level-2)), over HTTPS with a Let's Encrypt certificate ([ADR 0021](adr/0021-browser-sessions-in-cookies-with-refresh-tokens.md)). It sends the requests for the endpoints marked Core to Core, and those marked Notifications to Notifications, keeping the SSE streams open without response buffering ([ADR 0007](adr/0007-live-updates-with-server-sent-events.md)). The services do not call each other: everything between them goes through the Message Broker, where each service signs in as its own user and may use only its own exchange and queues ([ADR 0022](adr/0022-service-credentials-for-the-broker-and-metrics.md)), SR-012.
 
 ### Messages
 

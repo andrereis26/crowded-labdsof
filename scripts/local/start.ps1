@@ -57,12 +57,13 @@ switch ($App) {
             DB_PASSWORD = $config["$(ConvertTo-UpperName $App)_DB_PASSWORD"]
             RABBITMQ_HOST = '127.0.0.1'
             RABBITMQ_PORT = $config.RABBITMQ_PORT
-            RABBITMQ_USERNAME = $config.RABBITMQ_USERNAME
-            RABBITMQ_PASSWORD = $config.RABBITMQ_PASSWORD
+            RABBITMQ_USERNAME = "crowded_$App"
+            RABBITMQ_PASSWORD = $config["$(ConvertTo-UpperName $App)_RABBITMQ_PASSWORD"]
             REDIS_HOST = '127.0.0.1'
             REDIS_PORT = $config.REDIS_PORT
             REDIS_PASSWORD = $config.REDIS_PASSWORD
             JWT_PUBLIC_KEY_LOCATION = "file:$jwtDir/public.pem"
+            METRICS_PASSWORD = $config.METRICS_PASSWORD
         }
         # Only Core signs tokens.
         if ($App -eq 'core') { $environment.JWT_PRIVATE_KEY_LOCATION = "file:$jwtDir/private.pem" }

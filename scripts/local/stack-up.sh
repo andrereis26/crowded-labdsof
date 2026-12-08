@@ -105,7 +105,9 @@ create_secret() {
 }
 
 log "Creating the secrets"
-for key in POSTGRES_PASSWORD CORE_DB_PASSWORD JOBS_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do
+for key in POSTGRES_PASSWORD CORE_DB_PASSWORD JOBS_DB_PASSWORD NOTIFICATIONS_DB_PASSWORD \
+  RABBITMQ_PASSWORD CORE_RABBITMQ_PASSWORD JOBS_RABBITMQ_PASSWORD NOTIFICATIONS_RABBITMQ_PASSWORD \
+  METRICS_PASSWORD REDIS_PASSWORD; do
   create_secret "${key}" "${!key}"
 done
 create_secret JWT_PRIVATE_KEY "$(printf '%s' "${JWT_PRIVATE_KEY_BASE64}" | openssl base64 -d -A)"
@@ -113,8 +115,6 @@ create_secret JWT_PUBLIC_KEY "$(printf '%s' "${JWT_PUBLIC_KEY_BASE64}" | openssl
 create_secret TICKET_ENTRY_CODE_KEY "${TICKET_ENTRY_CODE_KEY}"
 # Swarm refuses an empty secret; Core reads a blank key as none.
 create_secret GROQ_API_KEY "${GROQ_API_KEY:- }"
-# RabbitMQ reads its default user from a config file, not from a secret file.
-create_secret RABBITMQ_CONF "$(printf 'default_user = %s\ndefault_pass = %s' "${RABBITMQ_USERNAME}" "${RABBITMQ_PASSWORD}")"
 if [[ "${observability}" == true ]]; then
   # Only on 127.0.0.1, so a default is fine here; Doppler has the real one.
   create_secret GRAFANA_ADMIN_PASSWORD "${GRAFANA_ADMIN_PASSWORD:-admin}"
@@ -122,14 +122,15 @@ fi
 
 # --- 4. Deployment --------------------------------------------------------------
 # Swarm configs cannot change, so the router's is named after its hash, and
-# the observability configs after their folder's.
+# the RabbitMQ and observability configs after their folder's.
 ROUTER_CONF_VERSION="$(cat "${ROOT}/deployment/router/nginx.conf" "${ROOT}/deployment/router/routes.conf" | sha256_12)"
+RABBITMQ_CONF_VERSION="$(cd "${ROOT}/deployment/rabbitmq" && find . -type f | LC_ALL=C sort | xargs cat | sha256_12)"
 OBSERVABILITY_CONF_VERSION="$(cd "${ROOT}/deployment/observability" && find . -type f | LC_ALL=C sort | xargs cat | sha256_12)"
 # The migration job runs again whenever the database image changes.
 CROWDED_RELEASE="local-$(docker image inspect --format '{{.Id}}' "${DATABASE_IMAGE}" | sha256_12)"
 # The certificate's domain; certbot does not run locally (stack.local.yml).
 TLS_DOMAIN=localhost
-export ROUTER_CONF_VERSION OBSERVABILITY_CONF_VERSION CROWDED_RELEASE TLS_DOMAIN
+export ROUTER_CONF_VERSION RABBITMQ_CONF_VERSION OBSERVABILITY_CONF_VERSION CROWDED_RELEASE TLS_DOMAIN
 
 deploy() {
   docker stack deploy --prune --resolve-image never "${stack_files[@]}" "${STACK_NAME}" >/dev/null
