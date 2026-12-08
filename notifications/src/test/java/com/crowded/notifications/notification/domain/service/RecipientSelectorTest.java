@@ -44,4 +44,12 @@ class RecipientSelectorTest {
     assertThat(RecipientSelector.select(connections, List.of(BRUNO, CARLA)))
         .containsExactly(new Recipient(BRUNO, true));
   }
+
+  @Test
+  void aConnectionWithoutAChoiceForTheEventTakesTheChoiceOfTheParticipantsOtherConnection() {
+    List<Connection> connections =
+        List.of(new Connection(ANA, false, false, true), new Connection(ANA, true, null, true));
+
+    assertThat(RecipientSelector.select(connections, List.of())).isEmpty();
+  }
 }
