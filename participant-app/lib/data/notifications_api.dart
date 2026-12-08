@@ -73,7 +73,7 @@ class HttpNotificationsApi implements NotificationsApi {
   Future<NotificationPage> list() async {
     final client = _client();
     try {
-      final response = await _send(
+      final response = await sendToNotifications(
         client,
         http.Request('GET', _base.resolve('notifications')),
       );
@@ -101,7 +101,7 @@ class HttpNotificationsApi implements NotificationsApi {
   Future<void> markRead(String notificationId) async {
     final client = _client();
     try {
-      final response = await _send(
+      final response = await sendToNotifications(
         client,
         http.Request(
           'POST',
@@ -126,7 +126,7 @@ class HttpNotificationsApi implements NotificationsApi {
             'GET',
             _base.resolve('notifications/stream'),
           )..headers['Accept'] = 'text/event-stream';
-          final response = await _send(client, request);
+          final response = await sendToNotifications(client, request);
           if (controller.isClosed) return;
           final parser = ServerSentEvents();
           lines = response.stream
@@ -181,35 +181,37 @@ class HttpNotificationsApi implements NotificationsApi {
       // A malformed event is skipped; the center still lists it.
     }
   }
+}
 
-  Future<http.StreamedResponse> _send(
-    http.Client client,
-    http.Request request,
-  ) async {
-    final http.StreamedResponse response;
-    try {
-      response = await client.send(request);
-    } on Exception {
-      throw const NotificationsException('NETWORK');
-    }
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return response;
-    }
-    final text = await response.stream.bytesToString();
-    if (response.statusCode == 401) {
-      throw const NotificationsException('UNAUTHORIZED');
-    }
-    String? code;
-    try {
-      final body = jsonDecode(text);
-      if (body is Map<String, dynamic> && body['code'] is String) {
-        code = body['code'] as String;
-      }
-    } on FormatException {
-      // No problem details: the status says enough.
-    }
-    throw NotificationsException(code ?? 'HTTP_${response.statusCode}');
+/// Sends [request] to Notifications: the response when it succeeds, otherwise
+/// a [NotificationsException] with the problem's code.
+Future<http.StreamedResponse> sendToNotifications(
+  http.Client client,
+  http.Request request,
+) async {
+  final http.StreamedResponse response;
+  try {
+    response = await client.send(request);
+  } on Exception {
+    throw const NotificationsException('NETWORK');
   }
+  if (response.statusCode >= 200 && response.statusCode < 300) {
+    return response;
+  }
+  final text = await response.stream.bytesToString();
+  if (response.statusCode == 401) {
+    throw const NotificationsException('UNAUTHORIZED');
+  }
+  String? code;
+  try {
+    final body = jsonDecode(text);
+    if (body is Map<String, dynamic> && body['code'] is String) {
+      code = body['code'] as String;
+    }
+  } on FormatException {
+    // No problem details: the status says enough.
+  }
+  throw NotificationsException(code ?? 'HTTP_${response.statusCode}');
 }
 
 /// One server-sent event: its name (`message` when unnamed) and data.
@@ -254,19 +256,29 @@ class ServerSentEvents {
   }
 }
 
+/// Notifications' name of each type (`notification_type`).
+const notificationTypeNames = {
+  NotificationKind.officialChange: 'OFFICIAL_CHANGE',
+  NotificationKind.alert: 'OPERATIONAL_ALERT',
+  NotificationKind.weather: 'WEATHER_WARNING',
+  NotificationKind.request: 'ORGANIZATION_SURVEY',
+  NotificationKind.confirmation: 'CONFIRMATION_REQUEST',
+  NotificationKind.recognition: 'RECOGNITION',
+  NotificationKind.reportStatus: 'INCIDENT_STATUS',
+};
+
+/// The type Notifications names, or null for one this version does not know.
+NotificationKind? notificationKindFromJson(Object? name) {
+  for (final MapEntry(:key, :value) in notificationTypeNames.entries) {
+    if (value == name) return key;
+  }
+  return null;
+}
+
 /// A notification from Notifications, or null for a type this version of the
 /// app does not know.
 AppNotification? notificationFromJson(Map<String, dynamic> json) {
-  final kind = switch (json['type']) {
-    'OFFICIAL_CHANGE' => NotificationKind.officialChange,
-    'OPERATIONAL_ALERT' => NotificationKind.alert,
-    'WEATHER_WARNING' => NotificationKind.weather,
-    'ORGANIZATION_SURVEY' => NotificationKind.request,
-    'CONFIRMATION_REQUEST' => NotificationKind.confirmation,
-    'RECOGNITION' => NotificationKind.recognition,
-    'INCIDENT_STATUS' => NotificationKind.reportStatus,
-    _ => null,
-  };
+  final kind = notificationKindFromJson(json['type']);
   final id = json['id'];
   final eventId = json['eventId'];
   final createdAt = DateTime.tryParse(json['createdAt'] as String? ?? '');

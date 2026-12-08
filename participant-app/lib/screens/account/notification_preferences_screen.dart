@@ -4,104 +4,60 @@ import 'package:flutter/material.dart';
 import '../../data/app_store.dart';
 import '../../data/models.dart';
 import '../../ui/ui.dart';
+import '../shared/notification_settings.dart';
 import '../shared/shell.dart';
 import 'account_layout.dart';
 
-/// C2 · Preferências de notificações.
-class NotificationPreferencesScreen extends StatelessWidget {
+/// C2 · Preferências de notificações: each type for every event, and the
+/// events with their own choices.
+class NotificationPreferencesScreen extends StatefulWidget {
   const NotificationPreferencesScreen({super.key});
 
-  Future<void> _pickLevel(
-    BuildContext context,
-    AppStore store,
-    Event event,
-  ) async {
-    final current = store.levelFor(event.id);
-    final picked = await showAppBottomSheet<EventNotificationLevel>(
-      context: context,
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpacing.sm,
-        children: [
-          Text(event.name, style: AppTextStyles.headline),
-          for (final level in EventNotificationLevel.values)
-            AppRadioCard(
-              title: level.label,
-              selected: level == current,
-              onTap: () => Navigator.of(context).pop(level),
-            ),
-        ],
-      ),
-    );
-    if (picked != null) {
-      store.updatePreferences((p) => p.perEvent[event.id] = picked);
-    }
+  @override
+  State<NotificationPreferencesScreen> createState() =>
+      _NotificationPreferencesScreenState();
+}
+
+class _NotificationPreferencesScreenState
+    extends State<NotificationPreferencesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Opened directly, the events for "Por evento" are not loaded yet. Both
+    // loads notify the store, so they start after the first frame.
+    final store = AppStore.read(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      store
+        ..refreshNotificationSettings()
+        ..refreshConnections();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final store = AppStore.of(context);
-    final prefs = store.preferences;
-    void update(void Function(NotificationPreferences p) change) =>
-        store.updatePreferences(change);
+    final settings = store.notificationSettings;
+    Widget tile((NotificationKind, String, String) row) {
+      final (kind, title, subtitle) = row;
+      return PreferenceSwitchTile(
+        title: title,
+        subtitle: subtitle,
+        value: settings.isOn(kind),
+        onChanged: (enabled) =>
+            changeNotificationSetting(context, kind, enabled: enabled),
+      );
+    }
 
     final children = <Widget>[
       PreferencePanel(
         overline: 'PARA TODOS OS EVENTOS',
         children: [
-          PreferenceSwitchTile(
-            title: 'Alterações oficiais',
-            subtitle: 'Cancelamentos, adiamentos, novo local.',
-            value: prefs.officialChanges,
-            onChanged: (v) => update((p) => p.officialChanges = v),
-          ),
-          PreferenceSwitchTile(
-            title: 'Alertas da organização',
-            subtitle: 'Portas fechadas, mudanças no recinto.',
-            value: prefs.organizerAlerts,
-            onChanged: (v) => update((p) => p.organizerAlerts = v),
-          ),
-          PreferenceSwitchTile(
-            title: 'Avisos meteorológicos',
-            subtitle: 'Laranja e vermelho do IPMA, no distrito do evento.',
-            value: prefs.weatherAlerts,
-            onChanged: (v) => update((p) => p.weatherAlerts = v),
-          ),
-          PreferenceSwitchTile(
-            title: 'Reconhecimentos',
-            subtitle: 'Quando um reporte teu ajuda a organização.',
-            value: prefs.recognitions,
-            onChanged: (v) => update((p) => p.recognitions = v),
-          ),
-        ],
-      ),
-      AppPanel(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: AppSpacing.xl,
-        ),
-        spacing: 10,
-        children: [
-          Text('Pedidos da organização', style: AppTextStyles.bodyStrong),
-          AppSegmentedControl<RequestNotificationLevel>(
-            selected: prefs.requests,
-            onChanged: (v) => update((p) => p.requests = v),
-            segments: [
-              for (final level in RequestNotificationLevel.values)
-                AppSegment(value: level, label: level.label),
-            ],
-          ),
+          for (final row in notificationSettingRows.take(4)) tile(row),
         ],
       ),
       PreferencePanel(
         children: [
-          PreferenceSwitchTile(
-            title: 'Pedidos de confirmação',
-            subtitle: 'Só perto do recinto · até 3 por hora.',
-            value: prefs.confirmationPrompts,
-            onChanged: (v) => update((p) => p.confirmationPrompts = v),
-          ),
+          for (final row in notificationSettingRows.skip(4)) tile(row),
         ],
       ),
       if (store.connectedEvents.isNotEmpty)
@@ -110,7 +66,7 @@ class NotificationPreferencesScreen extends StatelessWidget {
           children: [
             for (final event in store.connectedEvents)
               InkWell(
-                onTap: () => _pickLevel(context, store, event),
+                onTap: () => showEventNotificationSettings(context, event),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   child: Row(
@@ -128,7 +84,7 @@ class NotificationPreferencesScreen extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: Text(
-                          store.levelFor(event.id).label,
+                          eventNotificationSummary(settings, event.id),
                           textAlign: TextAlign.end,
                           style: AppTextStyles.footnote,
                         ),

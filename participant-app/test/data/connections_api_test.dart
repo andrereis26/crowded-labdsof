@@ -223,6 +223,7 @@ void main() {
       expect(connected.event.changes.single.publisher, 'Organização');
       expect(connected.ticket?.gate, isNull);
       expect(connected.ticket?.seat, isNull);
+      expect(connected.connectionId, 't-1');
     });
 
     test('leaves out a connection it cannot read', () async {
