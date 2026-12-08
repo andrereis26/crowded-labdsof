@@ -489,6 +489,39 @@ entity "EventNotificationSetting" as EventNotificationSetting {
   enabled : BOOLEAN
 }
 
+entity "PushDevice" as PushDevice {
+  * id : UUID <<PK>>
+  userId : UUID <<FK>> [PERSONAL]
+  token : TEXT <<UK>> [PERSONAL]
+  --
+  platform : device_platform
+  registeredAt : TIMESTAMPTZ
+}
+
+note right of PushDevice
+  An installation of the mobile app registered for push.
+  token is its Firebase Installation ID, the target FCM
+  sends to; a token registered again moves to whoever
+  signed in last.
+end note
+
+entity "PushDelivery" as PushDelivery {
+  * id : UUID <<PK>>
+  notificationId : UUID <<FK, UK>>
+  deviceId : UUID <<FK, UK>>
+  --
+  status : push_delivery_status
+  attempts : INTEGER
+  nextAttemptAt : TIMESTAMPTZ [NULL]
+  sentAt : TIMESTAMPTZ [NULL]
+}
+
+note right of PushDelivery
+  One push of a notification to one device, retried with
+  backoff apart from the message behind the notification.
+  Only a PENDING one has a nextAttemptAt.
+end note
+
 }
 
 ' PostgreSQL enum types and domain values
@@ -614,6 +647,17 @@ enum "notification_type" as notification_type {
   RECOGNITION
   CONFIRMATION_REQUEST
 }
+
+enum "device_platform" as device_platform {
+  ANDROID
+  IOS
+}
+
+enum "push_delivery_status" as push_delivery_status {
+  PENDING
+  SENT
+  FAILED
+}
 }
 
 ' Identity and access relationships
@@ -666,6 +710,9 @@ User ||--o{ UserNotificationSetting : overall defaults
 EventConnection ||--o{ EventNotificationSetting : per-event overrides
 User ||--o{ Notification : receives
 Event ||--o{ Notification : concerns
+User ||--o{ PushDevice : registers
+Notification ||--o{ PushDelivery : pushed as
+PushDevice ||--o{ PushDelivery : receives
 User |o--o{ AuditLogEntry : actor
 Event ||--o{ AuditLogEntry : records changes
 
