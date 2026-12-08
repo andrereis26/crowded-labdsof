@@ -32,7 +32,8 @@ GRANT INSERT, UPDATE, DELETE ON
 -- Jobs: its sync snapshots. It publishes what it detects and Core applies it.
 GRANT INSERT, UPDATE, DELETE ON weather_snapshot TO crowded_jobs;
 
--- Notifications: notifications and preferences.
+-- Notifications: notifications, preferences and push.
 GRANT INSERT, UPDATE, DELETE ON
-  notification, user_notification_setting, event_notification_setting
+  notification, user_notification_setting, event_notification_setting,
+  push_device, push_delivery
   TO crowded_notifications;

@@ -9,10 +9,14 @@ import com.crowded.notifications.notification.domain.exception.UnsupportedNotifi
 import com.crowded.notifications.notification.domain.model.AlertType;
 import com.crowded.notifications.notification.domain.model.ChangeType;
 import com.crowded.notifications.notification.domain.model.Connection;
+import com.crowded.notifications.notification.domain.model.DevicePlatform;
+import com.crowded.notifications.notification.domain.model.DeviceToken;
 import com.crowded.notifications.notification.domain.model.Notification;
 import com.crowded.notifications.notification.domain.model.NotificationType;
 import com.crowded.notifications.notification.domain.model.OfficialChange;
 import com.crowded.notifications.notification.domain.model.OperationalAlert;
+import com.crowded.notifications.notification.domain.model.PushDelivery;
+import com.crowded.notifications.notification.domain.model.PushDevice;
 import com.crowded.notifications.notification.domain.model.WarningLevel;
 import com.crowded.notifications.notification.domain.model.WeatherWarning;
 import java.time.Clock;
@@ -69,6 +73,7 @@ class ParticipantNotifierTest {
           new Connection(ACCESS_CODE, false, null, null),
           new Connection(TURNED_OFF, true, false, null));
   private final InMemoryNotifications notifications = new InMemoryNotifications();
+  private final InMemoryPush push = new InMemoryPush();
   private final List<UUID> announced = new ArrayList<>();
   private final ParticipantNotifier notifier =
       new ParticipantNotifier(
@@ -78,7 +83,35 @@ class ParticipantNotifierTest {
           (eventId, type) -> eventId.equals(EVENT) ? connections : List.of(),
           notifications,
           announced::add,
+          push,
+          push,
           Clock.fixed(NOW, ZoneOffset.UTC));
+
+  @Test
+  void schedulesAPushToEveryDeviceOfEachRecipientOnce() {
+    PushDevice phone =
+        PushDevice.register(TICKET_HOLDER, new DeviceToken("phone"), DevicePlatform.ANDROID, NOW);
+    PushDevice tablet =
+        PushDevice.register(TICKET_HOLDER, new DeviceToken("tablet"), DevicePlatform.IOS, NOW);
+    PushDevice offDevice =
+        PushDevice.register(TURNED_OFF, new DeviceToken("off"), DevicePlatform.IOS, NOW);
+    List.of(phone, tablet, offDevice).forEach(push::save);
+    NotifyParticipantsCommand command =
+        command(UUID.randomUUID(), NotificationType.OFFICIAL_CHANGE, List.of());
+
+    notifier.notify(command);
+    notifier.notify(command);
+
+    Notification holders = notifications.findByRecipient(TICKET_HOLDER).get(0);
+    assertThat(push.deliveries.values())
+        .allSatisfy(
+            delivery -> {
+              assertThat(delivery.getNotificationId()).isEqualTo(holders.getId());
+              assertThat(delivery.isDue(NOW)).isTrue();
+            })
+        .extracting(PushDelivery::getDeviceId)
+        .containsExactlyInAnyOrder(phone.getId(), tablet.getId());
+  }
 
   @Test
   void notifiesEveryConnectedParticipantWhoWantsOfficialChanges() {

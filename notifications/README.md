@@ -2,8 +2,8 @@
 
 Notifications service of Crowded ([Technical Design](../docs/deliverables/technical-design.md), [ADR 0001](../docs/deliverables/adr/0001-three-backend-services.md)). It turns Core's `NotificationRequested` messages into notifications for the official changes, the operational alerts and IPMA's weather warnings, and serves each participant's notification center and live stream; the other types come with their stories.
 
-- **Responsibility:** fan-out to connected users, preferences, deduplication, the notification center and live banners (SSE); push to the mobile app later.
-- **Owns (writes):** notifications, notification settings, device tokens.
+- **Responsibility:** fan-out to connected users, preferences, deduplication, the notification center and live banners (SSE), and push to the mobile app (FCM).
+- **Owns (writes):** notifications, notification settings, push devices and their pushes.
 - **Dependencies:** Spring Web MVC, Validation, Spring Data JPA with the PostgreSQL driver, Spring AMQP, Spring Data Redis, Spring Security with OAuth2 Resource Server (JWT).
 
 ## Messages
@@ -31,6 +31,14 @@ The API is in the [API Outline](../docs/deliverables/api-outline.md#notification
 - **Center:** `GET /notifications` lists them newest first with the event's name, read from Core's `event`, and the unread count; `POST /notifications/{id}/read` stamps `read_at` once.
 - **Live stream (ADR 0007):** `GET /notifications/stream` is a server-sent event stream. When a message stores new notifications, each one is announced after the transaction commits on the Redis channel `notifications:created`, which every instance subscribes to; the instance holding the recipient's streams sends it and stamps `delivered_at` the first time. A notification that already existed is not announced again, so a redelivered message shows no second banner. A comment every 25 s keeps idle connections open, and the stream ends when the token expires or the service stops; the client reconnects and fetches what it missed from the center.
 - **Settings:** `GET /notifications/settings` gives every type for all events (on unless turned off) and the choices made for one event; `PUT /notifications/settings` stores one choice, for all events or, with `connectionId`, for that connection's event. A choice for an event applies to each of the participant's connections to it, wins over the overall one, and stays when the overall one changes; a connection added later, such as a second ticket, follows it. A connection that is not the caller's is answered `404 CONNECTION_NOT_FOUND`. Turning off official changes or operational alerts is confirmed in the app, not here.
+
+## Push
+
+Push reaches the mobile app when it is closed or in the background ([ADR 0010](../docs/deliverables/adr/0010-external-integrations.md), [Technical Design](../docs/deliverables/technical-design.md#push-notifications-firebase-cloud-messaging)). Browsers get none.
+
+- **Devices:** `POST /notifications/devices` registers the app installation with its Firebase Installation ID after sign-in and at every start; `DELETE /notifications/devices/{deviceId}` removes it at sign-out. A device belongs to whoever registered it last.
+- **Pushes:** with each new notification, one `push_delivery` per device of its recipient is stored in the same transaction, so a type turned off or a redelivered message pushes nothing. `PushScheduler` claims the due ones every 2 seconds (`FOR UPDATE SKIP LOCKED`, so instances never share one) and sends each through the FCM HTTP v1 API, outside the transaction. A failed attempt is retried after 10 s, then three times longer each time up to 10 minutes, and abandoned after six; a claimed attempt that never reports back is due again after 2 minutes. FCM's `UNREGISTERED` removes the device and its pushes.
+- **Off without credentials:** with no `FCM_SERVICE_ACCOUNT`, every push fails and is retried as when FCM is down, and the notification center and live banners still deliver everything. `crowded_push_attempts_total{outcome}` counts `sent`, `retrying`, `abandoned` and `device_removed`.
 
 ## Stack
 
@@ -92,3 +100,4 @@ The `Dockerfile` builds the service and runs it on a JRE as a non-root user; its
 | `REDIS_HOST`, `REDIS_PORT` | Redis | –, `6379` |
 | `REDIS_PASSWORD` | Redis password | empty (no auth) |
 | `JWT_PUBLIC_KEY_LOCATION` | Core's public key that checks token signatures, e.g. `file:/run/secrets/jwt-public.pem` | – |
+| `FCM_SERVICE_ACCOUNT` | The Google service account key file (JSON) of the Firebase project, a secret; an invalid one stops the service at startup | empty (push off) |

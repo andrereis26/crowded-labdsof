@@ -48,6 +48,10 @@ public abstract class IntegrationTest {
   private static final GenericContainer<?> REDIS =
       new GenericContainer<>("redis:8.2-alpine").withExposedPorts(6379);
   private static final TestJwtKeys JWT_KEYS = TestJwtKeys.generate();
+
+  /** FCM for every test, in place of Google's. */
+  protected static final TestFcm FCM = TestFcm.start();
+
   private static final TestDatabase DATABASE;
 
   static {
@@ -87,5 +91,8 @@ public abstract class IntegrationTest {
     // The same number of retries as in production, without waiting 50 s for them.
     registry.add("spring.rabbitmq.listener.simple.retry.initial-interval", () -> "50ms");
     registry.add("spring.rabbitmq.listener.simple.retry.max-interval", () -> "200ms");
+    registry.add("FCM_SERVICE_ACCOUNT", FCM::serviceAccount);
+    registry.add("crowded.push.fcm.url", FCM::url);
+    registry.add("crowded.push.poll-interval", () -> "200ms");
   }
 }
