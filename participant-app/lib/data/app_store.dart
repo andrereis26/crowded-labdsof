@@ -14,6 +14,7 @@ import 'password_strength.dart';
 import 'models.dart';
 import 'notification_settings_api.dart';
 import 'notifications_api.dart';
+import 'push_api.dart';
 import 'tickets_api.dart';
 
 /// How the last load of the participant's events (P1) from Core went.
@@ -34,6 +35,8 @@ class AppStore extends ChangeNotifier {
     this.ticketsApi,
     this.connectionsApi,
     this.settingsApi,
+    this.push,
+    this.pushDevicesApi,
   }) : _clock = clock ?? DateTime.now,
        _auth = auth ?? HttpAuthApi() {
     // Core's APIs send the session's token or cookies, and refresh it.
@@ -78,6 +81,13 @@ class AppStore extends ChangeNotifier {
 
   /// Notifications' settings. Without it, the settings stay on this device.
   final NotificationSettingsApi? settingsApi;
+
+  /// The phone's push service; null in a browser or a build without
+  /// Firebase, where notifications only reach the notification center.
+  final PushMessaging? push;
+
+  /// Registers the phone for push in Notifications; push needs both.
+  final PushDevicesApi? pushDevicesApi;
 
   late final Map<String, Event> _registered;
   late List<Ticket> _tickets;
@@ -228,15 +238,21 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Signs out with Core and deletes what the app kept of Core's events.
+  /// The phone stops receiving pushes first, while the session can still
+  /// remove its registration.
   void signOut() {
-    unawaited(_auth.signOut());
+    final deviceId = _pushDeviceId;
+    unawaited(_leavePush(deviceId).whenComplete(_auth.signOut));
     _organizationSession = false;
     _signedOut();
   }
 
-  /// Core ended the session, such as after 30 days without use.
+  /// Core ended the session, such as after 30 days without use. The
+  /// registration cannot be removed without a session: forgetting the token
+  /// makes Notifications remove it at the next push.
   void _sessionEnded() {
     if (_session == null) return;
+    unawaited(_leavePush(null));
     _signedOut();
   }
 
@@ -261,6 +277,8 @@ class AppStore extends ChangeNotifier {
     _contributions = [];
     _settings = NotificationSettings();
     pendingImport = null;
+    // Notifications deletes the account's devices with it.
+    unawaited(_leavePush(null));
     unawaited(_auth.signOut());
     _session = null;
     notifyListeners();
@@ -832,9 +850,11 @@ class AppStore extends ChangeNotifier {
     refreshNotifications();
     _connect();
     unawaited(refreshNotificationSettings());
+    unawaited(_startPush());
   }
 
   void _stopNotifications() {
+    _stopPush();
     _reconnect?.cancel();
     _reconnect = null;
     _live?.cancel();
@@ -844,6 +864,97 @@ class AppStore extends ChangeNotifier {
     _receivedLive.clear();
     _notificationsFailed = false;
     _banner = null;
+  }
+
+  // Push (ADR 0010): only on a phone, for when the app is closed or in the
+  // background. Push is a convenience: when it fails, the notification
+  // center and the live banners still show everything.
+
+  String? _pushDeviceId;
+  StreamSubscription<String>? _tokenRefresh;
+  StreamSubscription<Map<String, dynamic>>? _taps;
+  bool _initialTapRead = false;
+  final _pushOpened = StreamController<String>.broadcast();
+
+  /// Where each opened push leads: the page of its notification.
+  Stream<String> get pushOpened => _pushOpened.stream;
+
+  /// Asks to allow notifications and registers the phone for push, once
+  /// per sign-in and again whenever the push service changes its token.
+  Future<void> _startPush() async {
+    final push = this.push;
+    final session = _session;
+    if (push == null || pushDevicesApi == null || session == null) return;
+    _taps ??= push.taps.listen(_openPush);
+    try {
+      if (!_initialTapRead) {
+        _initialTapRead = true;
+        final tapped = await push.initialTap();
+        if (tapped != null && identical(_session, session)) _openPush(tapped);
+      }
+      if (!await push.requestPermission()) return;
+      final token = await push.token();
+      if (token == null || !identical(_session, session)) return;
+      _tokenRefresh ??= push.tokenRefresh.listen(
+        (token) => unawaited(_registerPush(token, _session)),
+      );
+      await _registerPush(token, session);
+    } on Exception {
+      // No push this time; the next sign-in or start tries again.
+    }
+  }
+
+  Future<void> _registerPush(String token, AuthSession? session) async {
+    final push = this.push;
+    final api = pushDevicesApi;
+    if (push == null || api == null || session == null) return;
+    try {
+      final deviceId = await api.register(token, push.platform);
+      if (identical(_session, session)) _pushDeviceId = deviceId;
+    } on NotificationsException {
+      // Registered again at the next start.
+    }
+  }
+
+  void _stopPush() {
+    _tokenRefresh?.cancel();
+    _tokenRefresh = null;
+    _taps?.cancel();
+    _taps = null;
+    _pushDeviceId = null;
+  }
+
+  /// Removes the phone's registration, when there is one, and forgets its
+  /// token.
+  Future<void> _leavePush(String? deviceId) async {
+    final push = this.push;
+    if (push == null) return;
+    try {
+      if (deviceId != null) await pushDevicesApi?.remove(deviceId);
+    } on NotificationsException {
+      // Forgetting the token below makes Notifications remove it anyway.
+    }
+    try {
+      await push.deleteToken();
+    } on Exception {
+      // Nothing more to do without the push service.
+    }
+  }
+
+  /// Opens the page of the notification an opened push carries, as the
+  /// notification center does, and marks it read.
+  void _openPush(Map<String, dynamic> data) {
+    final notification = notificationFromJson(data);
+    if (notification == null) return;
+    if (_notifications.any((n) => n.id == notification.id)) {
+      markRead(notification);
+    } else {
+      // Not loaded yet: the next refresh lists it read.
+      unawaited(
+        _notificationsApi.markRead(notification.id).catchError((Object _) {}),
+      );
+    }
+    _pushOpened.add(notification.target);
   }
 
   void _connect() {
@@ -948,6 +1059,8 @@ class AppStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopPush();
+    _pushOpened.close();
     _reconnect?.cancel();
     _live?.cancel();
     for (final follow in _follows.values) {

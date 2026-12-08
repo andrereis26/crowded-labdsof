@@ -8,6 +8,14 @@ Flutter app for participants, on mobile and the web ([ADR 0006](../docs/delivera
 
 **Configuration from `.env`:** `PARTICIPANT_APP_PORT` (8090).
 
+**Push (Android and iOS only):** the app registers for push with Firebase Cloud Messaging after sign-in, when the participant allows notifications, and an opened push shows its notification's page ([ADR 0010](../docs/deliverables/adr/0010-external-integrations.md)). The Firebase project's identifiers are given at build time; they are not secret. Without them the app has no push, and notifications reach the notification center and the live banners only:
+
+```bash
+flutter run --dart-define=FIREBASE_PROJECT_ID=<id> --dart-define=FIREBASE_API_KEY=<key> \
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=<sender id> \
+  --dart-define=FIREBASE_ANDROID_APP_ID=<app id> --dart-define=FIREBASE_IOS_APP_ID=<app id>
+```
+
 **Running it alone,** from source, without the whole Docker stack:
 
 | Step | Debian, macOS | Windows (PowerShell 7) |

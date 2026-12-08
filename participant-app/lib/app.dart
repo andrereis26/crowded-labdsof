@@ -8,6 +8,7 @@ import 'data/app_store.dart';
 import 'data/auth_api.dart';
 import 'data/connections_api.dart';
 import 'data/notification_settings_api.dart';
+import 'data/push_api.dart';
 import 'dev/component_gallery.dart';
 import 'data/models.dart';
 import 'data/tickets_api.dart';
@@ -224,10 +225,18 @@ GoRouter buildRouter({
 );
 
 class CrowdedApp extends StatefulWidget {
-  const CrowdedApp({super.key, this.store, this.initialLocation = '/events'});
+  const CrowdedApp({
+    super.key,
+    this.store,
+    this.initialLocation = '/events',
+    this.push,
+  });
 
   final AppStore? store;
   final String initialLocation;
+
+  /// The phone's push service; null in a browser or without Firebase.
+  final PushMessaging? push;
 
   @override
   State<CrowdedApp> createState() => _CrowdedAppState();
@@ -245,6 +254,8 @@ class _CrowdedAppState extends State<CrowdedApp> {
       ticketsApi: HttpTicketsApi(client: auth.client()),
       connectionsApi: HttpConnectionsApi(client: auth.client()),
       settingsApi: HttpNotificationSettingsApi(client: auth.client),
+      push: widget.push,
+      pushDevicesApi: HttpPushDevicesApi(client: auth.client),
     );
     unawaited(store.restoreSession());
     return store;
@@ -255,8 +266,21 @@ class _CrowdedAppState extends State<CrowdedApp> {
     initialLocation: widget.initialLocation,
   );
 
+  /// An opened push shows its notification's page, as a tap in the
+  /// notification center does.
+  late final StreamSubscription<String> _pushOpened = _store.pushOpened.listen(
+    _router.push,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _pushOpened;
+  }
+
   @override
   void dispose() {
+    _pushOpened.cancel();
     _router.dispose();
     if (widget.store == null) _store.dispose();
     super.dispose();
