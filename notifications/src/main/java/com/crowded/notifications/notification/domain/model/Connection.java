@@ -17,8 +17,18 @@ public record Connection(
    * overall one, and every type is on by default.
    */
   public boolean wantsNotification() {
-    if (eventSetting != null) {
-      return eventSetting;
+    return wantsNotification(null);
+  }
+
+  /**
+   * As {@link #wantsNotification()}, where a connection without a choice for the event follows
+   * {@code choiceOnAnotherConnection}, the participant's choice for the event made on another of
+   * their connections: a ticket added after the choice follows it.
+   */
+  public boolean wantsNotification(Boolean choiceOnAnotherConnection) {
+    Boolean forEvent = eventSetting != null ? eventSetting : choiceOnAnotherConnection;
+    if (forEvent != null) {
+      return forEvent;
     }
     return overallSetting == null || overallSetting;
   }

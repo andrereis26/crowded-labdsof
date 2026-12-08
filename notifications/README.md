@@ -3,7 +3,7 @@
 Notifications service of Crowded ([Technical Design](../docs/deliverables/technical-design.md), [ADR 0001](../docs/deliverables/adr/0001-three-backend-services.md)). It turns Core's `NotificationRequested` messages into notifications for the official changes, the operational alerts and IPMA's weather warnings, and serves each participant's notification center and live stream; the other types come with their stories.
 
 - **Responsibility:** fan-out to connected users, preferences, deduplication, the notification center and live banners (SSE); push to the mobile app later.
-- **Owns (writes):** notifications, device tokens.
+- **Owns (writes):** notifications, notification settings, device tokens.
 - **Dependencies:** Spring Web MVC, Validation, Spring Data JPA with the PostgreSQL driver, Spring AMQP, Spring Data Redis, Spring Security with OAuth2 Resource Server (JWT).
 
 ## Messages
@@ -30,6 +30,7 @@ The API is in the [API Outline](../docs/deliverables/api-outline.md#notification
 
 - **Center:** `GET /notifications` lists them newest first with the event's name, read from Core's `event`, and the unread count; `POST /notifications/{id}/read` stamps `read_at` once.
 - **Live stream (ADR 0007):** `GET /notifications/stream` is a server-sent event stream. When a message stores new notifications, each one is announced after the transaction commits on the Redis channel `notifications:created`, which every instance subscribes to; the instance holding the recipient's streams sends it and stamps `delivered_at` the first time. A notification that already existed is not announced again, so a redelivered message shows no second banner. A comment every 25 s keeps idle connections open, and the stream ends when the token expires or the service stops; the client reconnects and fetches what it missed from the center.
+- **Settings:** `GET /notifications/settings` gives every type for all events (on unless turned off) and the choices made for one event; `PUT /notifications/settings` stores one choice, for all events or, with `connectionId`, for that connection's event. A choice for an event applies to each of the participant's connections to it, wins over the overall one, and stays when the overall one changes; a connection added later, such as a second ticket, follows it. A connection that is not the caller's is answered `404 CONNECTION_NOT_FOUND`. Turning off official changes or operational alerts is confirmed in the app, not here.
 
 ## Stack
 
