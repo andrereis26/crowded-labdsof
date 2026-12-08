@@ -45,6 +45,8 @@ class WeatherIT extends IntegrationTest {
     // Durable: RabbitMQ 4.4 refuses a transient queue that is not exclusive, and it cannot be
     // exclusive since the template may receive on another connection than the admin's.
     core = new Queue("weather-it-" + UUID.randomUUID(), true, false, false);
+    // Jobs declares the exchange only when it first connects, which may not have happened yet.
+    admin.declareExchange(crowdedEvents);
     admin.declareQueue(core);
     admin.declareBinding(BindingBuilder.bind(core).to(crowdedEvents).with("weather.updated"));
   }
