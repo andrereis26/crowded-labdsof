@@ -77,14 +77,16 @@ public class EventPageController {
 
   /**
    * The page as server-sent events named {@code event}: the current page first, then the new one
-   * each time it changes (ADR 0007). The stream ends when the token expires; the client reconnects
-   * with a new token.
+   * each time it changes (ADR 0007). The stream ends when the token expires, or when the
+   * participant loses access to the event; the client reconnects with a new token.
    */
   @GetMapping(path = "/events/{eventId}/live", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   public SseEmitter live(@PathVariable UUID eventId, @AuthenticationPrincipal Jwt token) {
     EventPage current = service.page(CurrentUser.id(token), eventId);
     SseEmitter emitter = new SseEmitter(untilExpiry(token));
-    Runnable unsubscribe = live.subscribe(eventId, page -> send(emitter, page));
+    Runnable unsubscribe =
+        live.subscribe(
+            eventId, CurrentUser.id(token), page -> send(emitter, page), emitter::complete);
     Runnable close =
         () -> {
           unsubscribe.run();

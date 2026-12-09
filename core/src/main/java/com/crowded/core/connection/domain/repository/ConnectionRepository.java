@@ -42,4 +42,10 @@ public interface ConnectionRepository {
    * refers to it can follow in the same transaction.
    */
   void addTicketConnection(EventConnection connection);
+
+  /**
+   * Deletes {@code connection}. What hangs from it goes with it: a ticket with its extraction and
+   * entry code, and the participant's choices of notifications for the event.
+   */
+  void remove(EventConnection connection);
 }

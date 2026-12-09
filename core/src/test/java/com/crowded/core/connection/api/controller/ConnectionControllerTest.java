@@ -1,9 +1,12 @@
 package com.crowded.core.connection.api.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -18,6 +21,7 @@ import com.crowded.core.connection.application.dto.MyConnections;
 import com.crowded.core.connection.application.dto.MyEvent;
 import com.crowded.core.connection.application.dto.TicketSummary;
 import com.crowded.core.connection.application.service.AccessCodeConnectionService;
+import com.crowded.core.connection.application.service.ConnectionRemovalService;
 import com.crowded.core.connection.application.service.MyConnectionService;
 import com.crowded.core.connection.domain.model.ActiveAlert;
 import com.crowded.core.connection.domain.model.ConnectionType;
@@ -57,6 +61,7 @@ class ConnectionControllerTest {
   @Autowired private MockMvc mockMvc;
   @MockitoBean private AccessCodeConnectionService service;
   @MockitoBean private MyConnectionService myConnections;
+  @MockitoBean private ConnectionRemovalService removals;
   @MockitoBean private JwtDecoder jwtDecoder;
 
   @Test
@@ -107,6 +112,37 @@ class ConnectionControllerTest {
   void refusesARequestWithoutAToken() throws Exception {
     mockMvc.perform(join("{\"accessCode\":\"SAOJOAO26\"}")).andExpect(status().isUnauthorized());
     verifyNoInteractions(service);
+  }
+
+  @Test
+  void removesTheSignedInParticipantsConnectionAndAnswersWithNoContent() throws Exception {
+    mockMvc
+        .perform(asUser(delete("/me/connections/{id}", CONNECTION)))
+        .andExpect(status().isNoContent())
+        .andExpect(content().string(""));
+
+    verify(removals).remove(USER, CONNECTION);
+  }
+
+  @Test
+  void answersAConnectionThatIsNotTheirsAsMissing() throws Exception {
+    doThrow(new NotFoundException("CONNECTION_NOT_FOUND", "No connection."))
+        .when(removals)
+        .remove(USER, CONNECTION);
+
+    mockMvc
+        .perform(asUser(delete("/me/connections/{id}", CONNECTION)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("CONNECTION_NOT_FOUND"));
+  }
+
+  @Test
+  void refusesToRemoveWithoutATokenOrWithAnIdThatIsNotOne() throws Exception {
+    mockMvc
+        .perform(delete("/me/connections/{id}", CONNECTION))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(asUser(delete("/me/connections/not-an-id"))).andExpect(status().isBadRequest());
+    verifyNoInteractions(removals);
   }
 
   @Test
