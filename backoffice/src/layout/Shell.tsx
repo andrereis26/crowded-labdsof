@@ -65,7 +65,7 @@ export function Sidebar({
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-sm focus-visible:outline-2 focus-visible:outline-primary ${
+              `flex items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-primary ${
                 isActive
                   ? 'bg-sidebar-active font-semibold text-white'
                   : 'font-medium text-sidebar-text hover:bg-sidebar-card'
@@ -88,7 +88,7 @@ export function Sidebar({
           type="button"
           aria-label="Terminar sessão"
           onClick={onSignOut}
-          className="rounded-md p-1 text-sidebar-text hover:text-white"
+          className="rounded-md p-1 text-sidebar-text transition-colors duration-150 hover:text-white"
         >
           <LogOut size={18} aria-hidden />
         </button>
@@ -106,7 +106,7 @@ export function TopBar({ children, actions }: { children: ReactNode; actions?: R
       <button
         type="button"
         aria-label="Notificações"
-        className="rounded-[10px] p-2 hover:bg-background"
+        className="rounded-[10px] p-2 transition-colors duration-150 hover:bg-background"
       >
         <Bell size={20} aria-hidden />
       </button>

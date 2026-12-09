@@ -23,7 +23,7 @@ export function buttonClass(
   size: ButtonSize = 'md',
   className = '',
 ) {
-  return `inline-flex items-center justify-center font-semibold whitespace-nowrap transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-40 ${buttonStyles[variant]} ${buttonSizes[size]} ${className}`
+  return `inline-flex items-center justify-center font-semibold whitespace-nowrap transition-[opacity,scale] duration-150 ease-out-quint hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-40 ${buttonStyles[variant]} ${buttonSizes[size]} ${className}`
 }
 
 export type CrowdLevel = 'low' | 'moderate' | 'high' | 'full'

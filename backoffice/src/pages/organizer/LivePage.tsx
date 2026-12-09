@@ -26,6 +26,7 @@ import {
   ConfidenceBadge,
   CrowdMeter,
   IconTile,
+  LiveDot,
   Notice,
   PageHeader,
   Panel,
@@ -90,7 +91,12 @@ export function LivePage({
     <div className="flex flex-col gap-4 lg:gap-5">
       <PageHeader
         title="Ao vivo"
-        description="Atualizado há 30 s"
+        description={
+          <span className="inline-flex items-center gap-2">
+            <LiveDot />
+            Atualizado há 30 s
+          </span>
+        }
         actions={<div className="flex gap-2.5 max-sm:hidden">{actions}</div>}
       />
 

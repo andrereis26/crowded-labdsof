@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { eventSubtitle, organization, statusTag, type OrgEvent } from '../data/organizer'
 import { Avatar, EventThumb, Tag } from '../ui/components'
+import { usePageEnter } from '../ui/motion'
 import { Sidebar, TopBar, type NavItem } from './Shell'
 
 export type OrganizerScope =
@@ -58,6 +59,7 @@ export function OrganizerLayout({
   ]
   const tag = currentEvent && statusTag[currentEvent.status]
 
+  const mainRef = usePageEnter<HTMLElement>()
   return (
     <div className="min-h-screen pb-20 lg:pb-0 lg:pl-[248px]">
       <Sidebar
@@ -119,7 +121,9 @@ export function OrganizerLayout({
         </header>
       )}
 
-      <main className="mx-auto max-w-[1176px] px-4 py-4 lg:px-8 lg:py-9">{children}</main>
+      <main ref={mainRef} className="mx-auto max-w-[1176px] px-4 py-4 lg:px-8 lg:py-9">
+        {children}
+      </main>
 
       {!focused && <TabBar openIncidents={openIncidents} />}
     </div>
@@ -170,7 +174,7 @@ function EventSelector({
         aria-controls={menuId}
         aria-label={`Evento: ${current.name}. Mudar de evento`}
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2.5 rounded-[10px] border border-border bg-surface py-1.5 pr-3 pl-1.5 text-left hover:bg-background ${block ? 'w-full' : ''}`}
+        className={`flex items-center gap-2.5 rounded-[10px] border border-border bg-surface py-1.5 pr-3 pl-1.5 text-left transition-colors duration-150 hover:bg-background ${block ? 'w-full' : ''}`}
       >
         <EventThumb
           image={current.image}
@@ -182,12 +186,16 @@ function EventSelector({
           <span className="block truncate text-sm font-semibold">{current.name}</span>
           <span className="block truncate text-[11px] text-ink-secondary">{subtitle}</span>
         </span>
-        <ChevronDown size={16} aria-hidden />
+        <ChevronDown
+          size={16}
+          className={`shrink-0 transition-transform duration-200 ease-out-quint ${open ? 'rotate-180' : ''}`}
+          aria-hidden
+        />
       </button>
       {open && (
         <ul
           id={menuId}
-          className="absolute top-full left-0 z-30 mt-1 w-full min-w-[280px] rounded-xl border border-border bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+          className="absolute top-full left-0 z-30 mt-1 w-full min-w-[280px] origin-top animate-rise-in rounded-xl border border-border bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
         >
           {events.map((e) => (
             <li key={e.id}>
@@ -198,7 +206,7 @@ function EventSelector({
                   onSelect(e.id)
                   setOpen(false)
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-background ${e.id === current.id ? 'bg-primary-soft' : ''}`}
+                className={`flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-background ${e.id === current.id ? 'bg-primary-soft' : ''}`}
               >
                 <EventThumb image={e.image} gradient={e.gradient} size={28} rounded="rounded-md" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.name}</span>
@@ -236,14 +244,14 @@ function TabBar({ openIncidents }: { openIncidents: number }) {
           key={to}
           to={to}
           className={({ isActive }) =>
-            `relative flex flex-1 flex-col items-center gap-1 pt-2 text-[11px] font-medium ${
+            `group relative flex flex-1 flex-col items-center gap-1 pt-2 text-[11px] font-medium transition-colors duration-150 ${
               isActive || (to === '/organization/more' && inMore)
                 ? 'text-primary'
                 : 'text-ink-secondary'
             }`
           }
         >
-          <span className="relative">
+          <span className="relative transition-transform duration-150 ease-out-quint group-active:scale-90 motion-reduce:group-active:scale-100">
             <Icon size={22} aria-hidden />
             {label === 'Incidentes' && openIncidents > 0 && (
               <span
