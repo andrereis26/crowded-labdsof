@@ -106,6 +106,10 @@ services:
     configs:
       - source: grafana_datasources
         target: /etc/grafana/provisioning/datasources/datasources.yml
+      - source: grafana_dashboards
+        target: /etc/grafana/provisioning/dashboards/dashboards.yml
+      - source: grafana_notifications_dashboard
+        target: /etc/grafana/provisioning/dashboards/notifications.json
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -147,3 +151,9 @@ configs:
   grafana_datasources:
     file: ./observability/grafana/datasources.yml
     name: crowded_grafana_datasources_${OBSERVABILITY_CONF_VERSION:?OBSERVABILITY_CONF_VERSION is required}
+  grafana_dashboards:
+    file: ./observability/grafana/dashboards.yml
+    name: crowded_grafana_dashboards_${OBSERVABILITY_CONF_VERSION:?OBSERVABILITY_CONF_VERSION is required}
+  grafana_notifications_dashboard:
+    file: ./observability/grafana/notifications-dashboard.json
+    name: crowded_grafana_notifications_dashboard_${OBSERVABILITY_CONF_VERSION:?OBSERVABILITY_CONF_VERSION is required}
