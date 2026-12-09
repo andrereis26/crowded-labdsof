@@ -28,7 +28,8 @@ class MyConnections {
 /// A refusal from Core, with its error code: `ACCESS_CODE_NOT_FOUND` when
 /// the code leads to no public event, `UNAUTHORIZED` when the session ended,
 /// `CONNECTION_NOT_FOUND` when a removal names a connection that is not theirs
-/// or is gone, /// or `NETWORK` when Core could not be reached or did not answer in time.
+/// or is gone, or `NETWORK` when Core could not be reached or did not answer
+/// in time.
 class ConnectionsApiException implements Exception {
   const ConnectionsApiException(this.code);
 

@@ -82,9 +82,7 @@ class EventConnectionTest {
     UUID owner = UUID.randomUUID();
     EventConnection connection = EventConnection.restore(UUID.randomUUID(), owner, EVENT, NOW);
 
-    assertThat(connection.isOwnedBy(owner)).isTrue();
     assertThatCode(() -> connection.checkCanBeRemovedBy(owner)).doesNotThrowAnyException();
-    assertThat(connection.isOwnedBy(UUID.randomUUID())).isFalse();
     assertThatThrownBy(() -> connection.checkCanBeRemovedBy(UUID.randomUUID()))
         .isInstanceOfSatisfying(
             NotFoundException.class,

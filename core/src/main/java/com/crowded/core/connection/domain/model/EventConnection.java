@@ -64,11 +64,6 @@ public final class EventConnection {
     return new EventConnection(id, userId, eventId, connectedAt);
   }
 
-  /** Whether {@code userId} is the participant this connection belongs to. */
-  public boolean isOwnedBy(UUID userId) {
-    return this.userId.equals(userId);
-  }
-
   /**
    * Lets {@code userId} remove this connection, which only its owner may do. Another participant's
    * connection is answered as missing, so that its existence is not revealed.
@@ -76,7 +71,7 @@ public final class EventConnection {
    * @throws NotFoundException with {@code CONNECTION_NOT_FOUND} when it is not theirs
    */
   public void checkCanBeRemovedBy(UUID userId) {
-    if (!isOwnedBy(userId)) {
+    if (!this.userId.equals(userId)) {
       throw new NotFoundException("CONNECTION_NOT_FOUND", "There is no such connection.");
     }
   }
