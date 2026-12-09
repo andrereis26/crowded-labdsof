@@ -4,6 +4,12 @@
 spring:
   application:
     name: notifications
+  task:
+    scheduling:
+      pool:
+        # The push job and the live streams' heartbeat each get a thread, so a
+        # slow push provider never delays the heartbeat.
+        size: 2
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -58,9 +64,10 @@ crowded:
       # Empty turns push off: notifications still reach the notification center.
       service-account: ${FCM_SERVICE_ACCOUNT:}
       url: https://fcm.googleapis.com
-    # How often due pushes are sent, and how many are claimed at a time.
+    # How often due pushes are sent, and how many are claimed and sent side by
+    # side at a time.
     poll-interval: 2s
-    batch-size: 20
+    batch-size: 50
 
 logging:
   structured:

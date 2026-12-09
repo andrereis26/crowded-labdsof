@@ -41,18 +41,19 @@ class PushDeliveryTest {
   void aClaimedAttemptIsNotDueAgainUntilItsClaimTimesOut() {
     PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
 
-    delivery.claim(NOW);
+    delivery.claim(notification, device, NOW);
 
     assertThat(delivery.getAttempts()).isOne();
     assertThat(delivery.isDue(NOW)).isFalse();
     assertThat(delivery.isDue(NOW.plus(PushDelivery.CLAIM_TIMEOUT))).isTrue();
-    assertThatThrownBy(() -> delivery.claim(NOW)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> delivery.claim(notification, device, NOW))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
   void aSentPushIsNeverDueAgain() {
     PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
-    delivery.claim(NOW);
+    delivery.claim(notification, device, NOW);
 
     delivery.sent(NOW.plusSeconds(1));
 
@@ -78,13 +79,13 @@ class PushDeliveryTest {
     };
 
     for (Duration wait : waits) {
-      delivery.claim(at);
+      delivery.claim(notification, device, at);
       delivery.failed(at);
       assertThat(delivery.getNextAttemptAt()).isEqualTo(at.plus(wait));
       assertThat(delivery.isDue(at.plus(wait).minusMillis(1))).isFalse();
       at = at.plus(wait);
     }
-    delivery.claim(at);
+    delivery.claim(notification, device, at);
     delivery.failed(at);
 
     assertThat(delivery.getAttempts()).isEqualTo(PushDelivery.MAX_ATTEMPTS);
@@ -92,6 +93,55 @@ class PushDeliveryTest {
     assertThat(delivery.isAbandoned()).isTrue();
     assertThat(delivery.getNextAttemptAt()).isNull();
     assertThat(delivery.isDue(at.plus(Duration.ofDays(1)))).isFalse();
+  }
+
+  @Test
+  void aClaimGivesTheMessageForTheRecipientsDevice() {
+    PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
+
+    assertThat(delivery.claim(notification, device, NOW))
+        .hasValueSatisfying(
+            message -> {
+              assertThat(message.to()).isEqualTo(device.getToken());
+              assertThat(message.collapseKey()).isEqualTo(notification.getId().toString());
+            });
+  }
+
+  @Test
+  void aDeviceThatChangedHandsGetsNothingAndThePushIsAbandoned() {
+    PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
+    device.registerAgain(UUID.randomUUID(), DevicePlatform.ANDROID, NOW);
+
+    assertThat(delivery.claim(notification, device, NOW)).isEmpty();
+    assertThat(delivery.isAbandoned()).isTrue();
+    assertThat(delivery.getAttempts()).isZero();
+    assertThat(delivery.isDue(NOW.plus(Duration.ofDays(1)))).isFalse();
+  }
+
+  @Test
+  void attemptsThatNeverReportBackAreAbandonedAfterTheLast() {
+    PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
+    Instant at = NOW;
+    for (int attempt = 0; attempt < PushDelivery.MAX_ATTEMPTS; attempt++) {
+      assertThat(delivery.claim(notification, device, at)).isPresent();
+      at = at.plus(PushDelivery.CLAIM_TIMEOUT);
+    }
+
+    assertThat(delivery.claim(notification, device, at)).isEmpty();
+    assertThat(delivery.isAbandoned()).isTrue();
+    assertThat(delivery.getAttempts()).isEqualTo(PushDelivery.MAX_ATTEMPTS);
+  }
+
+  @Test
+  void refusesToClaimForAnotherNotificationOrDevice() {
+    PushDelivery delivery = PushDelivery.schedule(notification, device, NOW);
+    PushDevice other =
+        PushDevice.register(
+            notification.getUserId(), new DeviceToken("other"), DevicePlatform.IOS, NOW);
+
+    assertThatThrownBy(() -> delivery.claim(notification, other, NOW))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(delivery.getAttempts()).isZero();
   }
 
   @Test

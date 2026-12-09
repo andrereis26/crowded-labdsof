@@ -110,9 +110,13 @@ class FcmPushSender implements PushSender {
         "fid", message.to().value(),
         "notification", Map.of("title", message.title(), "body", message.body()),
         "data", message.data(),
-        // Delivered at once, also to a phone that saves battery.
-        "android", Map.of("priority", "HIGH"),
-        "apns", Map.of("headers", Map.of("apns-priority", "10")));
+        // Delivered at once, also to a phone that saves battery. The collapse key makes a push
+        // sent twice, after an attempt that never reported back, replace the first on the phone.
+        "android", Map.of("priority", "HIGH", "collapse_key", message.collapseKey()),
+        "apns",
+            Map.of(
+                "headers",
+                Map.of("apns-priority", "10", "apns-collapse-id", message.collapseKey())));
   }
 
   /**

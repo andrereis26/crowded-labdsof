@@ -59,13 +59,23 @@ public class PushDispatcher {
     Instant now = clock.instant();
     List<PendingPush> claimed = new ArrayList<>();
     for (PushDelivery delivery : deliveries.lockDue(now, limit)) {
-      delivery.claim(now);
-      deliveries.save(delivery);
+      // Both exist: their foreign keys delete the push with them.
       Optional<Notification> notification = notifications.findById(delivery.getNotificationId());
       Optional<PushDevice> device = devices.findById(delivery.getDeviceId());
-      if (notification.isPresent() && device.isPresent()) {
-        claimed.add(new PendingPush(delivery, PushMessage.of(notification.get(), device.get())));
+      if (notification.isEmpty() || device.isEmpty()) {
+        continue;
       }
+      Optional<PushMessage> message = delivery.claim(notification.get(), device.get(), now);
+      deliveries.save(delivery);
+      message.ifPresentOrElse(
+          send -> claimed.add(new PendingPush(delivery, send)),
+          () ->
+              log.warn(
+                  "Gave up pushing notification {} to device {}: it changed hands or {} attempts"
+                      + " never reported back",
+                  delivery.getNotificationId(),
+                  delivery.getDeviceId(),
+                  delivery.getAttempts()));
     }
     return claimed;
   }

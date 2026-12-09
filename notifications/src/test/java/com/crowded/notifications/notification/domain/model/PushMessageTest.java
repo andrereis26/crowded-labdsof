@@ -31,6 +31,7 @@ class PushMessageTest {
     PushMessage message = PushMessage.of(notification, device);
 
     assertThat(message.to()).isEqualTo(device.getToken());
+    assertThat(message.collapseKey()).isEqualTo(notification.getId().toString());
     assertThat(message.title()).isEqualTo("Cancelado");
     assertThat(message.body()).isEqualTo("A organização cancelou o evento.");
     assertThat(message.data())
