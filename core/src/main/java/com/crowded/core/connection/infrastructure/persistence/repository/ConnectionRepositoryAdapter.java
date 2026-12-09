@@ -72,4 +72,10 @@ class ConnectionRepositoryAdapter implements ConnectionRepository {
   public void addTicketConnection(EventConnection connection) {
     connections.saveAndFlush(mapper.toTicketConnectionEntity(connection));
   }
+
+  @Override
+  public void remove(EventConnection connection) {
+    connections.deleteById(connection.getId());
+    connections.flush();
+  }
 }

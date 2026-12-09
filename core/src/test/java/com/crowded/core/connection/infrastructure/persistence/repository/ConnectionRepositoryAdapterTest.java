@@ -126,4 +126,16 @@ class ConnectionRepositoryAdapterTest {
     row.setConnectedAt(NOW);
     return row;
   }
+
+  @Test
+  void deletesTheConnectionByItsIdAndWritesItAtOnce() {
+    EventConnection connection =
+        EventConnection.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), NOW);
+
+    adapter.remove(connection);
+
+    var order = org.mockito.Mockito.inOrder(rows);
+    order.verify(rows).deleteById(connection.getId());
+    order.verify(rows).flush();
+  }
 }

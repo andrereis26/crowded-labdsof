@@ -338,7 +338,7 @@ class EventPageControllerTest {
         .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
         .andExpect(content().string(org.hamcrest.Matchers.containsString("event:event")))
         .andExpect(content().string(org.hamcrest.Matchers.containsString("Festival Margens")));
-    verify(live).subscribe(eq(EVENT), any());
+    verify(live).subscribe(eq(EVENT), eq(USER), any(), any());
   }
 
   private static MockHttpServletRequestBuilder asUser(MockHttpServletRequestBuilder request) {

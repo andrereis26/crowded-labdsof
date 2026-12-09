@@ -1,6 +1,7 @@
 package com.crowded.core.connection.domain.model;
 
 import com.crowded.core.shared.domain.exception.NotAllowedException;
+import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.user.domain.model.User;
 import java.time.Instant;
 import java.util.Objects;
@@ -61,6 +62,23 @@ public final class EventConnection {
   /** A stored connection, as it was saved. */
   public static EventConnection restore(UUID id, UUID userId, UUID eventId, Instant connectedAt) {
     return new EventConnection(id, userId, eventId, connectedAt);
+  }
+
+  /** Whether {@code userId} is the participant this connection belongs to. */
+  public boolean isOwnedBy(UUID userId) {
+    return this.userId.equals(userId);
+  }
+
+  /**
+   * Lets {@code userId} remove this connection, which only its owner may do. Another participant's
+   * connection is answered as missing, so that its existence is not revealed.
+   *
+   * @throws NotFoundException with {@code CONNECTION_NOT_FOUND} when it is not theirs
+   */
+  public void checkCanBeRemovedBy(UUID userId) {
+    if (!isOwnedBy(userId)) {
+      throw new NotFoundException("CONNECTION_NOT_FOUND", "There is no such connection.");
+    }
   }
 
   public UUID getId() {

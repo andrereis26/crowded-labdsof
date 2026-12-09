@@ -26,6 +26,7 @@ SSE is chosen over WebSocket because updates only flow from server to client.
 A stream stays on the instance that accepted it, but the change it reports may happen on another instance of the same service. The instances therefore tell each other through Redis publish/subscribe, on the Redis of [ADR 0004](0004-redis-for-revocation-rate-limiting-and-cache.md):
 
 - After its transaction commits, the instance that made the change publishes only the id on a channel: `core:events:changed` with the event's id (Core first drops that event's cached page), and `notifications:created` with the id of each new notification.
+- When a participant loses access to an event, Core publishes `userId:eventId` on `core:events:access-ended`, and every instance closes that participant's streams of the event.
 - Every instance subscribes to its service's channel, reads the current data from the database and sends it to the streams it holds for that event or recipient.
 
 Pub/sub keeps nothing: an instance that is not subscribed when a message is published misses it. That is acceptable because every stream can be rebuilt: the client reconnects and fetches the event page or the notification center again.

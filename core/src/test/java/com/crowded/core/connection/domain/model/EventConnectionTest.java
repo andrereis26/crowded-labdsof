@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.crowded.core.shared.domain.exception.NotAllowedException;
+import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.user.domain.model.Role;
 import com.crowded.core.user.domain.model.User;
 import java.time.Instant;
@@ -74,5 +75,19 @@ class EventConnectionTest {
     assertThat(stored)
         .isNotEqualTo(EventConnection.restore(UUID.randomUUID(), stored.getUserId(), EVENT, NOW));
     assertThat(stored.toString()).contains(id.toString());
+  }
+
+  @Test
+  void letsOnlyItsOwnerRemoveIt() {
+    UUID owner = UUID.randomUUID();
+    EventConnection connection = EventConnection.restore(UUID.randomUUID(), owner, EVENT, NOW);
+
+    assertThat(connection.isOwnedBy(owner)).isTrue();
+    assertThatCode(() -> connection.checkCanBeRemovedBy(owner)).doesNotThrowAnyException();
+    assertThat(connection.isOwnedBy(UUID.randomUUID())).isFalse();
+    assertThatThrownBy(() -> connection.checkCanBeRemovedBy(UUID.randomUUID()))
+        .isInstanceOfSatisfying(
+            NotFoundException.class,
+            e -> assertThat(e.getCode()).isEqualTo("CONNECTION_NOT_FOUND"));
   }
 }
