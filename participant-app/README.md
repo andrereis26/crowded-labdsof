@@ -31,6 +31,15 @@ flutter pub get
 flutter run -d chrome
 ```
 
+**On an Android emulator,** with push, against the local stack (`scripts/local/stack-up.sh`):
+
+1. Install Android Studio. In its Device Manager, create a device whose system image says **Google Play** (push needs Google Play services), then run `flutter doctor --android-licenses`. On Debian, the emulator needs KVM: `sudo apt install qemu-kvm`, `sudo adduser "$USER" kvm`, then log in again.
+2. Start it: `flutter emulators`, then `flutter emulators --launch <id>`. `flutter devices` lists it as `emulator-5554`.
+3. Copy `dart-defines.example.json` to `dart-defines.json` (git-ignored) and fill in the values from the Firebase console (Project settings → General → Your apps). The emulator reaches the computer's `localhost` as `10.0.2.2`; debug builds may use plain HTTP. The Firebase console shows no API key for a project without a web app: take `current_key` from the Android app's `google-services.json` (download it there, read the key, delete the file).
+4. Run it from this folder: `flutter run -d emulator-5554 --dart-define-from-file=dart-defines.json`. Sign in with a demo account, allow notifications, then publish a change in the backoffice to an event the participant follows: the push arrives, and opening it shows the change.
+
+On a phone over USB, use the computer's LAN address in `API_BASE_URL` instead of `10.0.2.2`; the stack listens on `127.0.0.1` only, so forward it, for example `socat TCP-LISTEN:8080,bind=<LAN address>,fork TCP:127.0.0.1:8080`. Notifications sends push only with the Firebase service account key: start the stack with `FCM_SERVICE_ACCOUNT="$(cat <key>.json)" scripts/local/stack-up.sh` ([notifications README](../notifications/README.md)).
+
 **Tests and checks,** from this folder, the same on every OS:
 
 ```bash

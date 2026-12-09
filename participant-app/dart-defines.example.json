@@ -1,0 +1,8 @@
+{
+  "API_BASE_URL": "http://10.0.2.2:8080/api",
+  "FIREBASE_PROJECT_ID": "<project id>",
+  "FIREBASE_API_KEY": "<Android app's API key>",
+  "FIREBASE_MESSAGING_SENDER_ID": "<sender id>",
+  "FIREBASE_ANDROID_APP_ID": "<Android app id>",
+  "FIREBASE_IOS_APP_ID": "<iOS app id>"
+}
