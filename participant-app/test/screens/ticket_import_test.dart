@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crowded/app.dart';
 import 'package:crowded/data/app_store.dart';
 import 'package:crowded/data/auth_api.dart';
+import 'package:crowded/data/connections_api.dart';
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/data/tickets_api.dart';
 import 'package:crowded/screens/import/import_screen.dart';
@@ -22,7 +23,11 @@ void main() {
     ticketPdfPicker = () async => (bytes: Uint8List(3), name: 'bilhete.pdf');
   });
 
-  Future<AppStore> pump(WidgetTester tester, MockClientHandler handler) async {
+  Future<AppStore> pump(
+    WidgetTester tester,
+    MockClientHandler handler, {
+    bool withConnections = false,
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -39,6 +44,12 @@ void main() {
         client: MockClient(handler),
         baseUrl: 'https://crowded.test/api',
       ),
+      connectionsApi: withConnections
+          ? HttpConnectionsApi(
+              client: MockClient(handler),
+              baseUrl: 'https://crowded.test/api',
+            )
+          : null,
     );
     await tester.pumpWidget(
       CrowdedApp(store: store, initialLocation: '/import'),
@@ -100,6 +111,101 @@ void main() {
     expect(store.pendingImport, isNull);
     expect(store.ticketFor('e-1')?.event.name, 'Festival Margens');
     expect(store.isConnected('e-1'), isTrue);
+  });
+
+  group('"Não é o teu evento? Remover"', () {
+    var deleted = false;
+
+    setUp(() => deleted = false);
+
+    Future<http.Response> core(
+      http.Request request, {
+      int removal = 204,
+      List<http.Request>? sent,
+    }) async {
+      sent?.add(request);
+      if (request.method == 'DELETE') {
+        deleted = removal == 204;
+        return http.Response('', removal);
+      }
+      if (request.method == 'GET') {
+        // Core lists the ticket just imported, until it is removed.
+        if (deleted) {
+          return http.Response(
+            '{"connections":[],"syncedAt":"2026-10-17T15:00:00Z"}',
+            200,
+          );
+        }
+        return http.Response(
+          '{"connections":[{"connectionId":"t-1","type":"TICKET",'
+          '"event":{"id":"e-1","name":"Festival Margens",'
+          '"status":"SCHEDULED","startDateTime":"2026-11-27T22:00:00Z",'
+          '"doorsOpenAt":"2026-11-27T20:00:00Z","venueName":"Cais da Ribeira",'
+          '"latestChange":null,"activeAlerts":[]},'
+          '"ticket":{"gate":"A","sector":"2","seat":"14","hasEntryCode":true}}],'
+          '"syncedAt":"2026-10-17T15:00:00Z"}',
+          200,
+        );
+      }
+      return http.Response(connected, 200);
+    }
+
+    testWidgets('deletes the ticket in Core and leaves the screen', (
+      tester,
+    ) async {
+      final sent = <http.Request>[];
+      final store = await pump(
+        tester,
+        (request) => core(request, sent: sent),
+        withConnections: true,
+      );
+      await tester.tap(find.text('PDF do bilhete'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Não é o teu evento? Remover'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Não é o teu evento? Remover'));
+      await tester.pumpAndSettle();
+
+      final deletion = sent.singleWhere((r) => r.method == 'DELETE');
+      expect(
+        deletion.url.toString(),
+        'https://crowded.test/api/me/connections/t-1',
+      );
+      expect(store.ticketFor('e-1'), isNull);
+      expect(store.lastImported, isNull);
+      expect(find.text('Adicionaste o evento Festival Margens'), findsNothing);
+    });
+
+    testWidgets('keeps the ticket and says so when Core refuses', (
+      tester,
+    ) async {
+      final store = await pump(
+        tester,
+        (request) => core(request, removal: 500),
+        withConnections: true,
+      );
+      await tester.tap(find.text('PDF do bilhete'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Não é o teu evento? Remover'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Não é o teu evento? Remover'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Não foi possível remover o evento. Verifica a ligação e tenta de '
+          'novo.',
+        ),
+        findsOneWidget,
+      );
+      expect(store.ticketFor('e-1'), isNotNull);
+      expect(
+        find.text('Adicionaste o evento Festival Margens'),
+        findsOneWidget,
+      );
+    });
   });
 
   const pendingAnswer =

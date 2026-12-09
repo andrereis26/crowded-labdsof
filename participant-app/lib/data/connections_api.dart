@@ -27,13 +27,18 @@ class MyConnections {
 
 /// A refusal from Core, with its error code: `ACCESS_CODE_NOT_FOUND` when
 /// the code leads to no public event, `UNAUTHORIZED` when the session ended,
-/// or `NETWORK` when Core could not be reached or did not answer in time.
+/// `CONNECTION_NOT_FOUND` when a removal names a connection that is not theirs
+/// or is gone, /// or `NETWORK` when Core could not be reached or did not answer in time.
 class ConnectionsApiException implements Exception {
   const ConnectionsApiException(this.code);
 
   final String code;
 
   bool get notFound => code == 'ACCESS_CODE_NOT_FOUND';
+
+  /// Core has no such connection of this participant: removed already, or on
+  /// another device.
+  bool get connectionGone => code == 'CONNECTION_NOT_FOUND';
 
   bool get sessionEnded => code == 'UNAUTHORIZED';
 
@@ -50,6 +55,11 @@ abstract interface class ConnectionsApi {
   /// The signed-in participant's events (`GET /me/connections`), with each
   /// one's latest change and active alerts.
   Future<MyConnections> myConnections();
+
+  /// Removes the connection [connectionId], a ticket with its entry code or a
+  /// public event joined with its code (`DELETE /me/connections/{id}`): Core
+  /// ends access to the event and closes its live streams.
+  Future<void> remove(String connectionId);
 }
 
 /// [ConnectionsApi] over HTTP, with the session's client ([AuthApi.client]), so
@@ -120,6 +130,26 @@ class HttpConnectionsApi implements ConnectionsApi {
     final list = myConnectionsFromJson(body);
     if (response.statusCode == 200 && list != null) return list;
     final code = body['code'];
+    throw ConnectionsApiException(
+      code is String ? code : 'HTTP_${response.statusCode}',
+    );
+  }
+
+  @override
+  Future<void> remove(String connectionId) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .delete(_base.resolve('me/connections/$connectionId'))
+          .timeout(_timeout);
+    } on Exception {
+      throw const ConnectionsApiException('NETWORK');
+    }
+    if (response.statusCode == 204) return;
+    if (response.statusCode == 401) {
+      throw const ConnectionsApiException('UNAUTHORIZED');
+    }
+    final code = _json(response)['code'];
     throw ConnectionsApiException(
       code is String ? code : 'HTTP_${response.statusCode}',
     );

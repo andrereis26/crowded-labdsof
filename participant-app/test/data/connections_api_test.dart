@@ -270,4 +270,54 @@ void main() {
       },
     );
   });
+
+  group('remove', () {
+    test('deletes the connection as the signed-in participant', () async {
+      late http.Request sent;
+      await api((request) async {
+        sent = request;
+        return http.Response('', 204);
+      }).remove('c-1');
+
+      expect(sent.method, 'DELETE');
+      expect(
+        sent.url.toString(),
+        'https://crowded.test/api/me/connections/c-1',
+      );
+      expect(sent.body, isEmpty);
+    });
+
+    test('reports a connection that is not theirs or is gone', () async {
+      final call = api(
+        (_) async => http.Response('{"code":"CONNECTION_NOT_FOUND"}', 404),
+      ).remove('c-1');
+
+      await expectLater(call, refusedWith('CONNECTION_NOT_FOUND'));
+      await expectLater(
+        call,
+        throwsA(
+          isA<ConnectionsApiException>().having(
+            (e) => e.connectionGone,
+            '',
+            true,
+          ),
+        ),
+      );
+    });
+
+    test('reports an ended session, no network and other refusals', () async {
+      await expectLater(
+        api((_) async => http.Response('', 401)).remove('c-1'),
+        refusedWith('UNAUTHORIZED'),
+      );
+      await expectLater(
+        api((_) async => throw http.ClientException('offline')).remove('c-1'),
+        refusedWith('NETWORK'),
+      );
+      await expectLater(
+        api((_) async => http.Response('<html>Bad</html>', 502)).remove('c-1'),
+        refusedWith('HTTP_502'),
+      );
+    });
+  });
 }

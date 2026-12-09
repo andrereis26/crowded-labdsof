@@ -47,6 +47,9 @@ class _OneEvent implements ConnectionsApi {
     events: [ConnectedEvent(event: arraial, connectionId: 'c-3')],
     syncedAt: _now,
   );
+
+  @override
+  Future<void> remove(String connectionId) async {}
 }
 
 /// Notifications' settings: what it answers, and the changes it got.

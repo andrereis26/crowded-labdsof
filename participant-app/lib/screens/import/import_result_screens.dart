@@ -91,8 +91,13 @@ class TicketAddedScreen extends StatelessWidget {
         ),
         AppButton.secondary(
           label: 'Não é o teu evento? Remover',
-          onPressed: () {
-            AppStore.read(context).undoImport();
+          onPressed: () async {
+            final error = await AppStore.read(context).undoImport();
+            if (!context.mounted) return;
+            if (error != null) {
+              showMessage(context, error);
+              return;
+            }
             _toMyEvents(context);
           },
         ),

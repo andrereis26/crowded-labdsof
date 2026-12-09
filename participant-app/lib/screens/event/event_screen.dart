@@ -166,7 +166,12 @@ class _EventPageData {
       ),
     );
     if (leave != true || !context.mounted) return;
-    store.leaveEvent(event.id);
+    final error = await store.leaveEvent(event.id);
+    if (!context.mounted) return;
+    if (error != null) {
+      showMessage(context, error);
+      return;
+    }
     context.go('/events');
   }
 
