@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'app_pressable.dart';
 
 /// Width from which screens use the desktop layout (web header instead of
 /// the bottom tab bar).
@@ -298,20 +300,24 @@ class AppReportButton extends StatelessWidget {
       enabled: enabled,
       label: enabled ? 'Reportar' : 'Reportar, sem eventos hoje',
       excludeSemantics: true,
-      child: Material(
-        color: enabled ? AppColors.ink : AppColors.disabled,
-        shape: const CircleBorder(),
-        elevation: enabled ? 6 : 0,
-        shadowColor: const Color(0x66000000),
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: SizedBox.square(
-            dimension: size,
-            child: Icon(
-              Icons.flag_outlined,
-              size: 24,
-              color: enabled ? Colors.white : AppColors.inkSecondary,
+      child: AppPressable(
+        enabled: enabled,
+        scale: 0.92,
+        child: Material(
+          color: enabled ? AppColors.ink : AppColors.disabled,
+          shape: const CircleBorder(),
+          elevation: enabled ? 6 : 0,
+          shadowColor: const Color(0x66000000),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(
+                Icons.flag_outlined,
+                size: 24,
+                color: enabled ? Colors.white : AppColors.inkSecondary,
+              ),
             ),
           ),
         ),
@@ -333,25 +339,35 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : AppColors.inkSecondary;
     return Semantics(
       button: true,
       selected: selected,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 3,
-          children: [
-            Icon(destination.icon, size: 24, color: color),
-            Text(
-              destination.label,
-              style: AppTextStyles.tabLabel.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              ),
+        child: AppPressable(
+          scale: 0.92,
+          // The selected colour moves over from the tab that was left.
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(
+              end: selected ? AppColors.primary : AppColors.inkSecondary,
             ),
-          ],
+            duration: AppMotion.of(context, AppMotion.base),
+            curve: AppMotion.curve,
+            builder: (context, color, _) => Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 3,
+              children: [
+                Icon(destination.icon, size: 24, color: color),
+                Text(
+                  destination.label,
+                  style: AppTextStyles.tabLabel.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

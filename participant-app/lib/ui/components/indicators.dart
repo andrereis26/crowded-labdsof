@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
@@ -51,7 +52,9 @@ class ConfidenceIndicator extends StatelessWidget {
               spacing: 2,
               children: [
                 for (final (index, height) in const [6.0, 9.0, 12.0].indexed)
-                  Container(
+                  AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.base),
+                    curve: AppMotion.curve,
                     width: 3,
                     height: height,
                     decoration: BoxDecoration(
@@ -130,7 +133,9 @@ class CrowdLevelIndicator extends StatelessWidget {
             children: [
               for (var i = 0; i < total; i++)
                 Expanded(
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.base),
+                    curve: AppMotion.curve,
                     height: 6,
                     decoration: BoxDecoration(
                       color: i < level.step ? level.color : AppColors.border,
@@ -178,10 +183,16 @@ class ConfirmationBar extends StatelessWidget {
             borderRadius: const BorderRadius.all(Radius.circular(4)),
             child: SizedBox(
               height: 6,
-              child: LinearProgressIndicator(
-                value: share,
-                color: AppColors.crowdLow,
-                backgroundColor: AppColors.deniedSoft,
+              // Moves to a new split instead of jumping when answers arrive.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: share),
+                duration: AppMotion.of(context, AppMotion.slow),
+                curve: AppMotion.curve,
+                builder: (context, value, _) => LinearProgressIndicator(
+                  value: value,
+                  color: AppColors.crowdLow,
+                  backgroundColor: AppColors.deniedSoft,
+                ),
               ),
             ),
           ),

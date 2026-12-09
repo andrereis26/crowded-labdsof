@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'app_pressable.dart';
 
 enum AppButtonVariant {
   /// Dark filled button for the main action ("Confirmar e continuar").
@@ -148,19 +150,24 @@ class AppButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
-      child: Opacity(
+      child: AnimatedOpacity(
         opacity: onPressed == null ? 0.4 : 1,
-        child: Material(
-          color: background,
-          shape: RoundedRectangleBorder(borderRadius: radius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: radius,
-            child: Container(
-              decoration: BoxDecoration(border: border, borderRadius: radius),
-              padding: padding,
-              child: content,
+        duration: AppMotion.of(context, AppMotion.base),
+        curve: AppMotion.curve,
+        child: AppPressable(
+          enabled: onPressed != null,
+          child: Material(
+            color: background,
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: radius,
+              child: Container(
+                decoration: BoxDecoration(border: border, borderRadius: radius),
+                padding: padding,
+                child: content,
+              ),
             ),
           ),
         ),
