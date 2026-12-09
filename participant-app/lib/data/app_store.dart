@@ -503,8 +503,10 @@ class AppStore extends ChangeNotifier {
   }) {
     final previous = _syncs[eventId];
     if (noLongerVisible) {
-      _fromCore.remove(eventId);
-      _histories.remove(eventId);
+      // Core refuses the event: the participant removed it elsewhere or it
+      // is gone, so what the device saved of it goes too.
+      _forgetEvent(eventId);
+      if (code == 'NOT_CONNECTED') _left[eventId] ??= now;
     }
     _syncs[eventId] = EventSync(
       syncedAt: noLongerVisible ? null : previous?.syncedAt,
@@ -756,6 +758,7 @@ class AppStore extends ChangeNotifier {
   /// reason or cannot be reached.
   Future<String?> joinWithAccessCode(String code) async {
     final String eventId;
+    String? joinedConnectionId;
     final api = connectionsApi;
     if (api == null) {
       final normalized = code.trim().toUpperCase();
@@ -766,7 +769,9 @@ class AppStore extends ChangeNotifier {
       eventId = event.id;
     } else {
       try {
-        eventId = (await api.joinWithAccessCode(code.trim())).eventId;
+        final joined = await api.joinWithAccessCode(code.trim());
+        eventId = joined.eventId;
+        joinedConnectionId = joined.connectionId;
       } on ConnectionsApiException catch (e) {
         if (e.notFound) return null;
         rethrow;
@@ -774,19 +779,61 @@ class AppStore extends ChangeNotifier {
     }
     _public.add(eventId);
     _left.remove(eventId);
+    if (joinedConnectionId != null) {
+      _connectionIds[eventId] = joinedConnectionId;
+    }
     notifyListeners();
     // Core's list has the event's change and alerts, which the code did not give.
     if (api != null) unawaited(refreshConnections());
     return eventId;
   }
 
-  /// Removes a ticket or leaves a public event: its page is no
-  /// longer shown.
-  void leaveEvent(String eventId) {
-    _tickets.removeWhere((t) => t.event.id == eventId);
-    _public.remove(eventId);
+  static const _removeFailed =
+      'Não foi possível remover o evento. Verifica a ligação e tenta de novo.';
+
+  /// Removes a ticket or leaves a public event. With [connectionsApi], Core
+  /// ends the connection first, so its page, notifications and live stream
+  /// are refused from then on; a connection Core no longer has counts as
+  /// removed. The event's page and history saved on the device are deleted
+  /// and its page is no longer shown.
+  ///
+  /// Returns an error message, or null when it was removed. On an error the
+  /// event stays as it was.
+  Future<String?> leaveEvent(String eventId) async {
+    final error = await _removeInCore(_connectionIds[eventId]);
+    if (error != null) return error;
+    _forgetEvent(eventId);
+    _syncs[eventId] = const EventSync(failure: 'NOT_CONNECTED');
     _left[eventId] = now;
     notifyListeners();
+    // A list that Core read before the removal must not bring the event back.
+    if (connectionsApi != null) unawaited(refreshConnections());
+    return null;
+  }
+
+  Future<String?> _removeInCore(String? connectionId) async {
+    final api = connectionsApi;
+    if (api == null || connectionId == null) return null;
+    try {
+      await api.remove(connectionId);
+    } on ConnectionsApiException catch (e) {
+      if (!e.connectionGone) return _removeFailed;
+    }
+    return null;
+  }
+
+  /// Deletes what the device saved of [eventId]: its page, history, change
+  /// and notification choices, and its place among the participant's events.
+  void _forgetEvent(String eventId) {
+    _follows[eventId]?.close();
+    _fromCore.remove(eventId);
+    _histories.remove(eventId);
+    _connected.remove(eventId);
+    _connectionIds.remove(eventId);
+    _coreOrder.remove(eventId);
+    _settings.perEvent.remove(eventId);
+    _tickets.removeWhere((t) => t.event.id == eventId);
+    _public.remove(eventId);
   }
 
   // Notifications (P8): the participant's notifications in Notifications,
@@ -1127,6 +1174,7 @@ class AppStore extends ChangeNotifier {
     _tickets
       ..removeWhere((t) => t.event.id == event.id)
       ..add(ticket);
+    _connectionIds[event.id] = result.connectionId;
     _left.remove(event.id);
     lastImported = ticket;
     pendingImport = null;
@@ -1202,13 +1250,20 @@ class AppStore extends ChangeNotifier {
     return ImportOutcome.added;
   }
 
-  /// "Não é o teu evento? Remover" in P2a.
-  void undoImport() {
+  /// "Não é o teu evento? Remover" in P2a: removes the ticket just imported,
+  /// in Core too, so the same code can be imported again. Returns an error
+  /// message, or null when it was removed.
+  Future<String?> undoImport() async {
     final ticket = lastImported;
-    if (ticket == null) return;
+    if (ticket == null) return null;
+    final error = await _removeInCore(_connectionIds[ticket.event.id]);
+    if (error != null) return error;
     _tickets.remove(ticket);
+    _connectionIds.remove(ticket.event.id);
     lastImported = null;
     notifyListeners();
+    if (connectionsApi != null) unawaited(refreshConnections());
+    return null;
   }
 }
 
