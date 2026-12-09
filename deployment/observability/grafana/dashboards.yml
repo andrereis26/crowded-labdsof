@@ -1,0 +1,11 @@
+# Loads the dashboards provisioned as JSON next to this file; changes go
+# through the repository, not Grafana.
+apiVersion: 1
+
+providers:
+  - name: crowded
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards

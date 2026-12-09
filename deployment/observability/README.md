@@ -9,7 +9,7 @@ The observability stack ([ADR 0009](../../docs/deliverables/adr/0009-observabili
 | `alloy/config.alloy` | Every container of the stack to Loki, labelled `service` and `stream`, and `level` for the services' JSON lines |
 | `grafana/datasources.yml` | Prometheus and Loki; a `traceId` in a log line links to every line of that trace |
 
-Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` and `GRAFANA_ADMIN_PASSWORD` (from Doppler, or `.env` locally). Prometheus keeps 15 days of metrics, at most 4 GB. The dashboards themselves come later, as JSON provisioned from `grafana/`.
+Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` and `GRAFANA_ADMIN_PASSWORD` (from Doppler, or `.env` locally). Prometheus keeps 15 days of metrics, at most 4 GB. Dashboards are JSON provisioned from `grafana/` and read-only in Grafana: *Notifications* shows the notification latency next to the push attempts by outcome.
 
 ## What the services give
 
