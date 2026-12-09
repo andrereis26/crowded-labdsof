@@ -115,6 +115,8 @@ create_secret JWT_PUBLIC_KEY "$(printf '%s' "${JWT_PUBLIC_KEY_BASE64}" | openssl
 create_secret TICKET_ENTRY_CODE_KEY "${TICKET_ENTRY_CODE_KEY}"
 # Swarm refuses an empty secret; Core reads a blank key as none.
 create_secret GROQ_API_KEY "${GROQ_API_KEY:- }"
+# Notifications reads a blank account as push turned off.
+create_secret FCM_SERVICE_ACCOUNT "${FCM_SERVICE_ACCOUNT:- }"
 if [[ "${observability}" == true ]]; then
   # Only on 127.0.0.1, so a default is fine here; Doppler has the real one.
   create_secret GRAFANA_ADMIN_PASSWORD "${GRAFANA_ADMIN_PASSWORD:-admin}"

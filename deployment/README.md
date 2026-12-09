@@ -116,6 +116,7 @@ Project `labdsof_project`, config `prd`, the only environment deployed for now (
 | `JWT_PUBLIC_KEY` | Yes | PEM public key every service checks tokens with |
 | `TICKET_ENTRY_CODE_KEY` | Yes | Base64 256-bit key that encrypts the entry codes of imported tickets. Only Core gets it. Changing it makes the codes already stored unreadable, so it is not rotated like the passwords |
 | `GROQ_API_KEY` | Yes | Groq API key that Core reads imported tickets with ([ADR 0020](../docs/deliverables/adr/0020-groq-for-ticket-extraction.md)). Only Core gets it. With a wrong or revoked key, participants type the event code |
+| `FCM_SERVICE_ACCOUNT` | Yes | JSON key of the Firebase project's service account, which Notifications sends push with. Only Notifications gets it. A single space turns push off |
 | `GRAFANA_ADMIN_PASSWORD` | Yes | Password of Grafana's `admin` at `/grafana/`. Grafana takes it on its first start only; to change it later, change it in Grafana too |
 
 Generate the key pair once, store both keys in Doppler, and delete the local files:

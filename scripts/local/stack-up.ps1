@@ -116,6 +116,9 @@ Add-StackSecret 'TICKET_ENTRY_CODE_KEY' $config.TICKET_ENTRY_CODE_KEY
 # Swarm refuses an empty secret; Core reads a blank key as none.
 $groqApiKey = if ($config['GROQ_API_KEY']) { $config['GROQ_API_KEY'] } else { ' ' }
 Add-StackSecret 'GROQ_API_KEY' $groqApiKey
+# Notifications reads a blank account as push turned off.
+$fcmServiceAccount = if ($config['FCM_SERVICE_ACCOUNT']) { $config['FCM_SERVICE_ACCOUNT'] } else { ' ' }
+Add-StackSecret 'FCM_SERVICE_ACCOUNT' $fcmServiceAccount
 if ($WithObservability) {
     # Only on 127.0.0.1, so a default is fine here; Doppler has the real one.
     $grafanaPassword = if ($config.GRAFANA_ADMIN_PASSWORD) { $config.GRAFANA_ADMIN_PASSWORD } else { 'admin' }
