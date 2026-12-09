@@ -2,6 +2,7 @@ import { Building2, ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { admin } from '../data/admin'
 import { Avatar } from '../ui/components'
+import { usePageEnter } from '../ui/motion'
 import { Sidebar, TopBar, type NavItem } from './Shell'
 
 const nav: NavItem[] = [{ label: 'Organizações', to: '/organizations', icon: Building2 }]
@@ -16,6 +17,7 @@ export function AdminLayout({
   onSignOut: () => void
   children: ReactNode
 }) {
+  const mainRef = usePageEnter<HTMLElement>()
   return (
     <div className="min-h-screen lg:pl-[248px]">
       <Sidebar
@@ -36,7 +38,9 @@ export function AdminLayout({
         <p className="text-base font-semibold">Administração</p>
       </TopBar>
 
-      <main className="mx-auto max-w-[1176px] px-4 py-4 lg:px-8 lg:py-9">{children}</main>
+      <main ref={mainRef} className="mx-auto max-w-[1176px] px-4 py-4 lg:px-8 lg:py-9">
+        {children}
+      </main>
     </div>
   )
 }

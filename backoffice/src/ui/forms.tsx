@@ -94,7 +94,7 @@ export function InfoTip({ id, children }: { id?: string; children: ReactNode }) 
         onBlur={() => setOpen(false)}
         onClick={() => setOpen(true)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        className="inline-flex size-5 items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex size-5 items-center justify-center rounded-full text-ink-secondary transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
       >
         <Info size={14} aria-hidden />
       </button>
@@ -103,7 +103,7 @@ export function InfoTip({ id, children }: { id?: string; children: ReactNode }) 
         role="tooltip"
         className={
           open
-            ? 'absolute top-full left-0 z-20 mt-1 w-max max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-xs leading-[1.35] font-normal text-white shadow-lg'
+            ? 'absolute top-full left-0 z-20 mt-1 w-max max-w-64 origin-top-left animate-rise-in rounded-lg bg-ink px-2.5 py-1.5 text-xs leading-[1.35] font-normal text-white shadow-lg'
             : 'sr-only'
         }
       >
@@ -238,14 +238,14 @@ export function Toggle({
       aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-45 ${
+      className={`relative h-7 w-[46px] shrink-0 rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-45 ${
         checked ? 'bg-switch-on' : 'bg-switch-off'
       }`}
     >
       <span
         aria-hidden
-        className={`absolute top-0.5 size-6 rounded-full bg-white shadow-sm transition-[left] ${
-          checked ? 'left-5' : 'left-0.5'
+        className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out-quint ${
+          checked ? 'translate-x-[18px]' : 'translate-x-0'
         }`}
       />
     </button>

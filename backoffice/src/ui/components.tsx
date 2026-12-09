@@ -176,7 +176,7 @@ export function Chip({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`rounded-full px-3.5 py-[7px] text-[13px] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`rounded-full px-3.5 py-[7px] text-[13px] whitespace-nowrap transition-[background-color,color,border-color,scale] duration-150 ease-out-quint active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         selected
           ? 'bg-ink font-semibold text-white'
           : 'border border-border bg-surface font-medium text-ink'
@@ -368,7 +368,7 @@ export function ConfidenceBadge({ level }: { level: Confidence }) {
           <span
             key={h}
             style={{ height: h }}
-            className={`w-[3px] rounded-[1px] ${i < style.bars ? 'bg-current' : 'bg-inactive'}`}
+            className={`w-[3px] rounded-[1px] transition-colors duration-300 ${i < style.bars ? 'bg-current' : 'bg-inactive'}`}
           />
         ))}
       </span>
@@ -392,7 +392,7 @@ export function CrowdMeter({
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
-          className={`h-1.5 rounded-[3px] ${stretch ? 'flex-1' : 'w-3.5'} ${i < segments ? color : 'bg-border'}`}
+          className={`h-1.5 rounded-[3px] transition-colors duration-300 ${stretch ? 'flex-1' : 'w-3.5'} ${i < segments ? color : 'bg-border'}`}
         />
       ))}
     </span>
@@ -423,7 +423,10 @@ export function ProgressBar({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <div className={`h-full rounded ${className}`} style={{ width: `${pct}%` }} />
+      <div
+        className={`h-full rounded transition-[width] duration-500 ease-out-quint ${className}`}
+        style={{ width: `${pct}%` }}
+      />
     </div>
   )
 }
@@ -552,14 +555,14 @@ export function Dialog({
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center sm:bg-black/45 sm:p-6 sm:pt-[12vh]">
+    <div className="fixed inset-0 z-30 flex animate-fade-in items-start justify-center sm:bg-black/45 sm:p-6 sm:pt-[12vh]">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex h-full w-full flex-col gap-4 overflow-y-auto bg-surface p-4 outline-none sm:h-auto sm:max-h-[80vh] sm:max-w-[620px] sm:rounded-[20px] sm:p-7 sm:shadow-[0_12px_40px_rgba(0,0,0,0.22)]"
+        className="flex h-full w-full animate-rise-in flex-col gap-4 overflow-y-auto bg-surface p-4 outline-none sm:h-auto sm:max-h-[80vh] sm:max-w-[620px] sm:rounded-[20px] sm:p-7 sm:shadow-[0_12px_40px_rgba(0,0,0,0.22)]"
       >
         <div className="grid grid-cols-[1fr_auto_1fr] items-center sm:hidden">
           <button
@@ -581,7 +584,7 @@ export function Dialog({
             type="button"
             aria-label="Fechar"
             onClick={onClose}
-            className="rounded-md p-1 hover:bg-background"
+            className="rounded-md p-1 transition-colors duration-150 hover:bg-background"
           >
             <X size={20} aria-hidden />
           </button>
@@ -600,11 +603,21 @@ export function SuccessBanner({ children }: { children: ReactNode }) {
       role="status"
       className={
         children
-          ? 'rounded-xl bg-success-soft px-3.5 py-2.5 text-[13px] font-medium text-success'
+          ? 'animate-rise-in rounded-xl bg-success-soft px-3.5 py-2.5 text-[13px] font-medium text-success'
           : 'sr-only'
       }
     >
       {children}
     </p>
+  )
+}
+
+/** Green dot that sends out a slow ring while the data on screen is live. */
+export function LiveDot() {
+  return (
+    <span
+      aria-hidden
+      className="inline-block size-2 shrink-0 animate-live-pulse rounded-full bg-crowd-low text-crowd-low motion-reduce:animate-none"
+    />
   )
 }

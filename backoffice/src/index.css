@@ -90,6 +90,46 @@
   --color-tab-bar: #fafafcf0;
   --color-tab-border: #dbdbe3;
   --color-counter: #d93026;
+
+  /* Motion: a fast, decelerating curve for feedback and arrivals. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-rise-in: rise-in 240ms var(--ease-out-quint);
+  --animate-live-pulse: live-pulse 2s ease-out infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Dialogs, tooltips and banners arrive a few pixels below their place. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* Ring that spreads from the live dot, as a sign the data keeps updating. */
+@keyframes live-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
+  }
+  70%,
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+/* With reduced motion, things still fade in but do not move. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 body {
@@ -130,9 +170,36 @@ input[type='datetime-local']::-webkit-calendar-picker-indicator {
     background: var(--color-surface);
     box-shadow: 0 12px 40px rgb(0 0 0 / 0.12);
     font-family: var(--font-sans);
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 150ms ease-out,
+      translate 150ms var(--ease-out-quint),
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+
+  .ui-select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .ui-select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-select::picker(select),
+    .ui-select:open::picker(select) {
+      translate: 0 0;
+    }
   }
 
   .ui-select option {
+    transition: background-color 120ms ease-out;
     display: flex;
     align-items: center;
     gap: 8px;
