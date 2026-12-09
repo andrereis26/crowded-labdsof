@@ -502,11 +502,14 @@ class AppStore extends ChangeNotifier {
     bool loading = false,
   }) {
     final previous = _syncs[eventId];
-    if (noLongerVisible) {
-      // Core refuses the event: the participant removed it elsewhere or it
-      // is gone, so what the device saved of it goes too.
+    if (code == 'NOT_CONNECTED') {
+      // The participant left the event elsewhere: what the device saved of
+      // it goes too.
       _forgetEvent(eventId);
-      if (code == 'NOT_CONNECTED') _left[eventId] ??= now;
+      _left[eventId] ??= now;
+    } else if (noLongerVisible) {
+      _fromCore.remove(eventId);
+      _histories.remove(eventId);
     }
     _syncs[eventId] = EventSync(
       syncedAt: noLongerVisible ? null : previous?.syncedAt,
@@ -790,6 +793,7 @@ class AppStore extends ChangeNotifier {
 
   static const _removeFailed =
       'Não foi possível remover o evento. Verifica a ligação e tenta de novo.';
+  static const _removeSessionEnded = 'A tua sessão terminou. Entra outra vez.';
 
   /// Removes a ticket or leaves a public event. With [connectionsApi], Core
   /// ends the connection first, so its page, notifications and live stream
@@ -800,7 +804,7 @@ class AppStore extends ChangeNotifier {
   /// Returns an error message, or null when it was removed. On an error the
   /// event stays as it was.
   Future<String?> leaveEvent(String eventId) async {
-    final error = await _removeInCore(_connectionIds[eventId]);
+    final error = await _removeInCore(eventId);
     if (error != null) return error;
     _forgetEvent(eventId);
     _syncs[eventId] = const EventSync(failure: 'NOT_CONNECTED');
@@ -811,12 +815,25 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Future<String?> _removeInCore(String? connectionId) async {
+  Future<String?> _removeInCore(String eventId) async {
     final api = connectionsApi;
-    if (api == null || connectionId == null) return null;
+    if (api == null) return null;
+    var connectionId = _connectionIds[eventId];
+    if (connectionId == null) {
+      // A demo event has no connection in Core.
+      if (!_coreId.hasMatch(eventId)) return null;
+      // Only Core's list gives the connection's id: without it the access
+      // would not end in Core.
+      await refreshConnections();
+      if (connectionsStatus != ConnectionsStatus.loaded) return _removeFailed;
+      connectionId = _connectionIds[eventId];
+      // Core's list no longer has the event: it was removed already.
+      if (connectionId == null) return null;
+    }
     try {
       await api.remove(connectionId);
     } on ConnectionsApiException catch (e) {
+      if (e.sessionEnded) return _removeSessionEnded;
       if (!e.connectionGone) return _removeFailed;
     }
     return null;
@@ -1256,9 +1273,10 @@ class AppStore extends ChangeNotifier {
   Future<String?> undoImport() async {
     final ticket = lastImported;
     if (ticket == null) return null;
-    final error = await _removeInCore(_connectionIds[ticket.event.id]);
+    final error = await _removeInCore(ticket.event.id);
     if (error != null) return error;
-    _tickets.remove(ticket);
+    // A load of Core's list may have replaced the ticket while it waited.
+    _tickets.removeWhere((t) => t.event.id == ticket.event.id);
     _connectionIds.remove(ticket.event.id);
     lastImported = null;
     notifyListeners();

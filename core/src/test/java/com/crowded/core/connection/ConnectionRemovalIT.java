@@ -111,10 +111,12 @@ class ConnectionRemovalIT extends IntegrationTest {
     send(bruno, "POST", "/connections", joinBody());
     HttpResponse<InputStream> brunosStream = openStream(bruno);
     CompletableFuture<Void> brunoEnded = endOf(brunosStream);
+    CompletableFuture<Void> anaEnded = endOf(openStream(ana));
 
     send(ana, "DELETE", "/me/connections/" + connection, null);
 
-    Thread.sleep(1500);
+    // Ana's stream ends on the same announcement that would end Bruno's.
+    anaEnded.get(10, TimeUnit.SECONDS);
     assertThat(brunoEnded).isNotDone();
     assertThat(send(bruno, "GET", "/events/" + event, null).statusCode()).isEqualTo(200);
     brunosStream.body().close();
@@ -134,7 +136,15 @@ class ConnectionRemovalIT extends IntegrationTest {
     HttpResponse<String> left = send(ana, "DELETE", "/me/connections/" + connection, null);
 
     assertThat(left.statusCode()).isEqualTo(204);
-    Thread.sleep(1500);
+    // Bruno leaves after Ana: once his stream ends, an announcement for Ana would have come too.
+    HttpResponse<String> brunoJoined = send(bruno, "POST", "/connections", joinBody());
+    CompletableFuture<Void> brunoEnded = endOf(openStream(bruno));
+    send(
+        bruno,
+        "DELETE",
+        "/me/connections/" + json.readTree(brunoJoined.body()).get("connectionId").asString(),
+        null);
+    brunoEnded.get(10, TimeUnit.SECONDS);
     assertThat(ended).isNotDone();
     assertThat(connections.isConnected(ana, event)).isTrue();
     assertThat(send(ana, "GET", "/events/" + event, null).statusCode()).isEqualTo(200);

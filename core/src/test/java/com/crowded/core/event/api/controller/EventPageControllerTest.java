@@ -341,6 +341,21 @@ class EventPageControllerTest {
     verify(live).subscribe(eq(EVENT), eq(USER), any(), any());
   }
 
+  @Test
+  void refusesTheStreamOfAnEventTheParticipantIsNotConnectedToAndUnsubscribesAgain()
+      throws Exception {
+    Runnable unsubscribe = org.mockito.Mockito.mock(Runnable.class);
+    when(live.subscribe(eq(EVENT), eq(USER), any(), any())).thenReturn(unsubscribe);
+    when(service.page(USER, EVENT))
+        .thenThrow(new NotAllowedException("NOT_CONNECTED", "Not connected."));
+
+    mockMvc
+        .perform(asUser(get("/events/{eventId}/live", EVENT)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("NOT_CONNECTED"));
+    verify(unsubscribe).run();
+  }
+
   private static MockHttpServletRequestBuilder asUser(MockHttpServletRequestBuilder request) {
     return request.with(jwt().jwt(token -> token.subject(USER.toString())));
   }

@@ -82,11 +82,18 @@ public class EventPageController {
    */
   @GetMapping(path = "/events/{eventId}/live", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   public SseEmitter live(@PathVariable UUID eventId, @AuthenticationPrincipal Jwt token) {
-    EventPage current = service.page(CurrentUser.id(token), eventId);
+    UUID userId = CurrentUser.id(token);
     SseEmitter emitter = new SseEmitter(untilExpiry(token));
+    // Subscribes before checking access, so an access that ends in between still closes it.
     Runnable unsubscribe =
-        live.subscribe(
-            eventId, CurrentUser.id(token), page -> send(emitter, page), emitter::complete);
+        live.subscribe(eventId, userId, page -> send(emitter, page), emitter::complete);
+    EventPage current;
+    try {
+      current = service.page(userId, eventId);
+    } catch (RuntimeException e) {
+      unsubscribe.run();
+      throw e;
+    }
     Runnable close =
         () -> {
           unsubscribe.run();
