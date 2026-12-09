@@ -30,6 +30,7 @@ class FcmPushSenderTest {
   private final PushMessage message =
       new PushMessage(
           new DeviceToken("device-token"),
+          "n-1",
           "Cancelado",
           "A organização cancelou o evento.",
           Map.of("id", "n-1", "eventId", "e-1", "type", "OFFICIAL_CHANGE"));
@@ -53,6 +54,9 @@ class FcmPushSenderTest {
     assertThat(push.path("data").path("type").asString()).isEqualTo("OFFICIAL_CHANGE");
     assertThat(push.path("android").path("priority").asString()).isEqualTo("HIGH");
     assertThat(push.path("apns").path("headers").path("apns-priority").asString()).isEqualTo("10");
+    assertThat(push.path("android").path("collapse_key").asString()).isEqualTo("n-1");
+    assertThat(push.path("apns").path("headers").path("apns-collapse-id").asString())
+        .isEqualTo("n-1");
   }
 
   @Test

@@ -125,6 +125,19 @@ class PushDispatcherTest {
   }
 
   @Test
+  void aPhoneThatChangedHandsNeverGetsThePreviousOwnersPush() {
+    answers.add(PushResult.UNAVAILABLE);
+    dispatcher.deliver(dispatcher.claimDue(10).get(0));
+    device.registerAgain(UUID.randomUUID(), DevicePlatform.ANDROID, NOW);
+    push.save(device);
+    clock.advance(Duration.ofMinutes(1));
+
+    assertThat(dispatcher.claimDue(10)).isEmpty();
+    assertThat(sent).hasSize(1);
+    assertThat(push.deliveries.get(delivery.getId()).isAbandoned()).isTrue();
+  }
+
+  @Test
   void aPushRemovedWithItsDeviceWhileSendingStaysRemoved() {
     PendingPush claimed = dispatcher.claimDue(10).get(0);
     push.remove(device.getId());

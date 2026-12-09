@@ -3,12 +3,14 @@ package com.crowded.notifications.notification.domain.model;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * The push of one notification to one device. A failed attempt is retried with exponential backoff
  * until {@link #MAX_ATTEMPTS}; a claimed attempt that never reports back is tried again after
- * {@link #CLAIM_TIMEOUT}, so a sender that stopped half-way loses no push.
+ * {@link #CLAIM_TIMEOUT}, so a sender that stopped half-way loses no push. It only ever reaches the
+ * notification's recipient: a device that changed hands meanwhile gets nothing.
  */
 public final class PushDelivery {
 
@@ -83,14 +85,27 @@ public final class PushDelivery {
    * Starts an attempt at {@code now}. Until it reports back, nobody else starts one; if it never
    * does, the push is due again after {@link #CLAIM_TIMEOUT}.
    *
+   * @param notification the notification it pushes
+   * @param device the device it goes to, as registered now
+   * @return what to send; empty when the push is abandoned instead, because the device now belongs
+   *     to someone other than the recipient or {@link #MAX_ATTEMPTS} attempts never reported back
    * @throws IllegalStateException when no attempt is due
+   * @throws IllegalArgumentException when the notification or the device is not this push's
    */
-  public void claim(Instant now) {
+  public Optional<PushMessage> claim(Notification notification, PushDevice device, Instant now) {
     if (!isDue(now)) {
       throw new IllegalStateException("No attempt of " + this + " is due at " + now);
     }
+    if (!notification.getId().equals(notificationId) || !device.getId().equals(deviceId)) {
+      throw new IllegalArgumentException(this + " is not the push of " + notification);
+    }
+    if (!device.isOf(notification.getUserId()) || attempts >= MAX_ATTEMPTS) {
+      abandon();
+      return Optional.empty();
+    }
     attempts++;
     nextAttemptAt = now.plus(CLAIM_TIMEOUT);
+    return Optional.of(PushMessage.of(notification, device));
   }
 
   /** FCM accepted the attempt. */
@@ -108,14 +123,18 @@ public final class PushDelivery {
   public void failed(Instant now) {
     requirePending();
     if (attempts >= MAX_ATTEMPTS) {
-      status = PushDeliveryStatus.FAILED;
-      nextAttemptAt = null;
+      abandon();
       return;
     }
     nextAttemptAt = Objects.requireNonNull(now, "now").plus(backoff(attempts));
   }
 
-  /** Whether every attempt failed. */
+  private void abandon() {
+    status = PushDeliveryStatus.FAILED;
+    nextAttemptAt = null;
+  }
+
+  /** Whether it was given up: every attempt failed, or its device changed hands. */
   public boolean isAbandoned() {
     return status == PushDeliveryStatus.FAILED;
   }
