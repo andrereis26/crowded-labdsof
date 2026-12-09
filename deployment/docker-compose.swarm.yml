@@ -209,6 +209,8 @@ services:
       # Prometheus's password for /actuator/prometheus.
       - { source: metrics_password, target: METRICS_PASSWORD }
       - jwt_public_key
+      # Firebase's service account key, read as the property of the same name.
+      - { source: fcm_service_account, target: crowded.push.fcm.service-account }
     networks: [edge, backend]
     deploy:
       <<: *app-deploy
@@ -372,6 +374,9 @@ secrets:
   groq_api_key:
     external: true
     name: ${GROQ_API_KEY_SECRET:?GROQ_API_KEY_SECRET is required}
+  fcm_service_account:
+    external: true
+    name: ${FCM_SERVICE_ACCOUNT_SECRET:?FCM_SERVICE_ACCOUNT_SECRET is required}
 
 configs:
   router_conf:
