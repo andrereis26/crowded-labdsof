@@ -47,6 +47,14 @@ void _openEvent(BuildContext context, Event event) =>
 /// What the list says while it loads, when it fails and while it is empty;
 /// null when the events are shown.
 Widget? _listState(AppStore store, List<ConnectedEvent> connections) {
+  final saved = store.connectionsSavedAt;
+  if (store.connectionsOffline && connections.isNotEmpty && saved != null) {
+    return _OfflineNotice(
+      savedAt: saved,
+      now: store.now,
+      onRetry: store.refreshConnections,
+    );
+  }
   final failed = store.connectionsStatus == ConnectionsStatus.failed;
   if (failed) {
     return AppErrorState(
@@ -59,6 +67,41 @@ Widget? _listState(AppStore store, List<ConnectedEvent> connections) {
     return const AppLoadingState(message: 'A carregar os teus eventos');
   }
   return const NoEventsState();
+}
+
+/// Says the events shown were saved earlier, and when.
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice({
+    required this.savedAt,
+    required this.now,
+    required this.onRetry,
+  });
+
+  final DateTime savedAt;
+  final DateTime now;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        MutedNotice(
+          icon: Icons.wifi_off,
+          iconColor: AppColors.warning,
+          background: AppColors.segmentTrack,
+          title: 'Sem rede',
+          message: 'A mostrar o que guardamos ${formatSavedAt(savedAt, now)}.',
+        ),
+        AppButton.secondary(
+          label: 'Tentar de novo',
+          expand: false,
+          onPressed: onRetry,
+        ),
+      ],
+    );
+  }
 }
 
 class _MobileWallet extends StatelessWidget {
@@ -103,7 +146,8 @@ class _MobileWallet extends StatelessWidget {
               ],
             ),
             ?state,
-            if (state is AppErrorState && connections.isNotEmpty)
+            if ((state is AppErrorState || state is _OfflineNotice) &&
+                connections.isNotEmpty)
               const SizedBox(height: AppSpacing.md),
             if (connections.isNotEmpty && state is! AppLoadingState)
               for (final connection in connections) ...[

@@ -184,7 +184,7 @@ class _EventPageData {
   /// "Fonte: IPMA · atualizado há 30 min", or "guardado às 22:14" offline.
   String source(String name, DateTime? updatedAt) {
     if (offline) {
-      return 'Fonte: $name · guardado às ${formatTime(savedAt)}';
+      return 'Fonte: $name · guardado ${formatSavedAt(savedAt, now)}';
     }
     if (updatedAt == null) return 'Fonte: $name';
     return 'Fonte: $name · atualizado ${formatTimeAgo(updatedAt, now: now)}';
@@ -220,9 +220,9 @@ class _EventPageData {
       statusTone: tone,
       source: switch (event.source) {
         final origin? when offline =>
-          'Fonte: ${sourceName(origin)} · guardado às ${formatTime(savedAt)}',
+          'Fonte: ${sourceName(origin)} · guardado ${formatSavedAt(savedAt, now)}',
         _ when offline =>
-          'Fonte: organização · guardado às ${formatTime(savedAt)}',
+          'Fonte: organização · guardado ${formatSavedAt(savedAt, now)}',
         final origin? => formatProvenance(origin, now: now),
         null => 'Fonte: organização',
       },
@@ -241,7 +241,7 @@ class _EventPageData {
             ? 'Sem rede'
             : 'Sem ligação ao Crowded',
         message:
-            'A mostrar o que guardámos às ${formatTime(savedAt)}.'
+            'A mostrar o que guardamos ${formatSavedAt(savedAt, now)}.'
             '${ticket == null ? '' : ' O bilhete e o código de entrada funcionam na mesma.'}',
       ),
     if (event.latestDateChange case final change?

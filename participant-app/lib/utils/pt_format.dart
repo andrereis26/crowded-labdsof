@@ -74,6 +74,12 @@ String formatWeekdayDate(DateTime d) =>
 String formatTime(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
+/// When saved data was saved: "às 22:14" on [now]'s day, "a 8 de dezembro às
+/// 22:14" on another.
+String formatSavedAt(DateTime saved, DateTime now) => isSameDay(saved, now)
+    ? 'às ${formatTime(saved)}'
+    : 'a ${formatLongDate(saved)} às ${formatTime(saved)}';
+
 /// "17/10/2026".
 String formatNumericDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';

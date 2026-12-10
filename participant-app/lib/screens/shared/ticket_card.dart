@@ -100,7 +100,7 @@ class ConnectionCard extends StatelessWidget {
     final source = origin == null
         ? 'Fonte: $name'
         : savedAt != null
-        ? 'Fonte: $name · guardado às ${formatTime(savedAt!)}'
+        ? 'Fonte: $name · guardado ${formatSavedAt(savedAt!, now)}'
         : formatProvenance(origin, now: now);
 
     return Hero(

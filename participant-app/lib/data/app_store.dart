@@ -14,6 +14,7 @@ import 'password_strength.dart';
 import 'models.dart';
 import 'notification_settings_api.dart';
 import 'notifications_api.dart';
+import 'offline_cache.dart';
 import 'push_api.dart';
 import 'tickets_api.dart';
 
@@ -37,6 +38,7 @@ class AppStore extends ChangeNotifier {
     this.settingsApi,
     this.push,
     this.pushDevicesApi,
+    this.offlineCache,
   }) : _clock = clock ?? DateTime.now,
        _auth = auth ?? HttpAuthApi() {
     // Core's APIs send the session's token or cookies, and refresh it.
@@ -88,6 +90,10 @@ class AppStore extends ChangeNotifier {
 
   /// Registers the phone for push in Notifications; push needs both.
   final PushDevicesApi? pushDevicesApi;
+
+  /// The device's copy of the participant's events, so they show without
+  /// network. Without it, nothing is kept.
+  final OfflineCache? offlineCache;
 
   late final Map<String, Event> _registered;
   late List<Ticket> _tickets;
@@ -150,6 +156,7 @@ class AppStore extends ChangeNotifier {
       _organizationSession = false;
       _session = session;
       _startNotifications();
+      unawaited(_showSavedEvents(session));
       notifyListeners();
       return null;
     } on AuthException catch (e) {
@@ -228,9 +235,10 @@ class AppStore extends ChangeNotifier {
     } finally {
       _restoring = false;
     }
-    if (session?.role == 'PARTICIPANT') {
+    if (session != null && session.role == 'PARTICIPANT') {
       _session = session;
       _startNotifications();
+      unawaited(_showSavedEvents(session));
     } else {
       _organizationSession = session != null;
     }
@@ -529,8 +537,12 @@ class AppStore extends ChangeNotifier {
       _fromCore.remove(eventId);
       _histories.remove(eventId);
     }
+    // An event only the list has shows what the list saved.
+    final saved =
+        previous?.syncedAt ??
+        (_connected.containsKey(eventId) ? connectionsSyncedAt : null);
     _syncs[eventId] = EventSync(
-      syncedAt: noLongerVisible ? null : previous?.syncedAt,
+      syncedAt: noLongerVisible ? null : saved,
       loading: loading,
       failure: code,
     );
@@ -640,6 +652,10 @@ class AppStore extends ChangeNotifier {
     _tickets.removeWhere((t) => _coreId.hasMatch(t.event.id));
     connectionsStatus = ConnectionsStatus.idle;
     connectionsSyncedAt = null;
+    _connectionsUnreachable = false;
+    _savedConnections = null;
+    _entryCodes.clear();
+    unawaited(offlineCache?.clear());
     _syncs.clear();
     _histories.clear();
     // Public events joined through Core belong to this account, not to the
@@ -684,8 +700,28 @@ class AppStore extends ChangeNotifier {
   /// [connectionsApi].
   ConnectionsStatus connectionsStatus = ConnectionsStatus.idle;
 
-  /// When Core read the list now shown, null before the first load.
+  /// When Core read the list now shown, null before the first load. After a
+  /// restart it is when it read the list the device kept.
   DateTime? connectionsSyncedAt;
+
+  bool _connectionsUnreachable = false;
+
+  /// Core's last answer about the events, as the device keeps it.
+  Map<String, dynamic>? _savedConnections;
+
+  /// The entry code of each ticket, by connection id, as the device keeps
+  /// them (phones only).
+  final Map<String, String> _entryCodes = {};
+
+  /// Whether the events shown were saved earlier: the device is offline, or
+  /// the last load failed because Core could not be reached.
+  bool get connectionsOffline =>
+      offline ||
+      (connectionsStatus == ConnectionsStatus.failed &&
+          _connectionsUnreachable);
+
+  /// When the events shown were saved, while [connectionsOffline].
+  DateTime? get connectionsSavedAt => connectionsSyncedAt ?? savedAt;
 
   /// The participant's events for P1, in Core's order; those not in its list
   /// yet follow, soonest first.
@@ -728,16 +764,87 @@ class AppStore extends ChangeNotifier {
         final list = await api.myConnections();
         if (account != _connectionsAccount) return;
         _showConnections(list);
+        _saveConnections(list);
       } while (_connectionsStale);
       connectionsStatus = ConnectionsStatus.loaded;
-    } on ConnectionsApiException {
+      _connectionsUnreachable = false;
+    } on ConnectionsApiException catch (e) {
       if (account == _connectionsAccount) {
         connectionsStatus = ConnectionsStatus.failed;
+        _connectionsUnreachable = e.code == 'NETWORK';
       }
     } finally {
       if (account == _connectionsAccount) _connectionsLoad = null;
       notifyListeners();
     }
+  }
+
+  /// Shows what the device kept of the participant's events until Core
+  /// answers, unless that already did.
+  Future<void> _showSavedEvents(AuthSession session) async {
+    final cache = offlineCache;
+    if (cache == null || connectionsApi == null) return;
+    final saved = await cache.read(session.userId);
+    if (saved == null ||
+        !identical(_session, session) ||
+        connectionsSyncedAt != null) {
+      return;
+    }
+    final list = myConnectionsFromJson(saved.connections);
+    if (list == null) return;
+    _entryCodes
+      ..clear()
+      ..addAll(saved.entryCodes);
+    _showConnections(list);
+    _savedConnections = saved.connections;
+    notifyListeners();
+  }
+
+  /// Keeps Core's list on the device, with the entry codes of the tickets
+  /// still in it.
+  void _saveConnections(MyConnections list) {
+    final json = list.json;
+    if (json == null) return;
+    _savedConnections = json;
+    _entryCodes.removeWhere(
+      (id, _) => !list.events.any((e) => e.connectionId == id),
+    );
+    _writeSaved();
+  }
+
+  void _writeSaved() {
+    final cache = offlineCache;
+    final session = _session;
+    final saved = _savedConnections;
+    if (cache == null || session == null || saved == null) return;
+    unawaited(
+      cache.write(
+        OfflineSnapshot(
+          userId: session.userId,
+          connections: saved,
+          entryCodes: _entryCodes,
+        ),
+      ),
+    );
+  }
+
+  /// Deletes [eventId] from what the device kept.
+  void _dropSaved(String eventId, String? connectionId) {
+    final saved = _savedConnections;
+    final list = saved?['connections'];
+    if (saved == null || list is! List) return;
+    if (connectionId != null) _entryCodes.remove(connectionId);
+    _savedConnections = {
+      ...saved,
+      'connections': [
+        for (final item in list)
+          if (!(item is Map<String, dynamic> &&
+              item['event'] is Map<String, dynamic> &&
+              (item['event'] as Map<String, dynamic>)['id'] == eventId))
+            item,
+      ],
+    };
+    _writeSaved();
   }
 
   void _showConnections(MyConnections list) {
@@ -860,6 +967,7 @@ class AppStore extends ChangeNotifier {
   /// Deletes what the device saved of [eventId]: its page, history, change
   /// and notification choices, and its place among the participant's events.
   void _forgetEvent(String eventId) {
+    _dropSaved(eventId, _connectionIds[eventId]);
     _follows[eventId]?.close();
     _fromCore.remove(eventId);
     _histories.remove(eventId);
@@ -1039,6 +1147,10 @@ class AppStore extends ChangeNotifier {
         // Anything created while the stream was closed is in the list.
         _failures = 0;
         refreshNotifications();
+        // The connection is back: the events shown may have been saved.
+        if (connectionsStatus == ConnectionsStatus.failed) {
+          unawaited(refreshConnections());
+        }
       case LiveNotificationEvent(:final notification):
         _receive(notification);
     }
@@ -1054,6 +1166,13 @@ class AppStore extends ChangeNotifier {
     _failures++;
     _reconnect?.cancel();
     _reconnect = Timer(reconnectDelay(_failures), _connect);
+    // The stream is open while the app is: when it drops, the events shown
+    // may be saved ones, and this finds out.
+    final status = connectionsStatus;
+    if (status == ConnectionsStatus.loaded ||
+        status == ConnectionsStatus.failed) {
+      unawaited(refreshConnections());
+    }
   }
 
   /// A notification from the live stream: added and shown as a banner,
