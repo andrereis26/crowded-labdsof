@@ -241,6 +241,9 @@ class AppStore extends ChangeNotifier {
       unawaited(_showSavedEvents(session));
     } else {
       _organizationSession = session != null;
+      // The browser now belongs to an organization's account, not to the
+      // participant whose events the device kept.
+      if (session != null) unawaited(offlineCache?.clear());
     }
     notifyListeners();
   }
@@ -259,7 +262,12 @@ class AppStore extends ChangeNotifier {
   /// registration cannot be removed without a session: forgetting the token
   /// makes Notifications remove it at the next push.
   void _sessionEnded() {
-    if (_session == null) return;
+    if (_session == null) {
+      // Found when the app starts: the device may still keep the last
+      // participant's events.
+      unawaited(offlineCache?.clear());
+      return;
+    }
     unawaited(_leavePush(null));
     _signedOut();
   }
@@ -714,11 +722,9 @@ class AppStore extends ChangeNotifier {
   final Map<String, String> _entryCodes = {};
 
   /// Whether the events shown were saved earlier: the device is offline, or
-  /// the last load failed because Core could not be reached.
-  bool get connectionsOffline =>
-      offline ||
-      (connectionsStatus == ConnectionsStatus.failed &&
-          _connectionsUnreachable);
+  /// the last load failed because Core could not be reached. It stays while
+  /// the list is asked for again.
+  bool get connectionsOffline => offline || _connectionsUnreachable;
 
   /// When the events shown were saved, while [connectionsOffline].
   DateTime? get connectionsSavedAt => connectionsSyncedAt ?? savedAt;
@@ -822,7 +828,7 @@ class AppStore extends ChangeNotifier {
         OfflineSnapshot(
           userId: session.userId,
           connections: saved,
-          entryCodes: _entryCodes,
+          entryCodes: Map.of(_entryCodes),
         ),
       ),
     );
@@ -1167,10 +1173,11 @@ class AppStore extends ChangeNotifier {
     _reconnect?.cancel();
     _reconnect = Timer(reconnectDelay(_failures), _connect);
     // The stream is open while the app is: when it drops, the events shown
-    // may be saved ones, and this finds out.
+    // may be saved ones, and this finds out. Once per drop, not per retry.
     final status = connectionsStatus;
-    if (status == ConnectionsStatus.loaded ||
-        status == ConnectionsStatus.failed) {
+    if (_failures == 1 &&
+        (status == ConnectionsStatus.loaded ||
+            status == ConnectionsStatus.failed)) {
       unawaited(refreshConnections());
     }
   }
