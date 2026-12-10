@@ -18,11 +18,19 @@ class JoinedEvent {
 
 /// The participant's events as Core lists them, and when it read them.
 class MyConnections {
-  const MyConnections({required this.events, required this.syncedAt});
+  const MyConnections({
+    required this.events,
+    required this.syncedAt,
+    this.json,
+  });
 
   /// Those that have not ended first, then the ones that ended: Core's order.
   final List<ConnectedEvent> events;
   final DateTime syncedAt;
+
+  /// The answer as Core sent it, which the device keeps to show the events
+  /// without network.
+  final Map<String, dynamic>? json;
 }
 
 /// A refusal from Core, with its error code: `ACCESS_CODE_NOT_FOUND` when
@@ -178,6 +186,7 @@ MyConnections? myConnectionsFromJson(Map<String, dynamic> json) {
         ?_connectedEventFromJson(item),
     ],
     syncedAt: syncedAt,
+    json: json,
   );
 }
 

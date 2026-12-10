@@ -11,6 +11,7 @@ import 'data/notification_settings_api.dart';
 import 'data/push_api.dart';
 import 'dev/component_gallery.dart';
 import 'data/models.dart';
+import 'data/offline_cache.dart';
 import 'data/tickets_api.dart';
 import 'screens/account/account_screen.dart';
 import 'screens/account/delete_account_screen.dart';
@@ -256,6 +257,7 @@ class _CrowdedAppState extends State<CrowdedApp> {
       settingsApi: HttpNotificationSettingsApi(client: auth.client),
       push: widget.push,
       pushDevicesApi: HttpPushDevicesApi(client: auth.client),
+      offlineCache: SecureOfflineCache(),
     );
     unawaited(store.restoreSession());
     return store;

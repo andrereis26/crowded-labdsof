@@ -742,7 +742,7 @@ void main() {
       expect(events.pages, 2);
       expect(find.text('Sem rede'), findsOneWidget);
       expect(
-        find.text('A mostrar o que guardámos às ${formatTime(_now)}.'),
+        find.text('A mostrar o que guardamos às ${formatTime(_now)}.'),
         findsOneWidget,
       );
       expect(find.text('Adiado'), findsWidgets, reason: 'the saved status');
@@ -1217,7 +1217,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sem rede'), findsOneWidget);
       expect(
-        find.text('A mostrar o que guardámos às ${formatTime(_now)}.'),
+        find.text('A mostrar o que guardamos às ${formatTime(_now)}.'),
         findsOneWidget,
       );
 
