@@ -99,8 +99,12 @@ class ListApi implements ConnectionsApi {
   /// While set, the answer waits for it.
   Completer<void>? hold;
 
+  /// How many times the list was asked for.
+  int calls = 0;
+
   @override
   Future<MyConnections> myConnections() async {
+    calls++;
     await hold?.future;
     final code = failWith;
     if (code != null) throw ConnectionsApiException(code);

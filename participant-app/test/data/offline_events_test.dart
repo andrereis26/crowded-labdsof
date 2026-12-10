@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:crowded/data/app_store.dart';
+import 'package:crowded/data/auth_api.dart';
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/data/offline_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +102,57 @@ void main() {
 
     expect(cache.kept, isNull);
     expect(store.connections, isEmpty);
+  });
+
+  test(
+    'deletes what the device kept when the app starts with an ended session',
+    () async {
+      final cache = MemoryOfflineCache()
+        ..kept = OfflineSnapshot(userId: 'u-1', connections: coreConnections());
+      final auth = FakeAuth(restored: null);
+      final store = _store(cache, ListApi(), auth: auth, signedIn: false);
+
+      await store.restoreSession();
+      auth.ended!();
+      await _settle();
+
+      expect(cache.kept, isNull);
+    },
+  );
+
+  test('deletes what the device kept when an organization signs in', () async {
+    final cache = MemoryOfflineCache()
+      ..kept = OfflineSnapshot(userId: 'u-1', connections: coreConnections());
+    final auth = FakeAuth(
+      restored: const AuthSession(
+        accessToken: 'token',
+        userId: 'o-1',
+        role: 'ORGANIZATION',
+        email: 'staff@crowded.test',
+      ),
+    );
+    final store = _store(cache, ListApi(), auth: auth, signedIn: false);
+
+    await store.restoreSession();
+    await _settle();
+
+    expect(cache.kept, isNull);
+  });
+
+  test('keeps the notice while the list is asked for again', () async {
+    final api = ListApi();
+    final store = _store(MemoryOfflineCache(), api);
+    await store.refreshConnections();
+    api.failWith = 'NETWORK';
+    await store.refreshConnections();
+
+    api.hold = Completer<void>();
+    final retry = store.refreshConnections();
+
+    expect(store.connectionsStatus, ConnectionsStatus.loading);
+    expect(store.connectionsOffline, isTrue);
+    api.hold!.complete();
+    await retry;
   });
 
   test('keeps showing the list when Core cannot be reached', () async {
@@ -206,8 +258,17 @@ void main() {
     expect(store.connectionsOffline, isTrue);
     expect(store.connections, hasLength(2));
 
-    api.failWith = null;
+    // A retry that fails again does not ask for the list again.
+    final calls = api.calls;
     await tester.pump(const Duration(seconds: 6));
+    notifications.streams.last.addError(
+      const NotificationsException('NETWORK'),
+    );
+    await tester.pump();
+    expect(api.calls, calls);
+
+    api.failWith = null;
+    await tester.pump(const Duration(seconds: 30));
     notifications.streams.last.add(const LiveOpened());
     await tester.pump();
     expect(store.connectionsOffline, isFalse);
