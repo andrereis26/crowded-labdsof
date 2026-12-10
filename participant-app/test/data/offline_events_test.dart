@@ -211,6 +211,27 @@ void main() {
   });
 
   test(
+    'deletes everything kept when the participant deletes the account',
+    () async {
+      final cache = MemoryOfflineCache()
+        ..kept = OfflineSnapshot(
+          userId: 'u-1',
+          connections: coreConnections(),
+          entryCodes: const {'c-ticket': 'QR-1'},
+        );
+      final store = _store(cache, ListApi(), signedIn: false);
+      await store.restoreSession();
+      await _settle();
+
+      store.deleteAccount();
+      await _settle();
+
+      expect(cache.kept, isNull);
+      expect(store.connections, isEmpty);
+    },
+  );
+
+  test(
     'deletes the event and its code when the connection is removed',
     () async {
       final cache = MemoryOfflineCache()
