@@ -73,6 +73,13 @@ void main() {
         );
         expect(find.text('Concerto no Coliseu'), findsWidgets);
         expect(find.textContaining('Coliseu do Porto'), findsWidgets);
+        // Date, time, ticket and latest change, as the list saved them.
+        expect(find.textContaining('3 DEZ'), findsWidgets);
+        expect(find.textContaining('20:00'), findsWidgets);
+        expect(find.textContaining('Portas abrem às 19:00'), findsWidgets);
+        expect(find.text('B'), findsWidgets);
+        expect(find.text('12'), findsWidgets);
+        expect(find.textContaining('Hora alterada'), findsWidgets);
         await _expectAccessible(tester);
       });
     });
