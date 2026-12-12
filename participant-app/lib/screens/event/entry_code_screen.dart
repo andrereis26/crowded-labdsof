@@ -343,6 +343,8 @@ class _EntryCodeContent extends StatelessWidget {
                   'Sem ligação. Liga-te à rede para ver o código de entrada.',
                 EntryCodeProblem.gone =>
                   'Este bilhete já não está na tua conta.',
+                EntryCodeProblem.sessionEnded =>
+                  'A tua sessão terminou. Entra outra vez.',
                 EntryCodeProblem.failed =>
                   'Não foi possível obter o código de entrada.',
               },
@@ -530,13 +532,14 @@ class EntryCodeImage extends StatelessWidget {
     return Semantics(
       label: 'Código de entrada',
       image: true,
+      // The QR code's own label would be read a second time.
+      excludeSemantics: true,
       child: QrImageView(
         data: data,
         size: size,
         backgroundColor: AppColors.surface,
         errorCorrectionLevel: QrErrorCorrectLevel.M,
         gapless: false,
-        semanticsLabel: 'Código de entrada',
       ),
     );
   }

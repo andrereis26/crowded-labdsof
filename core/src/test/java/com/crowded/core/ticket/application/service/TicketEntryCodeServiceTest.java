@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crowded.core.shared.domain.exception.NotFoundException;
+import com.crowded.core.shared.domain.exception.UnavailableException;
 import com.crowded.core.ticket.application.dto.TicketEntryCode;
 import com.crowded.core.ticket.domain.model.EntryCodeHash;
 import com.crowded.core.ticket.domain.model.ImportMethod;
@@ -89,6 +90,29 @@ class TicketEntryCodeServiceTest {
         .isThrownBy(() -> service.entryCodeOf(OWNER, TICKET))
         .satisfies(refused -> assertThat(refused.getCode()).isEqualTo("TICKET_NOT_FOUND"));
     verifyNoInteractions(cipher);
+    assertThat(count("refused")).isEqualTo(1);
+  }
+
+  @Test
+  void refusesACodeThatCannotBeDecryptedAsUnavailable() {
+    ticketExists();
+    when(cipher.decrypt("encrypted")).thenThrow(new IllegalArgumentException("not Base64"));
+
+    assertThatExceptionOfType(UnavailableException.class)
+        .isThrownBy(() -> service.entryCodeOf(OWNER, TICKET))
+        .satisfies(refused -> assertThat(refused.getCode()).isEqualTo("ENTRY_CODE_UNAVAILABLE"));
+    assertThat(count("unavailable")).isEqualTo(1);
+  }
+
+  @Test
+  void refusesTheCodeAsUnavailableWithoutAKey() {
+    ticketExists();
+    when(cipher.decrypt("encrypted"))
+        .thenThrow(new UnavailableException("TICKET_IMPORT_UNAVAILABLE", "No key."));
+
+    assertThatExceptionOfType(UnavailableException.class)
+        .isThrownBy(() -> service.entryCodeOf(OWNER, TICKET))
+        .satisfies(refused -> assertThat(refused.getCode()).isEqualTo("ENTRY_CODE_UNAVAILABLE"));
   }
 
   @Test

@@ -77,6 +77,9 @@ void main() {
         );
         expect(find.textContaining('válido'), findsNothing);
         expect(find.textContaining('QR-ABC'), findsNothing);
+        // A screen reader names the code once, not with the QR code's own
+        // label as well.
+        expect(find.bySemanticsLabel(RegExp('qr code')), findsNothing);
         await _expectAccessible(tester);
         semantics.dispose();
       });
