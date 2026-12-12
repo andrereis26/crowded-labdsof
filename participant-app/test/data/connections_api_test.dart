@@ -136,7 +136,8 @@ void main() {
         '"severity":"WARNING","message":"Entrada Sul fechada.",'
         '"sentAt":"2026-11-27T21:00:00Z"}],'
         '"imageUpdatedAt":"2026-11-13T21:27:09Z"},'
-        '"ticket":{"gate":"A","sector":"2","seat":"14","hasEntryCode":true}},'
+        '"ticket":{"gate":"A","sector":"2","seat":"14","hasEntryCode":true,'
+        '"importMethod":"PDF_UPLOAD","importedAt":"2026-11-10T09:30:00Z"}},'
         '{"connectionId":"c-2","type":"ACCESS_CODE","event":{"id":"e-2",'
         '"name":"Arraial","status":"SCHEDULED",'
         '"startDateTime":"2026-12-01T20:00:00Z","doorsOpenAt":null,'
@@ -179,8 +180,12 @@ void main() {
       expect(ticketed.ticket?.gate, 'A');
       expect(ticketed.ticket?.sector, '2');
       expect(ticketed.ticket?.seat, '14');
-      // Its code is not read from Core yet, so there is none to show.
-      expect(ticketed.ticket?.hasEntryCode, isFalse);
+      expect(ticketed.ticket?.hasEntryCode, isTrue);
+      expect(ticketed.ticket?.origin, TicketOrigin.pdf);
+      expect(
+        ticketed.ticket?.importedAt?.toUtc(),
+        DateTime.utc(2026, 11, 10, 9, 30),
+      );
       final byCode = result.events[1];
       expect(byCode.ticket, isNull);
       expect(byCode.event.joinedWithAccessCode, isTrue);
@@ -223,6 +228,10 @@ void main() {
       expect(connected.event.changes.single.publisher, 'Organização');
       expect(connected.ticket?.gate, isNull);
       expect(connected.ticket?.seat, isNull);
+      // Only a true flag says the ticket has a code.
+      expect(connected.ticket?.hasEntryCode, isFalse);
+      expect(connected.ticket?.origin, isNull);
+      expect(connected.ticket?.importedAt, isNull);
       expect(connected.connectionId, 't-1');
     });
 

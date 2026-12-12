@@ -721,6 +721,50 @@ class AppStore extends ChangeNotifier {
   /// them (phones only).
   final Map<String, String> _entryCodes = {};
 
+  /// The entry code of [eventId]'s ticket that the app already has, from
+  /// Core earlier or from the device's copy; null when it has none.
+  String? savedEntryCode(String eventId) {
+    final ticket = ticketFor(eventId);
+    if (ticket == null) return null;
+    // Without Core, the demo tickets show a stand-in made from their id.
+    return ticketsApi == null ? ticket.id : _entryCodes[ticket.id];
+  }
+
+  /// Asks Core for the entry code of [eventId]'s ticket and keeps it, so the
+  /// device shows it without network (phones only keep it on the device). When
+  /// Core cannot be reached, the code kept earlier is the answer. A ticket
+  /// Core no longer knows as the participant's is dropped from the list.
+  Future<EntryCodeResult> loadEntryCode(String eventId) async {
+    final ticket = ticketFor(eventId);
+    if (ticket == null) {
+      return const EntryCodeResult.problem(EntryCodeProblem.gone);
+    }
+    final api = ticketsApi;
+    if (api == null) return EntryCodeResult.code(ticket.id);
+    final account = _connectionsAccount;
+    final kept = _entryCodes[ticket.id];
+    try {
+      final code = await api.entryCode(ticket.id);
+      if (account == _connectionsAccount && ticketFor(eventId) != null) {
+        _entryCodes[ticket.id] = code;
+        _writeSaved();
+      }
+      return EntryCodeResult.code(code);
+    } on TicketsApiException catch (e) {
+      if (e.ticketGone) {
+        _entryCodes.remove(ticket.id);
+        unawaited(refreshConnections());
+        return const EntryCodeResult.problem(EntryCodeProblem.gone);
+      }
+      if (kept != null) return EntryCodeResult.code(kept);
+      return EntryCodeResult.problem(
+        e.code == 'NETWORK'
+            ? EntryCodeProblem.offline
+            : EntryCodeProblem.failed,
+      );
+    }
+  }
+
   /// Whether the events shown were saved earlier: the device is offline, or
   /// the last load failed because Core could not be reached. It stays while
   /// the list is asked for again.
@@ -836,10 +880,10 @@ class AppStore extends ChangeNotifier {
 
   /// Deletes [eventId] from what the device kept.
   void _dropSaved(String eventId, String? connectionId) {
+    if (connectionId != null) _entryCodes.remove(connectionId);
     final saved = _savedConnections;
     final list = saved?['connections'];
     if (saved == null || list is! List) return;
-    if (connectionId != null) _entryCodes.remove(connectionId);
     _savedConnections = {
       ...saved,
       'connections': [
@@ -1424,8 +1468,8 @@ class AppStore extends ChangeNotifier {
       importedAt: now,
       gate: result.gate,
       seat: result.seat,
-      // The entry code is read from Core only when its screen is wired.
-      hasEntryCode: false,
+      // A ticket Core stores always has its entry code.
+      hasEntryCode: true,
     );
     _tickets
       ..removeWhere((t) => t.event.id == event.id)

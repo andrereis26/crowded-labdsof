@@ -64,8 +64,10 @@ final class TicketWithoutQrCode extends TicketUploadResult {
 /// A refusal from Core, with its error code: `RATE_LIMITED` after too many
 /// imports in an hour, `TICKET_ALREADY_IMPORTED` when another account has the
 /// ticket, `EVENT_NOT_ON_CROWDED` when no registered event has the typed code,
-/// `IMPORT_NOT_FOUND` when the pending import expired, or `NETWORK` when Core
-/// could not be reached.
+/// `IMPORT_NOT_FOUND` when the pending import expired, `TICKET_NOT_FOUND` when
+/// the ticket is not the participant's or is gone, `UNAUTHORIZED` when the
+/// session ended, or `NETWORK` when Core could not be reached or did not
+/// answer in time.
 class TicketsApiException implements Exception {
   const TicketsApiException(this.code);
 
@@ -78,6 +80,8 @@ class TicketsApiException implements Exception {
   bool get eventNotOnCrowded => code == 'EVENT_NOT_ON_CROWDED';
 
   bool get importNotFound => code == 'IMPORT_NOT_FOUND';
+
+  bool get ticketGone => code == 'TICKET_NOT_FOUND';
 
   @override
   String toString() => 'TicketsApiException($code)';
@@ -96,6 +100,13 @@ abstract interface class TicketsApi {
   /// import is deleted), when the import expired, or when another account has
   /// the ticket.
   Future<TicketConnected> submitEventCode(String importId, String eventCode);
+
+  /// The entry code of the ticket [ticketId], the text of its QR code
+  /// (`GET /tickets/{ticketId}/entry-code`). Core gives it only to the owner.
+  ///
+  /// Throws [TicketsApiException] with `TICKET_NOT_FOUND` when the ticket is
+  /// not the participant's or is gone, and with `NETWORK` without a network.
+  Future<String> entryCode(String ticketId);
 }
 
 /// [TicketsApi] over HTTP, with the session's client ([AuthApi.client]), so
@@ -141,6 +152,37 @@ class HttpTicketsApi implements TicketsApi {
     final result = _result(response);
     if (result is TicketConnected) return result;
     throw TicketsApiException('HTTP_${response.statusCode}');
+  }
+
+  @override
+  Future<String> entryCode(String ticketId) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .get(
+            _base.resolve(
+              'tickets/${Uri.encodeComponent(ticketId)}/entry-code',
+            ),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on Exception {
+      throw const TicketsApiException('NETWORK');
+    }
+    if (response.statusCode == 401) {
+      throw const TicketsApiException('UNAUTHORIZED');
+    }
+    final body = _json(response);
+    final value = body['value'];
+    if (response.statusCode == 200 &&
+        body['format'] == 'QR' &&
+        value is String &&
+        value.isNotEmpty) {
+      return value;
+    }
+    final code = body['code'];
+    throw TicketsApiException(
+      code is String ? code : 'HTTP_${response.statusCode}',
+    );
   }
 
   static TicketUploadResult _result(http.Response response) {

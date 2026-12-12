@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../data/app_store.dart';
 import '../../data/models.dart';
@@ -31,6 +31,39 @@ class _EntryCodeScreenState extends State<EntryCodeScreen> {
   int _secondsLeft = 0;
   String? _passwordError;
 
+  /// The code to draw: the one the device kept, then Core's.
+  String? _code;
+  EntryCodeProblem? _problem;
+  bool _loading = false;
+  bool _asked = false;
+
+  /// Asks Core for the code, once the screen may show it. The device's copy
+  /// is drawn meanwhile, so the code appears without waiting for the network.
+  void _load(AppStore store) {
+    _asked = true;
+    _code ??= store.savedEntryCode(widget.eventId);
+    setState(() {
+      _loading = _code == null;
+      _problem = null;
+    });
+    store.loadEntryCode(widget.eventId).then((result) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _code = result.value;
+        _problem = result.problem;
+      });
+    });
+  }
+
+  void _loadSoon(AppStore store) {
+    if (_asked) return;
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load(store);
+    });
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -45,13 +78,18 @@ class _EntryCodeScreenState extends State<EntryCodeScreen> {
     }
     _password.clear();
     _timer?.cancel();
+    _load(AppStore.of(context));
     setState(() {
       _passwordError = null;
       _secondsLeft = _webRevealSeconds;
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() => _secondsLeft--);
-      if (_secondsLeft <= 0) timer.cancel();
+      if (_secondsLeft <= 0) {
+        timer.cancel();
+        _asked = false;
+        _code = null;
+      }
     });
   }
 
@@ -74,6 +112,7 @@ class _EntryCodeScreenState extends State<EntryCodeScreen> {
     }
 
     if (!isDesktopLayout(context)) {
+      if (ticket.hasEntryCode) _loadSoon(store);
       return AppPage(
         title: 'Código de entrada',
         leadingLabel: 'Fechar',
@@ -85,6 +124,10 @@ class _EntryCodeScreenState extends State<EntryCodeScreen> {
             ticket: ticket,
             holder: store.userName,
             now: store.now,
+            code: _code,
+            problem: _problem,
+            loading: _loading,
+            onRetry: () => _load(store),
           ),
         ],
       );
@@ -150,6 +193,10 @@ class _EntryCodeScreenState extends State<EntryCodeScreen> {
                         holder: store.userName,
                         now: store.now,
                         desktop: true,
+                        code: _code,
+                        problem: _problem,
+                        loading: _loading,
+                        onRetry: () => _load(store),
                       )
                     else
                       _PasswordStep(
@@ -218,6 +265,10 @@ class _EntryCodeContent extends StatelessWidget {
     required this.ticket,
     required this.holder,
     required this.now,
+    required this.code,
+    required this.problem,
+    required this.loading,
+    required this.onRetry,
     this.desktop = false,
   });
 
@@ -225,6 +276,12 @@ class _EntryCodeContent extends StatelessWidget {
   final String holder;
   final DateTime now;
   final bool desktop;
+
+  /// The text of the QR code, null while it loads or when it cannot be shown.
+  final String? code;
+  final EntryCodeProblem? problem;
+  final bool loading;
+  final VoidCallback onRetry;
 
   /// How and when the ticket was imported ("importado de PDF em 12 nov"), or
   /// null when Core's list does not say.
@@ -235,6 +292,15 @@ class _EntryCodeContent extends StatelessWidget {
     final label = origin.label;
     return '${label[0].toLowerCase()}${label.substring(1)} em '
         '${formatDayMonth(at)}';
+  }
+
+  /// The last digits of the code, which tell two tickets apart without showing
+  /// it.
+  String? get _reference {
+    final value = code;
+    if (value == null) return null;
+    return ticket.codeReference ??
+        (value.length < 4 ? null : value.substring(value.length - 4));
   }
 
   @override
@@ -267,7 +333,22 @@ class _EntryCodeContent extends StatelessWidget {
             ),
           ],
         ),
-        if (ticket.hasEntryCode) ...[
+        if (ticket.hasEntryCode && code == null)
+          if (problem == null)
+            const AppLoadingState(message: 'A carregar o código de entrada')
+          else
+            AppErrorState(
+              message: switch (problem!) {
+                EntryCodeProblem.offline =>
+                  'Sem ligação. Liga-te à rede para ver o código de entrada.',
+                EntryCodeProblem.gone =>
+                  'Este bilhete já não está na tua conta.',
+                EntryCodeProblem.failed =>
+                  'Não foi possível obter o código de entrada.',
+              },
+              onRetry: onRetry,
+            )
+        else if (ticket.hasEntryCode) ...[
           Center(
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -276,12 +357,12 @@ class _EntryCodeContent extends StatelessWidget {
                 borderRadius: const BorderRadius.all(Radius.circular(20)),
                 border: Border.all(color: AppColors.border),
               ),
-              child: EntryCodeImage(seed: ticket.id, size: desktop ? 240 : 250),
+              child: EntryCodeImage(data: code!, size: desktop ? 240 : 250),
             ),
           ),
-          if (ticket.codeReference != null)
+          if (_reference != null)
             Text(
-              'Ref. •••• ${ticket.codeReference}',
+              'Ref. •••• $_reference',
               textAlign: TextAlign.center,
               style: AppTextStyles.label.copyWith(
                 color: AppColors.inkSecondary,
@@ -436,12 +517,12 @@ class _OriginNote extends StatelessWidget {
   }
 }
 
-/// Square entry code drawn from the ticket. A stand-in with the look of a
-/// QR code until the ticketing simulator supplies the real code.
+/// The ticket's entry code drawn as a QR code, black on white so that a
+/// scanner reads it.
 class EntryCodeImage extends StatelessWidget {
-  const EntryCodeImage({super.key, required this.seed, this.size = 250});
+  const EntryCodeImage({super.key, required this.data, this.size = 250});
 
-  final String seed;
+  final String data;
   final double size;
 
   @override
@@ -449,54 +530,14 @@ class EntryCodeImage extends StatelessWidget {
     return Semantics(
       label: 'Código de entrada',
       image: true,
-      child: CustomPaint(size: Size.square(size), painter: _CodePainter(seed)),
+      child: QrImageView(
+        data: data,
+        size: size,
+        backgroundColor: AppColors.surface,
+        errorCorrectionLevel: QrErrorCorrectLevel.M,
+        gapless: false,
+        semanticsLabel: 'Código de entrada',
+      ),
     );
   }
-}
-
-class _CodePainter extends CustomPainter {
-  _CodePainter(this.seed);
-
-  final String seed;
-
-  static const _modules = 25;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cell = size.width / _modules;
-    final paint = Paint()..color = AppColors.ink;
-    final random = Random(
-      seed.codeUnits.fold<int>(7, (h, c) => (h * 31 + c) & 0x7fffffff),
-    );
-
-    bool inFinder(int x, int y) {
-      bool near(int fx, int fy) =>
-          x >= fx - 1 && x <= fx + 7 && y >= fy - 1 && y <= fy + 7;
-      return near(0, 0) || near(_modules - 7, 0) || near(0, _modules - 7);
-    }
-
-    for (var y = 0; y < _modules; y++) {
-      for (var x = 0; x < _modules; x++) {
-        if (inFinder(x, y) || random.nextDouble() > 0.45) continue;
-        canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell), paint);
-      }
-    }
-
-    for (final (fx, fy) in [(0, 0), (_modules - 7, 0), (0, _modules - 7)]) {
-      final origin = Offset(fx * cell, fy * cell);
-      canvas
-        ..drawRect(origin & Size.square(cell * 7), paint)
-        ..drawRect(
-          (origin + Offset(cell, cell)) & Size.square(cell * 5),
-          Paint()..color = AppColors.surface,
-        )
-        ..drawRect(
-          (origin + Offset(cell * 2, cell * 2)) & Size.square(cell * 3),
-          paint,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CodePainter oldDelegate) => oldDelegate.seed != seed;
 }
