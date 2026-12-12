@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
@@ -36,7 +37,10 @@ class EventPageCacheConfiguration {
             .serializeValuesWith(
                 SerializationPair.fromSerializer(
                     new JacksonJsonRedisSerializer<>(json, EventPage.class)));
-    return RedisCacheManager.builder(redis)
+    // Writes reach Redis before the call returns, instead of in the background: a page dropped
+    // before its change is announced must be gone for whoever reads it on the announcement.
+    RedisCacheWriter writer = RedisCacheWriter.create(redis, writes -> writes.immediateWrites());
+    return RedisCacheManager.builder(writer)
         .withCacheConfiguration(EventPages.CACHE, pages)
         .disableCreateOnMissingCache()
         .build();
