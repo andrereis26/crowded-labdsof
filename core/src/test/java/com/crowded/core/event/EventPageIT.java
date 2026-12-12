@@ -330,7 +330,7 @@ class EventPageIT extends IntegrationTest {
         "UPDATE event_change SET provenance_last_updated_at = ? WHERE event_id = ?",
         Timestamp.from(Instant.now().minus(Duration.ofDays(3))),
         event);
-    caches.getCache(EventPages.CACHE).clear();
+    caches.getCache(EventPages.CACHE).evict(event);
 
     JsonNode late = json.readTree(get(participant, "").body());
     assertThat(late.get("crowd").get("provenance").get("stale").asBoolean()).isTrue();
