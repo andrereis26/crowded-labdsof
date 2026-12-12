@@ -235,9 +235,13 @@ ConnectedEvent? _connectedEventFromJson(Map<String, dynamic> json) {
             gate: stringFromJson(ticket['gate']),
             sector: stringFromJson(ticket['sector']),
             seat: stringFromJson(ticket['seat']),
-            // The code itself is not read from Core yet, so the entry code
-            // screen has nothing to show.
-            hasEntryCode: false,
+            hasEntryCode: ticket['hasEntryCode'] == true,
+            origin: switch (ticket['importMethod']) {
+              'PDF_UPLOAD' => TicketOrigin.pdf,
+              'IMAGE_UPLOAD' => TicketOrigin.image,
+              _ => null,
+            },
+            importedAt: instantFromJson(ticket['importedAt']),
           )
         : null,
   );

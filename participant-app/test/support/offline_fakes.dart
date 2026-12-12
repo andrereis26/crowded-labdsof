@@ -6,6 +6,7 @@ import 'package:crowded/data/connections_api.dart';
 import 'package:crowded/data/events_api.dart';
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/data/offline_cache.dart';
+import 'package:crowded/data/tickets_api.dart';
 import 'package:http/http.dart' as http;
 
 const offlineEvent = '30000000-0000-4000-8000-000000000002';
@@ -53,6 +54,8 @@ Map<String, dynamic> coreConnections({
         'sector': 'Plateia',
         'seat': '12',
         'hasEntryCode': true,
+        'importMethod': 'PDF_UPLOAD',
+        'importedAt': '2026-11-10T09:30:00Z',
       },
     },
     {
@@ -213,4 +216,33 @@ class LiveNotifications extends QuietNotifications {
     streams.add(stream);
     return stream.stream;
   }
+}
+
+/// Core's entry codes, which a test can make unreachable or refuse.
+class CodesApi implements TicketsApi {
+  CodesApi({this.codes = const {'c-ticket': 'QR-ABC-4821'}});
+
+  Map<String, String> codes;
+  String? failWith;
+
+  /// The tickets asked for.
+  final asked = <String>[];
+
+  @override
+  Future<String> entryCode(String ticketId) async {
+    asked.add(ticketId);
+    final code = failWith;
+    if (code != null) throw TicketsApiException(code);
+    final value = codes[ticketId];
+    if (value == null) throw const TicketsApiException('TICKET_NOT_FOUND');
+    return value;
+  }
+
+  @override
+  Future<TicketUploadResult> uploadPdf(Uint8List bytes, String fileName) =>
+      throw UnimplementedError();
+
+  @override
+  Future<TicketConnected> submitEventCode(String importId, String eventCode) =>
+      throw UnimplementedError();
 }

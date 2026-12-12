@@ -236,4 +236,68 @@ void main() {
       refusedWith('NETWORK'),
     );
   });
+
+  group('entry code', () {
+    test('asks Core for the code of the ticket as the participant', () async {
+      late http.Request sent;
+      final code = await api((request) async {
+        sent = request;
+        return http.Response('{"format":"QR","value":"QR-123"}', 200);
+      }).entryCode('t-1');
+
+      expect(code, 'QR-123');
+      expect(sent.method, 'GET');
+      expect(
+        sent.url.toString(),
+        'https://crowded.test/api/tickets/t-1/entry-code',
+      );
+    });
+
+    test('tells a ticket that is not theirs from a network failure', () async {
+      await expectLater(
+        api(
+          (_) async => http.Response(
+            '{"code":"TICKET_NOT_FOUND","status":404}',
+            404,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        ).entryCode('t-1'),
+        throwsA(
+          isA<TicketsApiException>().having((e) => e.ticketGone, 'gone', true),
+        ),
+      );
+      await expectLater(
+        api((_) async => throw http.ClientException('offline'))
+            .entryCode('t-1'),
+        refusedWith('NETWORK'),
+      );
+    });
+
+    test('tells an ended session and refuses an odd answer', () async {
+      await expectLater(
+        api((_) async => http.Response('', 401)).entryCode('t-1'),
+        refusedWith('UNAUTHORIZED'),
+      );
+      await expectLater(
+        api((_) async => http.Response('{"format":"BAR","value":"1"}', 200))
+            .entryCode('t-1'),
+        refusedWith('HTTP_200'),
+      );
+      await expectLater(
+        api((_) async => http.Response('{"format":"QR","value":""}', 200))
+            .entryCode('t-1'),
+        refusedWith('HTTP_200'),
+      );
+    });
+
+    test('never prints the code in an error', () async {
+      try {
+        await api((_) async => http.Response('{"value":"QR-SECRET"}', 500))
+            .entryCode('t-1');
+        fail('expected an exception');
+      } on TicketsApiException catch (e) {
+        expect(e.toString(), isNot(contains('QR-SECRET')));
+      }
+    });
+  });
 }

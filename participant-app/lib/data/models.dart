@@ -467,6 +467,32 @@ class Ticket {
   final String? codeReference;
 }
 
+/// Why a ticket's entry code could not be shown.
+enum EntryCodeProblem {
+  /// Core could not be reached and the device has no copy of the code.
+  offline,
+
+  /// Core does not give this participant that ticket: it was removed.
+  gone,
+
+  /// Core answered with something else.
+  failed,
+}
+
+/// The answer of asking for a ticket's entry code: the [value] to draw as a QR
+/// code, or the [problem] that stopped it. Its text never shows the code.
+class EntryCodeResult {
+  const EntryCodeResult.code(String this.value) : problem = null;
+
+  const EntryCodeResult.problem(EntryCodeProblem this.problem) : value = null;
+
+  final String? value;
+  final EntryCodeProblem? problem;
+
+  @override
+  String toString() => 'EntryCodeResult(${problem ?? 'code'})';
+}
+
 /// One of the participant's connections as P1 lists it: an event, with the
 /// ticket when the connection was made with one.
 class ConnectedEvent {
