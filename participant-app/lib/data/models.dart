@@ -475,6 +475,9 @@ enum EntryCodeProblem {
   /// Core does not give this participant that ticket: it was removed.
   gone,
 
+  /// Core ended the session: the participant has to sign in again.
+  sessionEnded,
+
   /// Core answered with something else.
   failed,
 }

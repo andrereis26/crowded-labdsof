@@ -94,6 +94,19 @@ class TicketEntryCodeIT extends IntegrationTest {
   }
 
   @Test
+  void answersACodeStoredWithoutTheKeyAsUnavailable() {
+    jdbc.update(
+        "UPDATE ticket SET entry_code = ? WHERE id = ?",
+        "DEMO-MARG-0001".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+        ticket);
+
+    Response response = read(ana, ticket);
+
+    assertThat(response.status().value()).isEqualTo(503);
+    assertThat(response.body().get("code").asString()).isEqualTo("ENTRY_CODE_UNAVAILABLE");
+  }
+
+  @Test
   void refusesARequestWithoutASession() {
     Response response = data.exchange(data.client().get().uri("/tickets/{id}/entry-code", ticket));
 

@@ -99,6 +99,22 @@ void main() {
     expect(result.problem, EntryCodeProblem.failed);
   });
 
+  test(
+    'shows no code, not even the kept one, once the session ended',
+    () async {
+      final codes = CodesApi();
+      final store = _store(MemoryOfflineCache(), ListApi(), codes);
+      await store.refreshConnections();
+      await store.loadEntryCode(offlineEvent);
+      codes.failWith = 'UNAUTHORIZED';
+
+      final result = await store.loadEntryCode(offlineEvent);
+
+      expect(result.value, isNull);
+      expect(result.problem, EntryCodeProblem.sessionEnded);
+    },
+  );
+
   test('drops the code and asks for the list when Core refuses it', () async {
     final cache = MemoryOfflineCache();
     final list = ListApi();

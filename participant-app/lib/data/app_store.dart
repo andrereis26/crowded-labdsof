@@ -756,6 +756,11 @@ class AppStore extends ChangeNotifier {
         unawaited(refreshConnections());
         return const EntryCodeResult.problem(EntryCodeProblem.gone);
       }
+      // Only the signed-in owner may see the code, so an ended session shows
+      // none, not even the kept one.
+      if (e.code == 'UNAUTHORIZED') {
+        return const EntryCodeResult.problem(EntryCodeProblem.sessionEnded);
+      }
       if (kept != null) return EntryCodeResult.code(kept);
       return EntryCodeResult.problem(
         e.code == 'NETWORK'
