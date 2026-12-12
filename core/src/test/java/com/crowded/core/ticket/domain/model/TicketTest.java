@@ -1,8 +1,10 @@
 package com.crowded.core.ticket.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.crowded.core.shared.domain.exception.NotFoundException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +53,23 @@ class TicketTest {
 
     assertThat(ticket.isOwnedBy(OWNER)).isTrue();
     assertThat(ticket.isOwnedBy(UUID.randomUUID())).isFalse();
+  }
+
+  @Test
+  void showsItsEntryCodeToItsOwner() {
+    Ticket ticket = ticket(TicketDetails.NONE, "enc");
+
+    assertThatCode(() -> ticket.checkEntryCodeCanBeShownTo(OWNER)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void answersAnyoneElseAsForATicketThatDoesNotExist() {
+    Ticket ticket = ticket(TicketDetails.NONE, "enc");
+
+    assertThatThrownBy(() -> ticket.checkEntryCodeCanBeShownTo(UUID.randomUUID()))
+        .isInstanceOfSatisfying(
+            NotFoundException.class,
+            refused -> assertThat(refused.getCode()).isEqualTo("TICKET_NOT_FOUND"));
   }
 
   @Test

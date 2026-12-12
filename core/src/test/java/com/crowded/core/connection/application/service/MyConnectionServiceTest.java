@@ -26,6 +26,7 @@ import com.crowded.core.event.domain.model.Severity;
 import com.crowded.core.event.domain.repository.EventChangeRepository;
 import com.crowded.core.event.domain.repository.EventImageRepository;
 import com.crowded.core.event.domain.repository.EventRepository;
+import com.crowded.core.ticket.domain.model.ImportMethod;
 import com.crowded.core.ticket.domain.repository.TicketRepository;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -86,6 +87,8 @@ class MyConnectionServiceTest {
     assertThat(first.type()).isEqualTo(ConnectionType.TICKET);
     assertThat(first.ticket().gate()).isEqualTo("A");
     assertThat(first.ticket().hasEntryCode()).isTrue();
+    assertThat(first.ticket().importMethod()).isEqualTo(ImportMethod.PDF_UPLOAD);
+    assertThat(first.ticket().importedAt()).isEqualTo(soonByTicket.getConnectedAt());
     assertThat(first.event().activeAlerts()).containsExactly(alert);
     assertThat(first.event().imageUpdatedAt()).isEqualTo(NOW);
     assertThat(list.connections().get(1).event().imageUpdatedAt()).isNull();

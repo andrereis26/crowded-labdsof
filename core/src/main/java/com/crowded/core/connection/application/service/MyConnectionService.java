@@ -123,6 +123,8 @@ public class MyConnectionService {
                 ticket.getDetails().gate(),
                 ticket.getDetails().sector(),
                 ticket.getDetails().seat(),
-                ticket.hasEntryCode()));
+                ticket.hasEntryCode(),
+                ticket.getImportMethod(),
+                connected.connection().getConnectedAt()));
   }
 }

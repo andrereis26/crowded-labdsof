@@ -105,7 +105,10 @@ class MyConnectionsIT extends IntegrationTest {
     assertThat(shown.get("sector").asString()).isEqualTo("2");
     assertThat(shown.get("seat").asString()).isEqualTo("14");
     assertThat(shown.get("hasEntryCode").asBoolean()).isTrue();
-    assertThat(shown.size()).isEqualTo(4);
+    assertThat(shown.get("importMethod").asString()).isEqualTo("PDF_UPLOAD");
+    assertThat(Instant.parse(shown.get("importedAt").asString()))
+        .isBefore(Instant.now().plusSeconds(60));
+    assertThat(shown.size()).isEqualTo(6);
   }
 
   @Test

@@ -33,6 +33,7 @@ import com.crowded.core.event.domain.model.Provenance;
 import com.crowded.core.event.domain.model.Severity;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.shared.infrastructure.config.SecurityConfiguration;
+import com.crowded.core.ticket.domain.model.ImportMethod;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -183,7 +184,7 @@ class ConnectionControllerTest {
                             change,
                             List.of(alert),
                             START.minusSeconds(60)),
-                        new TicketSummary("A", null, "14", true))),
+                        new TicketSummary("A", null, "14", true, ImportMethod.PDF_UPLOAD, START))),
                 START));
 
     mockMvc
@@ -205,7 +206,9 @@ class ConnectionControllerTest {
         .andExpect(jsonPath("$.connections[0].event.activeAlerts[0].severity").value("WARNING"))
         .andExpect(jsonPath("$.connections[0].ticket.gate").value("A"))
         .andExpect(jsonPath("$.connections[0].ticket.seat").value("14"))
-        .andExpect(jsonPath("$.connections[0].ticket.hasEntryCode").value(true));
+        .andExpect(jsonPath("$.connections[0].ticket.hasEntryCode").value(true))
+        .andExpect(jsonPath("$.connections[0].ticket.importMethod").value("PDF_UPLOAD"))
+        .andExpect(jsonPath("$.connections[0].ticket.importedAt").value(START.toString()));
   }
 
   @Test
