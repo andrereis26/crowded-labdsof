@@ -1,5 +1,6 @@
 package com.crowded.core.ticket.domain.model;
 
+import com.crowded.core.shared.domain.exception.NotFoundException;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -80,6 +81,18 @@ public final class Ticket {
 
   public boolean isOwnedBy(UUID userId) {
     return ownerId.equals(userId);
+  }
+
+  /**
+   * Only the owner may read the entry code, which is a credential. Anyone else gets the answer for
+   * a ticket that does not exist, so it does not reveal that the ticket does.
+   *
+   * @throws NotFoundException with {@code TICKET_NOT_FOUND} when the ticket is not {@code userId}'s
+   */
+  public void checkEntryCodeCanBeShownTo(UUID userId) {
+    if (!isOwnedBy(userId)) {
+      throw new NotFoundException("TICKET_NOT_FOUND", "There is no such ticket.");
+    }
   }
 
   public UUID getId() {
