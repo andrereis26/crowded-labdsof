@@ -7,7 +7,9 @@ import com.google.zxing.DecodeHintType;
 import com.google.zxing.LuminanceSource;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.ReaderException;
+import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 import com.google.zxing.qrcode.QRCodeReader;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -77,18 +79,41 @@ class PdfTicketFileReader implements TicketFileReader {
     return (float) Math.min(RENDER_DPI, Math.sqrt(MAX_PIXELS_PER_PAGE / inches));
   }
 
+  /**
+   * The page's QR code. The single-code reader fails on some valid codes, as it keeps only the
+   * first three corner squares it finds; the multiple-code reader, which tries every combination of
+   * them, reads those.
+   */
   private static Optional<String> decode(BufferedImage image) {
     int width = image.getWidth();
     int height = image.getHeight();
     LuminanceSource source =
         new RGBLuminanceSource(width, height, image.getRGB(0, 0, width, height, null, 0, width));
+    BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
     try {
-      String text =
-          new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)), HINTS).getText();
-      return text == null || text.isBlank() ? Optional.empty() : Optional.of(text);
+      return text(new QRCodeReader().decode(bitmap, HINTS));
+    } catch (ReaderException e) {
+      return decodeAnyCombination(bitmap);
+    }
+  }
+
+  private static Optional<String> decodeAnyCombination(BinaryBitmap bitmap) {
+    try {
+      for (Result result : new QRCodeMultiReader().decodeMultiple(bitmap, HINTS)) {
+        Optional<String> text = text(result);
+        if (text.isPresent()) {
+          return text;
+        }
+      }
+      return Optional.empty();
     } catch (ReaderException e) {
       return Optional.empty();
     }
+  }
+
+  private static Optional<String> text(Result result) {
+    String text = result.getText();
+    return text == null || text.isBlank() ? Optional.empty() : Optional.of(text);
   }
 
   private static String textOf(PDDocument document) {
