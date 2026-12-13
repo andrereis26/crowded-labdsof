@@ -5,13 +5,8 @@ import com.crowded.core.ticket.domain.model.ReadTicket;
 import com.crowded.core.ticket.domain.repository.ImageTextReader;
 import com.crowded.core.ticket.domain.repository.TicketFileReader;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.util.Iterator;
 import java.util.Optional;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
+import java.util.concurrent.Semaphore;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,10 +16,11 @@ import org.springframework.stereotype.Component;
 @Component
 class ImageTicketFileReader implements TicketFileReader {
 
-  /** The most pixels a picture may have: a small file can declare a huge picture. */
-  static final long MAX_PIXELS = 16_000_000;
+  /** Pictures decoded at the same time: each may hold tens of megabytes while its code is read. */
+  static final int PARALLEL_DECODES = 2;
 
   private final ImageTextReader text;
+  private final Semaphore decoding = new Semaphore(PARALLEL_DECODES);
 
   ImageTicketFileReader(ImageTextReader text) {
     this.text = text;
@@ -50,32 +46,18 @@ class ImageTicketFileReader implements TicketFileReader {
 
   @Override
   public Optional<ReadTicket> read(byte[] file) {
-    return decodeWithinLimit(file)
-        .flatMap(QrCodeDecoder::decode)
+    return entryCodeOf(file)
         .map(entryCode -> new ReadTicket(entryCode, text.read(file), ImportMethod.IMAGE_UPLOAD));
   }
 
-  /** The picture, or empty when it is damaged or has more than {@link #MAX_PIXELS} pixels. */
-  private static Optional<BufferedImage> decodeWithinLimit(byte[] file) {
-    try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {
-      Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
-      if (!readers.hasNext()) {
-        return Optional.empty();
-      }
-      ImageReader reader = readers.next();
-      try {
-        reader.setInput(input);
-        // The size comes from the header, before any pixel is decoded.
-        if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
-          return Optional.empty();
-        }
-        return Optional.ofNullable(reader.read(0));
-      } finally {
-        reader.dispose();
-      }
-    } catch (IOException | RuntimeException e) {
-      // Damaged, truncated or of a kind the JDK cannot decode.
-      return Optional.empty();
+  /** The QR code of the picture, read while holding one of the decoding slots. */
+  private Optional<String> entryCodeOf(byte[] file) {
+    decoding.acquireUninterruptibly();
+    try {
+      Optional<BufferedImage> picture = TicketPictures.decode(file);
+      return picture.flatMap(QrCodeDecoder::decode);
+    } finally {
+      decoding.release();
     }
   }
 }
