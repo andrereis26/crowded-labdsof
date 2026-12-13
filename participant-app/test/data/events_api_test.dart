@@ -6,6 +6,7 @@ import 'package:crowded/ui/ui.dart' show CrowdLevel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 
 const _event = '30000000-0000-4000-8000-000000000001';
 
@@ -91,8 +92,33 @@ void main() {
       expect(page.doorsOpen, DateTime.utc(2026, 11, 27, 18, 30).toLocal());
       expect(page.end, isNull);
       expect(page.venueName, 'Cais da Ribeira');
+      expect(page.address, 'Cais da Ribeira, Porto');
+      expect(page.location, const LatLng(41.14, -8.61));
       expect(page.organization, 'Ribeira Live');
       expect(page.latestChange?.id, 'c-1');
+    });
+
+    test(
+      'has no location when Core sends none or one that is not on Earth',
+      () {
+        for (final venue in [
+          {'name': 'Cais', 'district': 'Porto'},
+          {'name': 'Cais', 'latitude': 'x', 'longitude': -8.61},
+          {'name': 'Cais', 'latitude': 91, 'longitude': -8.61},
+          {'name': 'Cais', 'latitude': 41.14, 'longitude': 181},
+        ]) {
+          final page = eventPageFromJson({..._page(), 'venue': venue})!;
+          expect(page.location, isNull);
+          expect(page.address, isNull);
+        }
+      },
+    );
+
+    test('puts the address and the location on the event', () {
+      final event = eventFromCore(eventPageFromJson(_page())!, []);
+
+      expect(event.address, 'Cais da Ribeira, Porto');
+      expect(event.location, const LatLng(41.14, -8.61));
     });
 
     test('fetches the event image in the session', () async {

@@ -3,12 +3,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart' show TileProvider;
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../ui/ui.dart';
 
 import 'auth_api.dart';
 import 'connections_api.dart';
 import 'demo_data.dart';
+import 'device_location.dart';
 import 'events_api.dart';
 import 'password_strength.dart';
 import 'models.dart';
@@ -16,7 +21,9 @@ import 'notification_settings_api.dart';
 import 'notifications_api.dart';
 import 'offline_cache.dart';
 import 'push_api.dart';
+import 'routing_api.dart';
 import 'tickets_api.dart';
+import 'transport_api.dart';
 
 /// How the last load of the participant's events (P1) from Core went.
 enum ConnectionsStatus { idle, loading, loaded, failed }
@@ -39,12 +46,23 @@ class AppStore extends ChangeNotifier {
     this.push,
     this.pushDevicesApi,
     this.offlineCache,
+    TransportApi? transport,
+    RoutingApi? routing,
+    this.deviceLocation = const GeolocatorLocation(),
+    this.mapTiles,
+    Future<bool> Function(Uri url)? openUrl,
   }) : _clock = clock ?? DateTime.now,
        _auth = auth ?? HttpAuthApi() {
     // Core's APIs send the session's token or cookies, and refresh it.
     _notificationsApi =
         notifications ?? HttpNotificationsApi(client: _auth.client);
     _eventsApi = events ?? HttpEventsApi(client: _auth.client);
+    // The map, route and transport providers are not Crowded's: they get a
+    // plain client, never the session's token.
+    final providers = http.Client();
+    transportApi = transport ?? HttpTransportApi(client: providers);
+    routingApi = routing ?? HttpRoutingApi(client: providers);
+    this.openUrl = openUrl ?? ((url) => launchUrl(url));
     _auth.onEnded = _sessionEnded;
     final demo = DemoData(now);
     _registered = {for (final e in demo.registered) e.id: e};
@@ -94,6 +112,36 @@ class AppStore extends ChangeNotifier {
   /// The device's copy of the participant's events, so they show without
   /// network. Without it, nothing is kept.
   final OfflineCache? offlineCache;
+
+  // How to get to the venue (P18): the operator's data, the route and the
+  // map's tiles come straight from their providers.
+
+  late final TransportApi transportApi;
+  late final RoutingApi routingApi;
+
+  /// The device's approximate position, asked only after the participant
+  /// agreed.
+  final DeviceLocation deviceLocation;
+
+  /// Where the map's tiles come from; null for OpenStreetMap's.
+  final TileProvider? mapTiles;
+
+  /// Opens a page outside the app ("Abrir no mapa").
+  late final Future<bool> Function(Uri url) openUrl;
+
+  final Map<String, NearbyTransport> _transport = {};
+
+  /// What the operator last reported near [eventId]'s venue; kept for the
+  /// session so a later failure can still show it with its time.
+  NearbyTransport? lastTransport(String eventId) => _transport[eventId];
+
+  /// Asks the operator for the arrivals near [venue] and keeps a valid
+  /// answer. Fails with a [TransportException].
+  Future<NearbyTransport> loadTransport(String eventId, LatLng venue) async {
+    final found = await transportApi.near(venue);
+    _transport[eventId] = found;
+    return found;
+  }
 
   late final Map<String, Event> _registered;
   late List<Ticket> _tickets;
@@ -650,6 +698,7 @@ class AppStore extends ChangeNotifier {
     }
     _follows.clear();
     _fromCore.clear();
+    _transport.clear();
     _connected.clear();
     _connectionIds.clear();
     _settings = NotificationSettings();

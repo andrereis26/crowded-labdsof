@@ -85,10 +85,7 @@ abstract final class AppColors {
     stops: [0, 0.3, 0.5, 0.72, 1],
   );
 
-  // Map illustration (P18), until a map provider is chosen.
-  static const mapLand = Color(0xFFECEEE8);
-  static const mapWater = Color(0xFFC6DDF0);
-  static const mapPark = Color(0xFFCFE6C4);
+  // Map (P18)
   static const mapOrigin = Color(0xFF218C45);
 
   // Navigation

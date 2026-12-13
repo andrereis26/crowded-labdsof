@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../ui/ui.dart';
 
+/// What the location is asked for.
+enum LocationPurpose { presence, directions }
+
 /// P10 · Pedido de localização: asked once, when the participant reports or
-/// confirms something at the venue. Returns true when allowed.
-Future<bool> showLocationRequest(BuildContext context, String eventName) async {
+/// confirms something at the venue, or asks for the way there. Returns true
+/// when allowed.
+Future<bool> showLocationRequest(
+  BuildContext context,
+  String eventName, {
+  LocationPurpose purpose = LocationPurpose.presence,
+}) async {
   final allowed = await showAppBottomSheet<bool>(
     context: context,
     builder: (context) => Column(
@@ -27,13 +35,18 @@ Future<bool> showLocationRequest(BuildContext context, String eventName) async {
           ),
         ),
         Text(
-          'Confirmar que estás no recinto',
+          purpose == LocationPurpose.presence
+              ? 'Confirmar que estás no recinto'
+              : 'Ver o caminho até ao recinto',
           textAlign: TextAlign.center,
           style: AppTextStyles.title,
         ),
         Text(
-          'Pedimos a tua localização só para confirmar que estás no '
-          '$eventName. Assim, os reportes são mais fiáveis.',
+          purpose == LocationPurpose.presence
+              ? 'Pedimos a tua localização só para confirmar que estás no '
+                    '$eventName. Assim, os reportes são mais fiáveis.'
+              : 'Usamos a tua localização aproximada só para mostrar o '
+                    'caminho até ao $eventName. Não a guardamos.',
           textAlign: TextAlign.center,
           style: AppTextStyles.bodySecondary.copyWith(fontSize: 15),
         ),

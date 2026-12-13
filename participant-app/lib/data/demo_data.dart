@@ -92,39 +92,6 @@ class DemoData {
       VenuePlace('WC junto ao palco', 'nos'),
       VenuePlace('Palco principal', 'no'),
     ],
-    directions: Directions(
-      entrance: 'Porta A',
-      entranceDetail: 'Entrada principal',
-      operators: 'Metro do Porto e STCP',
-      updatedAt: _ago(const Duration(minutes: 1)),
-      options: const [
-        TransportOption(
-          mode: TransportMode.metro,
-          title: 'Metro + 8 min a pé',
-          detail: 'Metro do Porto · linha D · 21:12 · 21:24',
-          minutes: 26,
-        ),
-        TransportOption(
-          mode: TransportMode.bus,
-          title: 'Autocarro 502',
-          detail: 'STCP: desvio na Av. da Boavista · próximo às 21:05',
-          minutes: 25,
-          disrupted: true,
-        ),
-        TransportOption(
-          mode: TransportMode.walk,
-          title: 'A pé',
-          detail: '2,6 km',
-          minutes: 35,
-        ),
-        TransportOption(
-          mode: TransportMode.car,
-          title: 'Carro ou TVDE',
-          detail: 'Estacionamento limitado junto ao recinto',
-          minutes: 12,
-        ),
-      ],
-    ),
     changes: [
       EventChange(
         id: 'margens-published',

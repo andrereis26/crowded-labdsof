@@ -2002,13 +2002,20 @@ void main() {
     expect(find.text('Partilhaste a tua ideia. Obrigado!'), findsOneWidget);
   });
 
-  testWidgets('P18 shows transport options with disruptions', (tester) async {
+  testWidgets('P18 shows the venue and says live data is unavailable for an '
+      'event without coordinates', (tester) async {
     await _pump(tester, location: '/event/festival-margens/directions');
 
-    expect(find.text('Parque da Cidade · Porta A'), findsOneWidget);
-    expect(find.text('Autocarro 502'), findsOneWidget);
-    expect(find.text('Perturbação'), findsOneWidget);
-    expect(find.textContaining('horários GTFS'), findsOneWidget);
+    expect(find.text('Parque da Cidade'), findsOneWidget);
+    expect(find.text('Mapa indisponível'), findsOneWidget);
+    expect(find.text('Sem informação de transportes'), findsOneWidget);
+    expect(
+      find.text(
+        'Os dados em direto não estão disponíveis. Usa a morada do '
+        'local.',
+      ),
+      findsOneWidget,
+    );
   });
 
   group('P19 entry code', () {
