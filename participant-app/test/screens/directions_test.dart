@@ -148,7 +148,7 @@ void main() {
         tester,
       ) async {
         final setup = _Setup();
-        final store = setup.store()..allowLocation();
+        final store = setup.store()..allowDirectionsLocation();
         await _show(tester, size, store);
 
         await _tapRoute(tester);
@@ -156,6 +156,18 @@ void main() {
         expect(find.text('Permitir localização'), findsNothing);
         expect(setup.location.calls, 1);
         expect(find.text('A pé'), findsOneWidget);
+      });
+
+      testWidgets('asks again when the location was only allowed to confirm '
+          'presence', (tester) async {
+        final setup = _Setup();
+        final store = setup.store()..allowLocation();
+        await _show(tester, size, store);
+
+        await _tapRoute(tester);
+
+        expect(find.text('Ver o caminho até ao recinto'), findsOneWidget);
+        expect(setup.location.calls, 0);
       });
 
       testWidgets('says so when the device gives no position', (tester) async {
@@ -190,6 +202,30 @@ void main() {
         );
         expect(find.text('Autocarro 3708'), findsOneWidget);
         expect(find.text('A pé'), findsNothing);
+
+        // They can ask again, without the consent sheet.
+        setup.routing.failWith = null;
+        await _tapRoute(tester);
+        expect(find.text('Permitir localização'), findsNothing);
+        expect(find.text('Percurso indisponível'), findsNothing);
+        expect(find.text('A pé'), findsOneWidget);
+      });
+
+      testWidgets('shows the route that could be had when the other fails', (
+        tester,
+      ) async {
+        final setup = _Setup();
+        setup.routing.failing.add(TravelMode.walk);
+        await _show(tester, size, setup.store());
+
+        await _tapRoute(tester);
+        await tester.tap(find.text('Permitir localização'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Percurso indisponível'), findsNothing);
+        expect(find.text('A pé'), findsNothing);
+        expect(find.text('Carro ou TVDE'), findsOneWidget);
+        expect(find.byType(PolylineLayer), findsOneWidget);
       });
 
       testWidgets('shows the address and says live data is unavailable when '
@@ -256,8 +292,25 @@ void main() {
           find.textContaining('Praça do Comércio, 1100-148 Lisboa'),
           findsOneWidget,
         );
-        // The arrivals do not depend on the map.
+        // The arrivals and the route do not depend on the map.
         expect(find.text('Autocarro 3708'), findsOneWidget);
+        expect(find.text('Ver o caminho desde onde estou'), findsOneWidget);
+      });
+
+      testWidgets('leaves out the arrivals that already happened', (
+        tester,
+      ) async {
+        final setup = _Setup();
+        // An answer read ten minutes ago: one bus of 3708 and the only one
+        // of 1528 have gone since.
+        setup.transport.answer = nearbyTransport(
+          _now.subtract(const Duration(minutes: 10)),
+        );
+        await _show(tester, size, setup.store());
+
+        expect(find.text('Autocarro 3708'), findsOneWidget);
+        expect(find.text('em 10 min'), findsOneWidget);
+        expect(find.text('Autocarro 1528'), findsNothing);
       });
 
       testWidgets('says the operator has no stop near the venue', (

@@ -460,6 +460,16 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The participant agreed, this session, to share their approximate
+  /// position for the way to a venue. A consent of its own: the position then
+  /// goes to the routing provider, which the presence check never uses.
+  bool directionsLocationAllowed = false;
+
+  void allowDirectionsLocation() {
+    directionsLocationAllowed = true;
+    notifyListeners();
+  }
+
   bool _awayFromVenue = false;
   bool get awayFromVenue => _awayFromVenue;
 
@@ -699,6 +709,7 @@ class AppStore extends ChangeNotifier {
     _follows.clear();
     _fromCore.clear();
     _transport.clear();
+    directionsLocationAllowed = false;
     _connected.clear();
     _connectionIds.clear();
     _settings = NotificationSettings();

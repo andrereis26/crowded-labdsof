@@ -81,6 +81,7 @@ class HttpTransportApi implements TransportApi {
     DateTime Function()? clock,
     this.baseUrl = 'https://api.carrismetropolitana.pt/v2',
     this.timeout = const Duration(seconds: 8),
+    this.stopsTimeout = const Duration(seconds: 30),
     this.radiusMeters = 500,
     this.maxStops = 4,
     this.maxLines = 4,
@@ -98,6 +99,12 @@ class HttpTransportApi implements TransportApi {
   /// page.
   final Duration timeout;
 
+  /// The limit for the list of every stop, which is large.
+  final Duration stopsTimeout;
+
+  /// Every stop, read once and kept: the list barely changes and is large.
+  List<_Stop>? _allStops;
+
   /// How far from the venue a stop still counts.
   final double radiusMeters;
   final int maxStops;
@@ -107,7 +114,7 @@ class HttpTransportApi implements TransportApi {
   @override
   Future<NearbyTransport> near(LatLng venue) async {
     final now = _clock();
-    final stops = _stopsNear(venue, await _getList('/stops'));
+    final stops = _stopsNear(venue, await _stops());
     if (stops.isEmpty) {
       return NearbyTransport(operator: operatorName, lines: [], updatedAt: now);
     }
@@ -145,12 +152,17 @@ class HttpTransportApi implements TransportApi {
     );
   }
 
-  List<_Stop> _stopsNear(LatLng venue, List<Object?> items) {
+  Future<List<_Stop>> _stops() async {
+    final known = _allStops;
+    if (known != null) return known;
+    final items = await _getList('/stops', limit: stopsTimeout);
+    return _allStops = [for (final item in items) ?_stop(item)];
+  }
+
+  List<_Stop> _stopsNear(LatLng venue, List<_Stop> stops) {
     const distance = Distance();
     final found = <(_Stop, double)>[];
-    for (final item in items) {
-      final stop = _stop(item);
-      if (stop == null) continue;
+    for (final stop in stops) {
       final meters = distance.as(LengthUnit.Meter, venue, stop.point);
       if (meters <= radiusMeters) found.add((stop, meters));
     }
@@ -265,10 +277,12 @@ class HttpTransportApi implements TransportApi {
     }
   }
 
-  Future<List<Object?>> _getList(String path) async {
+  Future<List<Object?>> _getList(String path, {Duration? limit}) async {
     final http.Response response;
     try {
-      response = await _client.get(Uri.parse('$baseUrl$path')).timeout(timeout);
+      response = await _client
+          .get(Uri.parse('$baseUrl$path'))
+          .timeout(limit ?? timeout);
     } on Object catch (error) {
       developer.log('Transport request failed: $path', error: error);
       throw const TransportException('UNAVAILABLE');

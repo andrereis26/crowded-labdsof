@@ -71,12 +71,15 @@ class FakeTransport implements TransportApi {
 /// The routing provider, which a test can make fail.
 class FakeRouting implements RoutingApi {
   String? failWith;
+
+  /// The modes that fail, when only some do.
+  final failing = <TravelMode>{};
   final asked = <(LatLng, LatLng, TravelMode)>[];
 
   @override
   Future<RouteEstimate> route(LatLng from, LatLng to, TravelMode mode) async {
     asked.add((from, to, mode));
-    final code = failWith;
+    final code = failWith ?? (failing.contains(mode) ? 'UNAVAILABLE' : null);
     if (code != null) throw RoutingException(code);
     return switch (mode) {
       TravelMode.walk => RouteEstimate(

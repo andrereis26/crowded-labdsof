@@ -74,6 +74,7 @@ HttpTransportApi _api(
   }),
   clock: () => _now,
   timeout: timeout,
+  stopsTimeout: timeout,
 );
 
 void main() {
@@ -194,6 +195,26 @@ void main() {
       expect(found.lines.single.disruption, '1528 | Alteração de Horário');
     },
   );
+
+  test('reads the list of every stop once and keeps it', () async {
+    final asked = <String>[];
+    final api = _api({
+      '/stops': stops,
+      '/arrivals/by_stop/near': [
+        _arrival('3708', 'Costa', _now.add(const Duration(minutes: 6))),
+      ],
+      '/alerts': <Object>[],
+    }, asked: asked);
+
+    await api.near(_venue);
+    await api.near(_venue);
+
+    expect(asked.where((path) => path == '/v2/stops'), hasLength(1));
+    expect(
+      asked.where((path) => path == '/v2/arrivals/by_stop/near'),
+      hasLength(2),
+    );
+  });
 
   test('keeps the arrivals when the alerts cannot be read', () async {
     final found = await _api({

@@ -30,7 +30,12 @@ final _route = {
 HttpRoutingApi _api(
   MockClientHandler handler, {
   Duration timeout = const Duration(seconds: 1),
-}) => HttpRoutingApi(client: MockClient(handler), timeout: timeout);
+  Duration minInterval = Duration.zero,
+}) => HttpRoutingApi(
+  client: MockClient(handler),
+  timeout: timeout,
+  minInterval: minInterval,
+);
 
 void main() {
   test('asks the server of the travel mode and reads the route', () async {
@@ -51,6 +56,22 @@ void main() {
     expect(walk.duration, const Duration(seconds: 1418));
     expect(walk.path.first, const LatLng(41.1407, -8.6129));
     expect(walk.path.last, _to);
+  });
+
+  test('waits between two requests, as the provider asks', () async {
+    final sent = <DateTime>[];
+    final api = _api((request) async {
+      sent.add(DateTime.now());
+      return http.Response(jsonEncode(_route), 200);
+    }, minInterval: const Duration(milliseconds: 300));
+
+    await api.route(_from, _to, TravelMode.walk);
+    await api.route(_from, _to, TravelMode.car);
+
+    expect(
+      sent[1].difference(sent[0]),
+      greaterThanOrEqualTo(const Duration(milliseconds: 290)),
+    );
   });
 
   test('fails as unavailable on an error or a timeout', () async {
