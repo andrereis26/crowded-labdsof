@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../ui/ui.dart';
 import '../utils/pt_format.dart';
@@ -328,7 +329,8 @@ class Event {
     this.updatedAt,
     this.provenance,
     this.places = const [],
-    this.directions,
+    this.address,
+    this.location,
     this.district = 'Porto',
     this.warnings = const [],
     this.eventCode,
@@ -374,7 +376,12 @@ class Event {
 
   /// Gates and services a report can point to ("Onde?" in P11).
   final List<VenuePlace> places;
-  final Directions? directions;
+
+  /// "Rua de Dom Manuel II, 4050-346 Porto"; null when Core did not send it.
+  final String? address;
+
+  /// Where the venue is; null for demo events and when Core has none.
+  final LatLng? location;
 
   /// District used for IPMA warnings and forecasts.
   final String district;
@@ -861,59 +868,6 @@ class IdeaPrompt {
   final DateTime sentAt;
   int ideasShared;
   bool shared = false;
-}
-
-enum TransportMode {
-  metro(Icons.directions_subway_outlined, AppTagTone.info),
-  bus(Icons.directions_bus_outlined, AppTagTone.info),
-  walk(Icons.directions_walk, AppTagTone.neutral),
-  car(Icons.directions_car_outlined, AppTagTone.neutral);
-
-  const TransportMode(this.icon, this.tone);
-
-  final IconData icon;
-  final AppTagTone tone;
-}
-
-class TransportOption {
-  const TransportOption({
-    required this.mode,
-    required this.title,
-    required this.detail,
-    required this.minutes,
-    this.disrupted = false,
-  });
-
-  final TransportMode mode;
-  final String title;
-  final String detail;
-  final int minutes;
-
-  /// Shows "Perturbação" and the detail in warning colours.
-  final bool disrupted;
-}
-
-/// How to get to the venue (P18).
-class Directions {
-  const Directions({
-    required this.entrance,
-    required this.entranceDetail,
-    required this.options,
-    required this.operators,
-    required this.updatedAt,
-  });
-
-  /// Transport operators whose GTFS timetables feed the options
-  /// ("Metro do Porto e STCP").
-  final String operators;
-
-  /// "Porta A".
-  final String entrance;
-
-  /// "Entrada principal".
-  final String entranceDetail;
-  final List<TransportOption> options;
-  final DateTime updatedAt;
 }
 
 enum ContributionKind {

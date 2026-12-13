@@ -204,7 +204,8 @@ AI, IPMA, maps, transport and push (Firebase Cloud Messaging) are called through
 |---|---|---|
 | IPMA `GET /open-data/forecast/warnings/warnings_www.json` | Jobs | Weather warnings by warning area and level (yellow, orange, red), polled every 5 minutes (NFR-021). |
 | IPMA `GET /open-data/forecast/meteorology/cities/daily/{globalIdLocal}.json` | Jobs | Five-day forecast for the district capital of each upcoming event's district (FR-035). |
-| GTFS feed of the transport operator | Participant app | Upcoming departures to the venue and disruptions when the feed reports them (FR-055). The operator is chosen in its story. |
+| Carris Metropolitana `GET /v2/stops`, `GET /v2/arrivals/by_stop/{stopId}`, `GET /v2/alerts` | Participant app | Upcoming arrivals at the stops near the venue and the disruptions the operator reports (FR-055, [ADR 0023](adr/0023-carris-metropolitana-and-osrm-for-directions.md)). |
+| OSRM `GET /routed-foot/route/v1/driving/{from};{to}` and `/routed-car/...` | Participant app | Walking and driving route from the approximate position the participant shared (FR-056, SR-009). |
 
 ## Vertical Slice
 

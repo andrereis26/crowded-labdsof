@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/painting.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 
 import 'auth_api.dart';
 import '../ui/ui.dart' show CrowdLevel;
@@ -56,6 +57,8 @@ class EventPage {
     required this.start,
     required this.venueName,
     required this.district,
+    this.address,
+    this.location,
     required this.organization,
     this.isPublic = false,
     this.doorsOpen,
@@ -79,6 +82,10 @@ class EventPage {
   final DateTime? end;
   final String venueName;
   final String district;
+
+  /// The venue's address and coordinates, when Core has them.
+  final String? address;
+  final LatLng? location;
 
   /// The organization's name: the source of every detail.
   final String organization;
@@ -303,6 +310,17 @@ class HttpEventsApi implements EventsApi {
   }
 }
 
+String? _text(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;
+
+/// The point of a latitude and a longitude Core sent, or null when either is
+/// missing or outside the Earth.
+LatLng? _coordinates(Object? latitude, Object? longitude) {
+  if (latitude is! num || longitude is! num) return null;
+  if (latitude.abs() > 90 || longitude.abs() > 180) return null;
+  return LatLng(latitude.toDouble(), longitude.toDouble());
+}
+
 /// The page in [json], or null when a required field is missing.
 EventPage? eventPageFromJson(Map<String, dynamic> json) {
   final id = json['id'];
@@ -329,6 +347,8 @@ EventPage? eventPageFromJson(Map<String, dynamic> json) {
     end: _instant(json['endDateTime']),
     venueName: venue['name'] as String? ?? '',
     district: venue['district'] as String? ?? '',
+    address: _text(venue['address']),
+    location: _coordinates(venue['latitude'], venue['longitude']),
     organization: organizationName,
     isPublic: json['type'] == 'PUBLIC',
     imageUpdatedAt: _instant(json['imageUpdatedAt']),
@@ -591,6 +611,8 @@ Event eventFromCore(EventPage page, List<CoreChange> history) {
     venue: page.venueName,
     city: page.district,
     district: page.district,
+    address: page.address,
+    location: page.location,
     start: page.start,
     doorsOpen: page.doorsOpen,
     end: page.end,

@@ -47,15 +47,15 @@ Based on the [Domain Model](../../README.md#domain-model), the diagram specifies
 
 ## External Integrations
 
-Crowded reaches every external system through an adapter ([ADR 0010](adr/0010-external-integrations.md)). Each adapter has a fake implementation for tests, so no test depends on a real provider (TR-008). Weather comes from IPMA ([ADR 0015](adr/0015-organization-as-the-only-event-source.md)), and ticket extraction from a model on Groq ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). The vendors for the other AI tasks, maps and the transport feed are still open, so their sections state what Crowded sends, what it expects back and the limits it applies, independently of the vendor. There is no ticketing integration: the organization is the only source of event information.
+Crowded reaches every external system through an adapter ([ADR 0010](adr/0010-external-integrations.md)). Each adapter has a fake implementation for tests, so no test depends on a real provider (TR-008). Weather comes from IPMA ([ADR 0015](adr/0015-organization-as-the-only-event-source.md)), and ticket extraction from a model on Groq ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Maps and the transport feed are decided in [ADR 0018](adr/0018-openstreetmap-for-maps-and-geocoding.md) and [ADR 0023](adr/0023-carris-metropolitana-and-osrm-for-directions.md). The vendors for the other AI tasks are still open, so their sections state what Crowded sends, what it expects back and the limits it applies, independently of the vendor. There is no ticketing integration: the organization is the only source of event information.
 
 | Integration | Used by | Direction and protocol | In the MVP | When it fails |
 |---|---|---|---|---|
 | Ticket extraction (Groq) | Core | Core calls Groq's OpenAI-compatible API, HTTPS and JSON | Yes | Typed event code |
 | AI provider (alert drafts, report grouping) | Core, Jobs | Crowded calls the provider, HTTPS and JSON | Yes | Manual alerts, rule-based grouping of reports |
 | IPMA (weather) | Jobs | Crowded polls IPMA's open data, HTTPS and JSON | Yes | Last known forecast and warnings with their time, no notification from invalid data |
-| Maps provider | Participant App | The app calls the provider, HTTPS | Yes (FR-056) | Venue address and a message that live data is unavailable |
-| Transport feed (GTFS) | Participant App | The app reads the operator's feed, HTTPS | Yes (FR-055) | A message that live transport data is unavailable |
+| Maps and routes (OpenStreetMap) | Participant App | The app calls the tile server and the OSRM route servers, HTTPS | Yes (FR-056) | Venue address and a message that live data is unavailable |
+| Transport (Carris Metropolitana) | Participant App | The app reads the operator's open API (stops, arrivals, GTFS Realtime alerts), HTTPS | Yes (FR-055) | A message that live transport data is unavailable |
 | Push (Firebase Cloud Messaging) | Notifications | Crowded calls FCM, HTTPS | Yes, after in-app notifications | Notification center and live banners, push retried with backoff |
 
 Rules shared by all integrations:
@@ -94,7 +94,7 @@ Intervals, timeouts and rate limits below are initial values. They are checked w
 
 ### Maps and Transport
 
-- **Purpose.** Map of the venue, routes to it, and public transport departures with service disruptions from a real GTFS feed (FR-055, FR-056). The transport operator is chosen in its story, for example Carris Metropolitana, whose feed and API are open.
+- **Purpose.** Map of the venue, routes to it, and public transport departures with service disruptions from a real GTFS feed (FR-055, FR-056). The transport operator is Carris Metropolitana, whose feed and API are open, and routes come from OpenStreetMap's OSRM servers ([ADR 0023](adr/0023-carris-metropolitana-and-osrm-for-directions.md)).
 - **Protocol.** The participant app calls the provider directly over HTTPS. Requests do not go through the Crowded backend.
 - **Data sent.** The venue location and, only with the user's consent, their approximate location or a location they chose (SR-009). Crowded does not store it.
 - **Data received.** Map tiles, routes, nearby stops with upcoming departures and service disruptions.
