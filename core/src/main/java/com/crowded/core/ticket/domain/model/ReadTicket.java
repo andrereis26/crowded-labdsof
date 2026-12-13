@@ -1,6 +1,7 @@
 package com.crowded.core.ticket.domain.model;
 
 import com.crowded.core.shared.domain.exception.RuleViolationException;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,6 +31,13 @@ public record ReadTicket(String entryCode, String text, ImportMethod method) {
           "(?im)^(\\h*(?:nome|titular|name|e-?mail|nif|nipc|contribuinte)\\h*[:\\-]\\h*)\\S.*$",
           Pattern.UNICODE_CASE);
 
+  // A run of letters and digits joined by the marks codes are printed with, such as A1B2-C3D4.
+  private static final Pattern CODE_LIKE =
+      Pattern.compile("[\\p{L}\\p{N}]+(?:[-./_:][\\p{L}\\p{N}]+)*");
+
+  // Shorter entry codes are only removed when printed exactly, or ordinary words would go.
+  private static final int CLOSE_MATCH_MIN_LENGTH = 8;
+
   /**
    * @throws IllegalArgumentException when there is no entry code: a ticket without a QR code is not
    *     read at all
@@ -54,12 +62,76 @@ public record ReadTicket(String entryCode, String text, ImportMethod method) {
    * so is whatever follows a name, email or tax number label.
    */
   public String textWithoutPersonalData() {
-    String redacted = text.replace(entryCode, REMOVED);
+    String redacted = withoutEntryCode(text.replace(entryCode, REMOVED));
     redacted = EMAIL.matcher(redacted).replaceAll(REMOVED);
     redacted = TAX_NUMBER.matcher(redacted).replaceAll(REMOVED);
     return LABELLED_PERSONAL_DATA
         .matcher(redacted)
         .replaceAll(match -> Matcher.quoteReplacement(match.group(1) + REMOVED));
+  }
+
+  /**
+   * {@code source} without the runs that are the entry code as OCR may have misread it: letters
+   * taken for digits (O and 0, I and 1), and one wrong, missing or extra character in each eight.
+   */
+  private String withoutEntryCode(String source) {
+    String code = comparable(entryCode);
+    if (code.length() < CLOSE_MATCH_MIN_LENGTH) {
+      return source;
+    }
+    int allowed = code.length() / CLOSE_MATCH_MIN_LENGTH;
+    return CODE_LIKE
+        .matcher(source)
+        .replaceAll(
+            run ->
+                Matcher.quoteReplacement(
+                    closestDistance(code, comparable(run.group())) <= allowed
+                        ? REMOVED
+                        : run.group()));
+  }
+
+  /**
+   * {@code value} in capitals, without marks, with the letters OCR confuses with digits as digits.
+   */
+  private static String comparable(String value) {
+    StringBuilder out = new StringBuilder(value.length());
+    value
+        .toUpperCase(Locale.ROOT)
+        .codePoints()
+        .filter(Character::isLetterOrDigit)
+        .map(
+            c ->
+                switch (c) {
+                  case 'O', 'Q', 'D' -> '0';
+                  case 'I', 'L' -> '1';
+                  case 'Z' -> '2';
+                  case 'S' -> '5';
+                  case 'B' -> '8';
+                  default -> c;
+                })
+        .forEach(out::appendCodePoint);
+    return out.toString();
+  }
+
+  /** The fewest edits that turn {@code code} into some part of {@code run}. */
+  private static int closestDistance(String code, String run) {
+    int[] previous = new int[run.length() + 1];
+    int[] current = new int[run.length() + 1];
+    for (int i = 1; i <= code.length(); i++) {
+      current[0] = i;
+      for (int j = 1; j <= run.length(); j++) {
+        int replace = previous[j - 1] + (code.charAt(i - 1) == run.charAt(j - 1) ? 0 : 1);
+        current[j] = Math.min(replace, Math.min(previous[j], current[j - 1]) + 1);
+      }
+      int[] swap = previous;
+      previous = current;
+      current = swap;
+    }
+    int best = Integer.MAX_VALUE;
+    for (int distance : previous) {
+      best = Math.min(best, distance);
+    }
+    return best;
   }
 
   @Override

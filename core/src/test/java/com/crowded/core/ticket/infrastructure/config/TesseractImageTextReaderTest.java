@@ -10,6 +10,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -43,6 +44,41 @@ class TesseractImageTextReaderTest {
 
     assertThat(readerOf(java).read(TicketImages.screenshot("QR-1"))).isEmpty();
     assertThat(readings("UNAVAILABLE")).isEqualTo(1);
+  }
+
+  @Test
+  void readsNothingOnceCoreIsShuttingDown() {
+    String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    TesseractImageTextReader reader = readerOf(java);
+    reader.close();
+
+    assertThat(reader.read(TicketImages.screenshot("QR-1"))).isEmpty();
+    assertThat(readings("UNAVAILABLE")).isEqualTo(1);
+  }
+
+  @Test
+  void givesTesseractAnUprightPictureNoLargerThanItsLimit() throws IOException {
+    byte[] photo = TicketPicturesTest.withOrientation(jpeg(2_400, 1_800), 6, true);
+
+    BufferedImage prepared =
+        ImageIO.read(new ByteArrayInputStream(TesseractImageTextReader.prepared(photo).get()));
+
+    assertThat(prepared.getHeight()).isEqualTo(TesseractImageTextReader.MAX_SIDE);
+    assertThat(prepared.getWidth()).isEqualTo(1_500);
+  }
+
+  @Test
+  void readsNothingFromADamagedPicture() {
+    assertThat(readerOf("tesseract").read(new byte[] {(byte) 0x89, 'P', 'N', 'G'})).isEmpty();
+    assertThat(readings("UNAVAILABLE")).isEqualTo(1);
+  }
+
+  private static byte[] jpeg(int width, int height) throws IOException {
+    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      ImageIO.write(image, "jpeg", out);
+      return out.toByteArray();
+    }
   }
 
   /** Needs the program: Core's image has it, and a machine without it skips the test. */

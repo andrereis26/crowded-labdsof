@@ -69,6 +69,19 @@ class ReadTicketTest {
   }
 
   @Test
+  void removesTheEntryCodeWhenOcrMisreadsIt() {
+    String text = "Porta B\nA1B2-C3D4-OO12\nA1B2C3D40012X\nLugar 21";
+
+    assertThat(withoutPersonalData(text, "A1B2-C3D4-0012"))
+        .isEqualTo("Porta B\n" + REMOVED + "\n" + REMOVED + "\nLugar 21");
+  }
+
+  @Test
+  void removesAShortEntryCodeOnlyWhenPrintedExactly() {
+    assertThat(withoutPersonalData("QR-1 e QR-l", "QR-1")).isEqualTo(REMOVED + " e QR-l");
+  }
+
+  @Test
   void keepsTheEventCodeAndTheTicketDetails() {
     String text = "Código do evento: MARG-2026\nPorta A Setor 2 Lugar 14";
 

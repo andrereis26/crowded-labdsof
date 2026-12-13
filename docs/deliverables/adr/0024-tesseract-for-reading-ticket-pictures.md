@@ -27,8 +27,9 @@ PaddleOCR reads photos at an angle and blurred ones far better, but it needs a P
 
 - **Tesseract reads the text of ticket pictures**, from the program installed in Core's image (`tesseract-ocr` and `tesseract-ocr-data-por`). The adapter `TesseractImageTextReader` starts it for each picture, gives it the picture through its standard input and reads the text from its standard output, so nothing touches the disk and no Java library is added. It runs with one thread, at most two pictures at a time, and gives up after 15 seconds (`crowded.ocr.timeout`), within the 30 seconds of every import (NFR-009).
 - Core accepts PNG and JPEG, decided by the file's first bytes and not by its name, up to 10 MB and 16 million pixels. A picture without a readable QR code is refused with `QR_CODE_NOT_FOUND`, like a PDF, and OCR does not run on it.
+- A large picture is decoded at no more than 6 million pixels, at most two at a time, and Tesseract gets it turned upright as its EXIF orientation says and shrunk to 2,000 pixels on its longest side, so a phone photo takes about as long and as much memory as the pictures measured.
 - If Tesseract is missing, busy, too slow or fails, the text is empty: the QR code is kept, the AI finds no event code and the participant types it (NFR-006). Latency and outcome are measured per reading (`crowded.tickets.ocr`, with the outcome as a tag).
-- Core's memory limit goes from 640 MB to 768 MB for the two processes of Tesseract, each measured at under 60 MB on a 1080-pixel picture.
+- Core's memory limit goes from 640 MB to 768 MB for the two processes of Tesseract, each measured at under 60 MB on a 1080-pixel picture. The JVM heap stays at 480 MB (`-XX:MaxRAMPercentage=62.5` for Core), so the new memory is not taken by the heap.
 - PaddleOCR stays the alternative. If the AI evaluation (#72) shows real photos read much worse than the synthetic ones, it can replace Tesseract behind the same `ImageTextReader` port, as a service of its own.
 
 ## Consequences

@@ -154,6 +154,9 @@ services:
       DB_USERNAME: crowded_core
       RABBITMQ_USERNAME: crowded_core
       JWT_PRIVATE_KEY_LOCATION: file:/run/secrets/jwt_private_key
+      # The heap keeps its 480 MB of the 768 MB limit: the rest is for the JVM itself
+      # and the two Tesseract processes that read ticket pictures (ADR 0024).
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=62.5
     secrets:
       - { source: core_db_password, target: DB_PASSWORD }
       - { source: core_rabbitmq_password, target: RABBITMQ_PASSWORD }

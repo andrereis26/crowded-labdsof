@@ -9,8 +9,6 @@ import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.multi.qrcode.QRCodeMultiReader;
 import com.google.zxing.qrcode.QRCodeReader;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.Map;
 import java.util.Optional;
@@ -47,18 +45,10 @@ final class QrCodeDecoder {
   }
 
   private static BufferedImage shrunk(BufferedImage image, double scale) {
-    int width = (int) (image.getWidth() * scale);
-    int height = (int) (image.getHeight() * scale);
-    if (Math.min(width, height) < MIN_SIDE) {
+    if (Math.min(image.getWidth(), image.getHeight()) * scale < MIN_SIDE) {
       return null;
     }
-    BufferedImage small = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-    Graphics2D g = small.createGraphics();
-    g.setRenderingHint(
-        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    g.drawImage(image, 0, 0, width, height, null);
-    g.dispose();
-    return small;
+    return TicketPictures.scaled(image, scale);
   }
 
   /**

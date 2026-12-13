@@ -3,15 +3,18 @@ package com.crowded.core.ticket.infrastructure.config;
 import com.crowded.core.ticket.domain.repository.ImageTextReader;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -22,11 +25,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads the text of a ticket picture with the Tesseract program installed in Core's image (ADR
- * 0024): the picture goes in through its standard input and the text comes out of its standard
- * output, so nothing touches the disk. At most {@link #PARALLEL_READS} pictures are read at once,
- * each in its own short process, so the memory is held only while a participant imports a picture.
- * It never throws: when Tesseract is missing, busy, too slow or fails, the text is empty and the
- * participant types the event code. Only the outcome and the duration are logged.
+ * 0024): the picture, turned upright and shrunk to at most {@link #MAX_SIDE} pixels, goes in
+ * through its standard input and the text comes out of its standard output, so nothing touches the
+ * disk. At most {@link #PARALLEL_READS} pictures are read at once, each in its own short process,
+ * so the memory is held only while a participant imports a picture. It never throws: when Tesseract
+ * is missing, busy, too slow or fails, the text is empty and the participant types the event code.
+ * Only the outcome and the duration are logged.
  */
 @Component
 class TesseractImageTextReader implements ImageTextReader, AutoCloseable {
@@ -35,6 +39,12 @@ class TesseractImageTextReader implements ImageTextReader, AutoCloseable {
 
   /** Pictures read at the same time, which keeps Core's memory within its limit. */
   static final int PARALLEL_READS = 2;
+
+  /**
+   * The longest side of the picture Tesseract reads: enough for the print of a ticket, and it keeps
+   * each reading within its time and memory whatever the phone's camera.
+   */
+  static final int MAX_SIDE = 2000;
 
   /** The most text kept from a picture, far more than any ticket prints. */
   private static final int MAX_TEXT_BYTES = 256 * 1024;
@@ -98,8 +108,23 @@ class TesseractImageTextReader implements ImageTextReader, AutoCloseable {
       return Reading.of(Outcome.UNAVAILABLE);
     }
     try {
+      // The wait for a slot may have used up the whole time.
+      if (deadline - System.nanoTime() <= 0) {
+        return Reading.of(Outcome.BUSY);
+      }
+      Optional<byte[]> picture = prepared(image);
+      if (picture.isEmpty()) {
+        return Reading.of(Outcome.UNAVAILABLE);
+      }
       Process process = start();
-      Future<String> exchange = executor.submit(() -> exchange(process, image));
+      Future<String> exchange;
+      try {
+        exchange = executor.submit(() -> exchange(process, picture.get()));
+      } catch (RejectedExecutionException e) {
+        // Core is shutting down.
+        process.destroyForcibly();
+        return Reading.of(Outcome.UNAVAILABLE);
+      }
       try {
         String text =
             exchange.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS).strip();
@@ -122,6 +147,15 @@ class TesseractImageTextReader implements ImageTextReader, AutoCloseable {
     } finally {
       slots.release();
     }
+  }
+
+  /** The picture as Tesseract reads it: upright, at most {@link #MAX_SIDE} pixels, as a PNG. */
+  static Optional<byte[]> prepared(byte[] image) throws IOException {
+    Optional<BufferedImage> picture = TicketPictures.decode(image);
+    if (picture.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(TicketPictures.png(TicketPictures.fitted(picture.get(), MAX_SIDE)));
   }
 
   private Process start() throws IOException {
