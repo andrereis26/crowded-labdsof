@@ -13,23 +13,30 @@ import '../shared/shell.dart';
 /// A ticket file chosen by the participant.
 typedef PickedFile = ({Uint8List bytes, String name});
 
-/// Opens the system file picker for a ticket PDF, or returns null when the
-/// participant cancels. Widget tests replace it, since they have no picker.
-typedef TicketPdfPicker = Future<PickedFile?> Function();
+/// Opens the system file picker for a ticket file, or returns null when the
+/// participant cancels. Widget tests replace them, since they have no picker.
+typedef TicketFilePicker = Future<PickedFile?> Function();
 
-TicketPdfPicker ticketPdfPicker = _pickPdf;
+TicketFilePicker ticketPdfPicker = () => _pick(const [
+  XTypeGroup(
+    label: 'PDF',
+    extensions: ['pdf'],
+    mimeTypes: ['application/pdf'],
+    uniformTypeIdentifiers: ['com.adobe.pdf'],
+  ),
+]);
 
-Future<PickedFile?> _pickPdf() async {
-  final file = await openFile(
-    acceptedTypeGroups: const [
-      XTypeGroup(
-        label: 'PDF',
-        extensions: ['pdf'],
-        mimeTypes: ['application/pdf'],
-        uniformTypeIdentifiers: ['com.adobe.pdf'],
-      ),
-    ],
-  );
+TicketFilePicker ticketImagePicker = () => _pick(const [
+  XTypeGroup(
+    label: 'Imagem',
+    extensions: ['png', 'jpg', 'jpeg'],
+    mimeTypes: ['image/png', 'image/jpeg'],
+    uniformTypeIdentifiers: ['public.png', 'public.jpeg'],
+  ),
+]);
+
+Future<PickedFile?> _pick(List<XTypeGroup> types) async {
+  final file = await openFile(acceptedTypeGroups: types);
   if (file == null) return null;
   return (bytes: await file.readAsBytes(), name: file.name);
 }
@@ -58,13 +65,15 @@ class ImportScreen extends StatefulWidget {
 class _ImportScreenState extends State<ImportScreen> {
   bool _reading = false;
 
-  Future<void> _importPdf() async {
-    final file = await ticketPdfPicker();
+  Future<void> _import(
+    TicketFilePicker pick,
+    Future<ImportOutcome> Function(AppStore store, PickedFile file) import,
+  ) async {
+    final file = await pick();
     if (file == null || !mounted) return;
     setState(() => _reading = true);
     try {
-      final outcome = await AppStore.read(context)
-          .importPdf(file.bytes, file.name);
+      final outcome = await import(AppStore.read(context), file);
       if (mounted) context.push(ImportScreen.pathFor(outcome));
     } on TicketsApiException catch (e) {
       if (mounted) {
@@ -73,17 +82,14 @@ class _ImportScreenState extends State<ImportScreen> {
           e.tooManyRequests
               ? 'Importaste demasiados bilhetes na última hora. '
                     'Tenta mais tarde.'
+              : e.fileTooLarge
+              ? 'O ficheiro é demasiado grande. Escolhe um com até 10 MB.'
               : 'Não foi possível importar o bilhete. Tenta outra vez.',
         );
       }
     } finally {
       if (mounted) setState(() => _reading = false);
     }
-  }
-
-  void _importImage() {
-    final outcome = AppStore.read(context).importImage();
-    context.push(ImportScreen.pathFor(outcome));
   }
 
   @override
@@ -110,15 +116,21 @@ class _ImportScreenState extends State<ImportScreen> {
             icon: Icons.description_outlined,
             title: 'PDF do bilhete',
             subtitle: 'O ficheiro que recebeste quando compraste o bilhete.',
-            onTap: _importPdf,
+            onTap: () => _import(
+              ticketPdfPicker,
+              (store, file) => store.importPdf(file.bytes, file.name),
+            ),
           ),
           AppNavigationCard(
             icon: Icons.image_outlined,
             title: 'Captura de ecrã ou foto',
             subtitle: isDesktopLayout(context)
-                ? 'PNG ou JPG, com o código QR visível.'
-                : 'Uma imagem nítida, com o código QR visível.',
-            onTap: _importImage,
+                ? 'PNG ou JPG, até 10 MB, com o código QR visível.'
+                : 'Uma imagem do bilhete com o código QR visível.',
+            onTap: () => _import(
+              ticketImagePicker,
+              (store, file) => store.importImage(file.bytes, file.name),
+            ),
           ),
         ],
         Center(

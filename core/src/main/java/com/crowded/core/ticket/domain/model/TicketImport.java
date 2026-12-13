@@ -15,13 +15,19 @@ public final class TicketImport {
 
   private final UUID id;
   private final UUID ownerId;
+  private final ImportMethod method;
   private final String encryptedEntryCode;
   private final TicketExtraction extraction;
 
   private TicketImport(
-      UUID id, UUID ownerId, String encryptedEntryCode, TicketExtraction extraction) {
+      UUID id,
+      UUID ownerId,
+      ImportMethod method,
+      String encryptedEntryCode,
+      TicketExtraction extraction) {
     this.id = Objects.requireNonNull(id, "id");
     this.ownerId = Objects.requireNonNull(ownerId, "ownerId");
+    this.method = Objects.requireNonNull(method, "method");
     if (encryptedEntryCode == null || encryptedEntryCode.isBlank()) {
       throw new IllegalArgumentException("A ticket import keeps its encrypted entry code");
     }
@@ -29,16 +35,23 @@ public final class TicketImport {
     this.extraction = extraction == null ? TicketExtraction.NOTHING : extraction;
   }
 
-  /** A new import of a ticket by its owner, with what the AI found on it. */
+  /**
+   * A new import of a ticket by its owner, given as a PDF or an image, with what the AI found on
+   * it.
+   */
   public static TicketImport start(
-      UUID ownerId, String encryptedEntryCode, TicketExtraction extraction) {
-    return new TicketImport(UUID.randomUUID(), ownerId, encryptedEntryCode, extraction);
+      UUID ownerId, ImportMethod method, String encryptedEntryCode, TicketExtraction extraction) {
+    return new TicketImport(UUID.randomUUID(), ownerId, method, encryptedEntryCode, extraction);
   }
 
   /** A stored import, as it was saved. */
   public static TicketImport restore(
-      UUID id, UUID ownerId, String encryptedEntryCode, TicketExtraction extraction) {
-    return new TicketImport(id, ownerId, encryptedEntryCode, extraction);
+      UUID id,
+      UUID ownerId,
+      ImportMethod method,
+      String encryptedEntryCode,
+      TicketExtraction extraction) {
+    return new TicketImport(id, ownerId, method, encryptedEntryCode, extraction);
   }
 
   /** Whether {@code userId} is the participant who imported the ticket. */
@@ -52,6 +65,10 @@ public final class TicketImport {
 
   public UUID getOwnerId() {
     return ownerId;
+  }
+
+  public ImportMethod getMethod() {
+    return method;
   }
 
   public String getEncryptedEntryCode() {

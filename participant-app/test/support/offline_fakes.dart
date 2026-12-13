@@ -239,7 +239,7 @@ class CodesApi implements TicketsApi {
   }
 
   @override
-  Future<TicketUploadResult> uploadPdf(Uint8List bytes, String fileName) =>
+  Future<TicketUploadResult> upload(Uint8List bytes, String fileName) =>
       throw UnimplementedError();
 
   @override

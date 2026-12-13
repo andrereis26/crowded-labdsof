@@ -6,6 +6,7 @@ import 'package:crowded/app.dart';
 import 'package:crowded/data/app_store.dart';
 import 'package:crowded/data/auth_api.dart';
 import 'package:crowded/data/connections_api.dart';
+import 'package:crowded/data/models.dart';
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/data/tickets_api.dart';
 import 'package:crowded/screens/import/import_screen.dart';
@@ -21,6 +22,7 @@ final _now = DateTime(2026, 10, 17, 15);
 void main() {
   setUp(() {
     ticketPdfPicker = () async => (bytes: Uint8List(3), name: 'bilhete.pdf');
+    ticketImagePicker = () async => (bytes: Uint8List(3), name: 'bilhete.png');
   });
 
   Future<AppStore> pump(
@@ -111,6 +113,109 @@ void main() {
     expect(store.pendingImport, isNull);
     expect(store.ticketFor('e-1')?.event.name, 'Festival Margens');
     expect(store.isConnected('e-1'), isTrue);
+  });
+
+  group('a screenshot or a photo', () {
+    testWidgets('is sent to Core as a file and adds the ticket as an image', (
+      tester,
+    ) async {
+      final sent = <http.Request>[];
+      final store = await pump(tester, (request) async {
+        sent.add(request);
+        return http.Response(connected, 200);
+      });
+
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Adicionaste o evento Festival Margens'),
+        findsOneWidget,
+      );
+      expect(sent.single.url.toString(), 'https://crowded.test/api/tickets');
+      expect(sent.single.body, contains('filename="bilhete.png"'));
+      expect(store.ticketFor('e-1')?.origin, TicketOrigin.image);
+    });
+
+    testWidgets('asks for the event code and keeps that it was an image', (
+      tester,
+    ) async {
+      final store = await pump(tester, (request) async {
+        return request.url.path.endsWith('/tickets')
+            ? http.Response(
+                '{"status":"NEEDS_EVENT_CODE","importId":"i-1","ticket":{}}',
+                200,
+              )
+            : http.Response(connected, 200);
+      });
+
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Não conseguimos associar o bilhete a um evento'),
+        findsOneWidget,
+      );
+      expect(store.pendingImport?.origin, TicketOrigin.image);
+      expect(store.pendingImport?.importId, 'i-1');
+
+      await tester.enterText(find.byType(TextField), 'MARG-2026');
+      await tester.tap(find.text('Associar bilhete'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Adicionaste o evento Festival Margens'),
+        findsOneWidget,
+      );
+      expect(store.ticketFor('e-1')?.origin, TicketOrigin.image);
+    });
+
+    testWidgets('is refused when it has no readable QR code', (tester) async {
+      final store = await pump(
+        tester,
+        (_) async => http.Response('{"code":"QR_CODE_NOT_FOUND"}', 400),
+      );
+
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Não encontrámos o código QR do bilhete'),
+        findsOneWidget,
+      );
+      expect(find.text('Carregar outro ficheiro'), findsOneWidget);
+      expect(store.tickets.map((t) => t.event.id), isNot(contains('e-1')));
+      expect(store.pendingImport, isNull);
+    });
+
+    testWidgets('says when it is over the size Core takes', (tester) async {
+      await pump(tester, (_) async => http.Response('', 413));
+
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('O ficheiro é demasiado grande. Escolhe um com até 10 MB.'),
+        findsOneWidget,
+      );
+      expect(find.text('Captura de ecrã ou foto'), findsOneWidget);
+    });
+
+    testWidgets('does nothing when the participant cancels the picker', (
+      tester,
+    ) async {
+      ticketImagePicker = () async => null;
+      var calls = 0;
+      await pump(tester, (_) async {
+        calls++;
+        return http.Response(connected, 200);
+      });
+
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pumpAndSettle();
+
+      expect(calls, 0);
+      expect(find.text('Captura de ecrã ou foto'), findsOneWidget);
+    });
   });
 
   group('"Não é o teu evento? Remover"', () {

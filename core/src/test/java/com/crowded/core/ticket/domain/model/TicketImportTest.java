@@ -15,47 +15,56 @@ class TicketImportTest {
 
   @Test
   void startsWithANewIdTheOwnerAndWhatTheAiFound() {
-    TicketImport started = TicketImport.start(OWNER, "encrypted", EXTRACTION);
+    TicketImport started =
+        TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION);
 
     assertThat(started.getId()).isNotNull();
     assertThat(started.getOwnerId()).isEqualTo(OWNER);
     assertThat(started.getEncryptedEntryCode()).isEqualTo("encrypted");
     assertThat(started.getExtraction()).isEqualTo(EXTRACTION);
-    assertThat(TicketImport.start(OWNER, "encrypted", EXTRACTION).getId())
+    assertThat(TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION).getId())
         .isNotEqualTo(started.getId());
   }
 
   @Test
   void keepsNothingFoundWhenTheAiFoundNothing() {
-    assertThat(TicketImport.start(OWNER, "encrypted", null).getExtraction())
+    assertThat(
+            TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", null).getExtraction())
         .isEqualTo(TicketExtraction.NOTHING);
   }
 
   @Test
   void needsAnOwnerAndTheEncryptedEntryCode() {
     assertThatNullPointerException()
-        .isThrownBy(() -> TicketImport.start(null, "encrypted", EXTRACTION));
+        .isThrownBy(
+            () -> TicketImport.start(null, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> TicketImport.start(OWNER, " ", EXTRACTION));
+        .isThrownBy(() -> TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, " ", EXTRACTION));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> TicketImport.start(OWNER, null, EXTRACTION));
+        .isThrownBy(() -> TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, null, EXTRACTION));
   }
 
   @Test
   void isRestoredAsItWasSavedAndIsTheSameImportByItsId() {
-    TicketImport started = TicketImport.start(OWNER, "encrypted", EXTRACTION);
+    TicketImport started =
+        TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION);
 
-    TicketImport restored = TicketImport.restore(started.getId(), OWNER, "encrypted", EXTRACTION);
+    TicketImport restored =
+        TicketImport.restore(
+            started.getId(), OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION);
 
     assertThat(restored).isEqualTo(started).hasSameHashCodeAs(started);
     assertThat(restored.getExtraction()).isEqualTo(EXTRACTION);
-    assertThat(TicketImport.restore(UUID.randomUUID(), OWNER, "encrypted", EXTRACTION))
+    assertThat(
+            TicketImport.restore(
+                UUID.randomUUID(), OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION))
         .isNotEqualTo(started);
   }
 
   @Test
   void belongsToItsOwnerOnly() {
-    TicketImport started = TicketImport.start(OWNER, "encrypted", EXTRACTION);
+    TicketImport started =
+        TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION);
 
     assertThat(started.isOwnedBy(OWNER)).isTrue();
     assertThat(started.isOwnedBy(UUID.randomUUID())).isFalse();
@@ -64,7 +73,8 @@ class TicketImportTest {
 
   @Test
   void neverPrintsTheEntryCode() {
-    assertThat(TicketImport.start(OWNER, "encrypted", EXTRACTION).toString())
+    assertThat(
+            TicketImport.start(OWNER, ImportMethod.PDF_UPLOAD, "encrypted", EXTRACTION).toString())
         .doesNotContain("encrypted");
   }
 }

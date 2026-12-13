@@ -109,7 +109,7 @@ class TicketImportServiceTest {
   private static final TicketFileReader READER =
       file ->
           new String(file, StandardCharsets.UTF_8).equals("a ticket")
-              ? Optional.of(new ReadTicket(ENTRY_CODE, TICKET_TEXT))
+              ? Optional.of(new ReadTicket(ENTRY_CODE, TICKET_TEXT, ImportMethod.PDF_UPLOAD))
               : Optional.empty();
 
   /** Reversible stand-in for the AES cipher. */

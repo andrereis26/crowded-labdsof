@@ -102,7 +102,8 @@ public class TicketImportService {
     String encryptedEntryCode = cipher.encrypt(ticket.entryCode());
     ExtractionResult extracted = extraction.extract(ticket.textWithoutPersonalData());
     TicketImport pending =
-        TicketImport.start(command.ownerId(), encryptedEntryCode, extracted.extraction());
+        TicketImport.start(
+            command.ownerId(), ticket.method(), encryptedEntryCode, extracted.extraction());
     Optional<TicketImportResult> connected = connecting.connectByExtractedCode(user, pending);
     if (connected.isPresent()) {
       return connected.get();

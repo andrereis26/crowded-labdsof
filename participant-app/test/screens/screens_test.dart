@@ -389,6 +389,7 @@ void main() {
   setUpAll(() {
     // No file picker either: choosing the PDF returns an empty file.
     ticketPdfPicker = () async => (bytes: Uint8List(0), name: 'bilhete.pdf');
+    ticketImagePicker = () async => (bytes: Uint8List(0), name: 'bilhete.png');
     qrScannerBuilder = (context, onCode) => Center(
       child: TextButton(
         onPressed: () => onCode('SAOJOAO24'),

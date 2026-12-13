@@ -111,7 +111,7 @@ public final class TicketPdfs {
     }
   }
 
-  private static BufferedImage qrImage(String text) {
+  static BufferedImage qrImage(String text) {
     BitMatrix matrix;
     try {
       matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 300, 300);

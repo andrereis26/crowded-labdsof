@@ -91,8 +91,12 @@ class TicketConnectionsTest {
   }
 
   private static TicketImport pending(String eventCode) {
+    return pending(eventCode, ImportMethod.PDF_UPLOAD);
+  }
+
+  private static TicketImport pending(String eventCode, ImportMethod method) {
     return TicketImport.start(
-        PARTICIPANT.getId(), ENCRYPTED, new TicketExtraction(eventCode, DETAILS));
+        PARTICIPANT.getId(), method, ENCRYPTED, new TicketExtraction(eventCode, DETAILS));
   }
 
   private void festivalIsRegistered() {
@@ -109,6 +113,20 @@ class TicketConnectionsTest {
         new EntryCodeHash(FESTIVAL.getId() + "|QR-1"),
         ImportMethod.PDF_UPLOAD,
         MatchMethod.EXTRACTED_CODE);
+  }
+
+  @Test
+  void keepsHowTheTicketWasGiven() {
+    festivalIsRegistered();
+
+    Ticket ticket =
+        connecting
+            .connectByExtractedCode(
+                PARTICIPANT, pending("MARG-2026", ImportMethod.IMAGE_UPLOAD), NOW)
+            .orElseThrow()
+            .ticket();
+
+    assertThat(ticket.getImportMethod()).isEqualTo(ImportMethod.IMAGE_UPLOAD);
   }
 
   @Test

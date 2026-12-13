@@ -25,7 +25,7 @@ void main() {
         '{"status":"NEEDS_EVENT_CODE","importId":"i-1","ticket":{}}',
         200,
       );
-    }).uploadPdf(pdf, 'bilhete.pdf');
+    }).upload(pdf, 'bilhete.pdf');
 
     expect(sent.method, 'POST');
     expect(sent.url.toString(), 'https://crowded.test/api/tickets');
@@ -41,7 +41,7 @@ void main() {
         '"ticket":{"gate":"A","sector":null,"seat":"14"}}',
         200,
       ),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     expect(result, isA<TicketNeedsEventCode>());
     final pending = result as TicketNeedsEventCode;
@@ -61,7 +61,7 @@ void main() {
         '"ticket":{"gate":"A","sector":null,"seat":"14"}}',
         200,
       ),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     expect(result, isA<TicketConnected>());
     final connected = result as TicketConnected;
@@ -86,7 +86,7 @@ void main() {
         '"ticket":{}}',
         200,
       ),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     final connected = result as TicketConnected;
     expect(connected.ticketId, isNull);
@@ -100,7 +100,7 @@ void main() {
           '{"status":"CONNECTED","connectionId":"c-1","ticket":{}}',
           200,
         ),
-      ).uploadPdf(pdf, 'bilhete.pdf'),
+      ).upload(pdf, 'bilhete.pdf'),
       refusedWith('HTTP_200'),
     );
   });
@@ -108,7 +108,7 @@ void main() {
   test('reports a ticket that another account has', () async {
     final upload = api(
       (_) async => http.Response('{"code":"TICKET_ALREADY_IMPORTED"}', 409),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     await expectLater(upload, refusedWith('TICKET_ALREADY_IMPORTED'));
     expect(
@@ -121,7 +121,7 @@ void main() {
   test('reports a ticket without a QR code', () async {
     final result = await api(
       (_) async => http.Response('{"code":"QR_CODE_NOT_FOUND"}', 400),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     expect(result, isA<TicketWithoutQrCode>());
   });
@@ -129,7 +129,7 @@ void main() {
   test('reports too many imports this hour', () async {
     final upload = api(
       (_) async => http.Response('{"code":"RATE_LIMITED"}', 429),
-    ).uploadPdf(pdf, 'bilhete.pdf');
+    ).upload(pdf, 'bilhete.pdf');
 
     await expectLater(upload, refusedWith('RATE_LIMITED'));
     expect(const TicketsApiException('RATE_LIMITED').tooManyRequests, isTrue);
@@ -210,7 +210,7 @@ void main() {
   test('refuses an odd answer instead of failing with a type error', () async {
     await expectLater(
       api((_) async => http.Response('{"status":"NEEDS_EVENT_CODE"}', 200))
-          .uploadPdf(pdf, 'b.pdf'),
+          .upload(pdf, 'b.pdf'),
       refusedWith('HTTP_200'),
     );
     final result = await api(
@@ -219,7 +219,7 @@ void main() {
         '"ticket":{"gate":7,"seat":["14"]}}',
         200,
       ),
-    ).uploadPdf(pdf, 'b.pdf');
+    ).upload(pdf, 'b.pdf');
     final pending = result as TicketNeedsEventCode;
     expect(pending.gate, isNull);
     expect(pending.seat, isNull);
@@ -227,12 +227,12 @@ void main() {
 
   test('fails on an unexpected answer or no connection', () async {
     await expectLater(
-      api((_) async => http.Response('<html>', 500)).uploadPdf(pdf, 'b.pdf'),
+      api((_) async => http.Response('<html>', 500)).upload(pdf, 'b.pdf'),
       refusedWith('HTTP_500'),
     );
     await expectLater(
       api((_) async => throw http.ClientException('offline'))
-          .uploadPdf(pdf, 'b.pdf'),
+          .upload(pdf, 'b.pdf'),
       refusedWith('NETWORK'),
     );
   });

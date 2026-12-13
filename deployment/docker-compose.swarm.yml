@@ -171,7 +171,7 @@ services:
       # 0 only while the first deployment migrates an empty database.
       replicas: ${CORE_REPLICAS:-1}
       resources:
-        limits: { cpus: "1", memory: 640M }
+        limits: { cpus: "1", memory: 768M }
         reservations: { memory: 320M }
 
   jobs:
