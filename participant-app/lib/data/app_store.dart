@@ -1441,7 +1441,9 @@ class AppStore extends ChangeNotifier {
         ),
       );
       id = receipt.id;
-      confirmationRequested = receipt.confirmationRequested;
+      // Nobody is asked to confirm a report yet, whatever Core answers, so
+      // the app does not say so.
+      confirmationRequested = false;
     }
     final report = ParticipantReport(
       id: id,

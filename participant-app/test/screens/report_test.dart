@@ -174,7 +174,10 @@ void main() {
     expect(reports.sent.single.queuePoint, 'Bar principal');
     expect(reports.sent.single.waitMinutes, 15);
     expect(store.lastReport!.title, 'Fila no Bar principal');
-    expect(find.textContaining('A pedir confirmação'), findsOneWidget);
+    // Core asks for confirmations, but nobody is asked yet.
+    expect(find.text('Enviado à organização'), findsOneWidget);
+    expect(find.textContaining('A pedir confirmação'), findsNothing);
+    expect(store.contributions.first.status, 'Enviado à organização');
   });
 
   testWidgets('can remove the photo before sending', (tester) async {
