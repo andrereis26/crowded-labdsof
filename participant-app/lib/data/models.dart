@@ -337,6 +337,7 @@ class Event {
     this.accessCode,
     this.joinedWithAccessCode = false,
     this.imageUpdatedAt,
+    this.reportRadiusMeters = 500,
   });
 
   final String id;
@@ -374,7 +375,7 @@ class Event {
     return provenance ?? (time == null ? null : Provenance.organization(time));
   }
 
-  /// Gates and services a report can point to ("Onde?" in P11).
+  /// Gates and services a queue report can point to ("Onde?" in P11).
   final List<VenuePlace> places;
 
   /// "Rua de Dom Manuel II, 4050-346 Porto"; null when Core did not send it.
@@ -382,6 +383,9 @@ class Event {
 
   /// Where the venue is; null for demo events and when Core has none.
   final LatLng? location;
+
+  /// How far from the venue a participant may report.
+  final int reportRadiusMeters;
 
   /// District used for IPMA warnings and forecasts.
   final String district;
@@ -710,29 +714,46 @@ class VenuePlace {
 
 /// What a participant can report at the venue (P11).
 enum ReportCategory {
-  crowd('Lotação', 'a lotação', Icons.people_outline, AppTagTone.warning),
-  queue('Fila', 'a fila', Icons.schedule, AppTagTone.warning),
+  crowd(
+    'CROWD_LEVEL',
+    'Lotação',
+    'a lotação',
+    Icons.people_outline,
+    AppTagTone.warning,
+  ),
+  queue('QUEUE_LENGTH', 'Fila', 'a fila', Icons.schedule, AppTagTone.warning),
   accessibility(
+    'ACCESSIBILITY_BARRIER',
     'Acessibilidade',
     'acessibilidade',
     Icons.accessibility_new,
     AppTagTone.info,
   ),
   venueProblem(
+    'ON_SITE_PROBLEM',
     'Problema no recinto',
     'um problema',
     Icons.build_outlined,
     AppTagTone.warning,
   ),
   lostAndFound(
+    'LOST_AND_FOUND',
     'Perdidos e achados',
     'um objeto perdido',
     Icons.shopping_bag_outlined,
     AppTagTone.neutral,
   );
 
-  const ReportCategory(this.label, this.subject, this.icon, this.tone);
+  const ReportCategory(
+    this.code,
+    this.label,
+    this.subject,
+    this.icon,
+    this.tone,
+  );
 
+  /// The category's code in Core.
+  final String code;
   final String label;
 
   /// Used in sentences: "o teu reporte sobre a fila na Porta C".
@@ -746,12 +767,15 @@ enum ReportCategory {
 
 /// Waiting time options for a queue report.
 enum WaitTime {
-  under10('< 10 min', 'Espera de menos de 10 minutos'),
-  from10To20('10–20', 'Espera de 10 a 20 minutos'),
-  from20To40('20–40', 'Espera de 20 a 40 minutos'),
-  over40('> 40', 'Espera de mais de 40 minutos');
+  under10(5, '< 10 min', 'Espera de menos de 10 minutos'),
+  from10To20(15, '10–20', 'Espera de 10 a 20 minutos'),
+  from20To40(30, '20–40', 'Espera de 20 a 40 minutos'),
+  over40(45, '> 40', 'Espera de mais de 40 minutos');
 
-  const WaitTime(this.label, this.sentence);
+  const WaitTime(this.minutes, this.label, this.sentence);
+
+  /// The minutes a report sends for this option.
+  final int minutes;
 
   final String label;
   final String sentence;
@@ -763,23 +787,29 @@ class ParticipantReport {
     required this.id,
     required this.eventId,
     required this.category,
-    required this.place,
     required this.sentAt,
+    this.place,
     this.waitTime,
     this.crowdLevel,
     this.description = '',
+    this.confirmationRequested = false,
   });
 
   final String id;
   final String eventId;
   final ReportCategory category;
-  final VenuePlace place;
+
+  /// The queue it is about; null for the other categories.
+  final VenuePlace? place;
   final DateTime sentAt;
   final WaitTime? waitTime;
   final CrowdLevel? crowdLevel;
   final String description;
 
-  /// "Fila na Porta C".
+  /// Whether other participants are asked to confirm it.
+  final bool confirmationRequested;
+
+  /// "Fila na Porta C", or "Lotação".
   String get title {
     final subject = category.subject;
     final noun = subject.startsWith('a ')
@@ -787,8 +817,9 @@ class ParticipantReport {
         : subject.startsWith('um ')
         ? subject.substring(3)
         : subject;
-    return '${noun[0].toUpperCase()}${noun.substring(1)} '
-        '${place.withPreposition}';
+    final title = '${noun[0].toUpperCase()}${noun.substring(1)}';
+    final place = this.place;
+    return place == null ? title : '$title ${place.withPreposition}';
   }
 }
 

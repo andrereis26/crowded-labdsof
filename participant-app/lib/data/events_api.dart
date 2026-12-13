@@ -69,6 +69,8 @@ class EventPage {
     this.weather,
     this.warnings = const [],
     this.imageUpdatedAt,
+    this.queuePoints = const [],
+    this.venueRadiusMeters = 500,
   });
 
   final String id;
@@ -89,6 +91,12 @@ class EventPage {
 
   /// The organization's name: the source of every detail.
   final String organization;
+
+  /// Every queue point of the event, for a queue report.
+  final List<String> queuePoints;
+
+  /// How far from the venue a participant may report.
+  final int venueRadiusMeters;
 
   /// Joined with an access code rather than a ticket.
   final bool isPublic;
@@ -335,6 +343,8 @@ EventPage? eventPageFromJson(Map<String, dynamic> json) {
       organization is! Map<String, dynamic>) {
     return null;
   }
+  final queuePoints = json['queuePoints'];
+  final radius = json['venueRadiusMeters'];
   final latest = json['latestChange'];
   final organizationName = organization['name'] as String? ?? 'Organização';
   final alerts = json['activeAlerts'];
@@ -352,6 +362,8 @@ EventPage? eventPageFromJson(Map<String, dynamic> json) {
     organization: organizationName,
     isPublic: json['type'] == 'PUBLIC',
     imageUpdatedAt: _instant(json['imageUpdatedAt']),
+    queuePoints: [if (queuePoints is List) ...queuePoints.whereType<String>()],
+    venueRadiusMeters: radius is int ? radius : 500,
     latestChange: latest is Map<String, dynamic>
         ? coreChangeFromJson(latest)
         : null,
@@ -628,7 +640,31 @@ Event eventFromCore(EventPage page, List<CoreChange> history) {
     weather: page.weather,
     warnings: page.warnings,
     imageUpdatedAt: page.imageUpdatedAt,
+    reportRadiusMeters: page.venueRadiusMeters,
+    places: [
+      for (final name in page.queuePoints)
+        VenuePlace(name, _prepositionFor(name)),
+    ],
   );
+}
+
+/// "na Porta A", "no Bar principal": the preposition for a queue point named
+/// by its organization.
+String _prepositionFor(String name) {
+  final first = name.split(' ').first.toLowerCase();
+  if (const [
+    'porta',
+    'bilheteira',
+    'entrada',
+    'zona',
+    'banca',
+  ].contains(first)) {
+    return 'na';
+  }
+  if (const ['bar', 'palco', 'wc', 'posto', 'bengaleiro'].contains(first)) {
+    return 'no';
+  }
+  return 'em';
 }
 
 /// An official change worded for the history (P6) and its page (P7).

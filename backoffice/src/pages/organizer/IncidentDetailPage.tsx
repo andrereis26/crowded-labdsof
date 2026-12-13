@@ -178,12 +178,22 @@ export function IncidentDetailPage({
             <ul id="reports">
               {reports.map((r) => (
                 <li key={r.id} className="flex items-center gap-3 border-t border-border py-[11px]">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">“{r.text}”</p>
-                    <p className="mt-0.5 text-xs text-ink-secondary">
-                      Participante anónimo · {formatTime(r.at)}
-                      {r.estimate && ` · ${r.estimate}`}
-                    </p>
+                  {/* The photo sits below the text, and before it where the column is wide enough. */}
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-2 xl:flex-row-reverse xl:items-center xl:gap-3">
+                    <div className="min-w-0 xl:flex-1">
+                      <p className="text-sm font-medium">“{r.text}”</p>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        Participante anónimo · {formatTime(r.at)}
+                        {r.estimate && ` · ${r.estimate}`}
+                      </p>
+                    </div>
+                    {r.photo && (
+                      <img
+                        src={r.photo}
+                        alt={`Foto anexada ao reporte das ${formatTime(r.at)}`}
+                        className="h-[62px] w-[92px] shrink-0 rounded-lg object-cover xl:h-[42px] xl:w-14"
+                      />
+                    )}
                   </div>
                   {i.reports.length > 1 && !resolved && (
                     <button

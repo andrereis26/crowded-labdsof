@@ -122,7 +122,9 @@ class EventPageControllerTest {
                   Instant.parse("2026-11-22T03:00:00Z"),
                   "Rajadas até 130 km/h.",
                   Provenance.ipma(NOW))),
-          null);
+          null,
+          List.of(),
+          500);
 
   @Autowired private MockMvc mockMvc;
 
@@ -263,7 +265,9 @@ class EventPageControllerTest {
                 warning.endTime(),
                 warning.description(),
                 Provenance.ipma(at))),
-        null);
+        null,
+        List.of(),
+        500);
   }
 
   private static EventPage pageUpdatedAt(Instant at) {
@@ -290,7 +294,9 @@ class EventPageControllerTest {
         PAGE.activeAlerts(),
         PAGE.forecast(),
         PAGE.warnings(),
-        null);
+        null,
+        List.of(),
+        500);
   }
 
   @Test

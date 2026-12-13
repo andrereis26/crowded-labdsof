@@ -5,7 +5,6 @@ import '../../data/app_store.dart';
 import '../../data/models.dart';
 import '../../ui/ui.dart';
 import '../shared/shell.dart';
-import 'report_flow.dart';
 
 /// P12 · Reporte enviado / recusado (mobile page). On desktop the same
 /// content opens in a dialog (see `startReport`).
@@ -29,12 +28,19 @@ class ReportResultScreen extends StatelessWidget {
     }
   }
 
-  void _retry(BuildContext context, Event event) {
+  Future<void> _retry(BuildContext context, Event event) async {
     final store = AppStore.read(context);
+    if (store.sendsToCore(event)) await store.locate();
+    if (!context.mounted) return;
     if (store.isNearVenue(event)) {
       context.pushReplacement('/event/$eventId/report');
     } else {
-      showMessage(context, 'Continuas longe do recinto.');
+      showMessage(
+        context,
+        store.locationUnknown(event)
+            ? 'Continuamos sem a tua localização.'
+            : 'Continuas longe do recinto.',
+      );
     }
   }
 
@@ -97,9 +103,12 @@ class ReportSentView extends StatelessWidget {
   Widget build(BuildContext context) {
     final report = this.report;
     final lost = report?.category == ReportCategory.lostAndFound;
+    final place = report?.place;
     final about = report == null
         ? ''
-        : ' sobre ${report.category.subject} ${report.place.withPreposition}';
+        : ' sobre ${report.category.subject}'
+              '${place == null ? '' : ' ${place.withPreposition}'}';
+    final confirming = report?.confirmationRequested ?? true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 18,
@@ -136,7 +145,7 @@ class ReportSentView extends StatelessWidget {
                 subtitle: 'Com o local onde o podes levantar',
                 strong: true,
               ),
-            ] else ...const [
+            ] else if (confirming) ...const [
               AppListTile(
                 icon: Icons.schedule,
                 iconColor: AppColors.warning,
@@ -184,6 +193,7 @@ class ReportAwayView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unknown = AppStore.of(context).locationUnknown(event);
     final retry = AppButton(
       label: 'Tentar novamente',
       icon: Icons.refresh,
@@ -196,10 +206,14 @@ class ReportAwayView extends StatelessWidget {
         AppResultHeader(
           icon: Icons.gps_fixed,
           tone: AppTagTone.warning,
-          title: 'Não estás perto do recinto',
-          message:
-              'Para reportar o que se passa no ${event.name}, tens de estar a '
-              'menos de $reportRadiusMeters m do recinto.',
+          title: unknown
+              ? 'Não sabemos onde estás'
+              : 'Não estás perto do recinto',
+          message: unknown
+              ? 'Ativa a localização para reportar o que se passa no '
+                    '${event.name}.'
+              : 'Para reportar o que se passa no ${event.name}, tens de estar '
+                    'a menos de ${event.reportRadiusMeters} m do recinto.',
         ),
         if (desktop)
           Row(

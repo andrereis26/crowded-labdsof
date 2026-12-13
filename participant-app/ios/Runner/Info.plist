@@ -3,9 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Para mostrar o caminho desde onde estás até ao recinto.</string>
+	<string>Para mostrar o caminho até ao recinto e confirmar que estás no evento quando reportas algo.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Para ler o código QR do cartaz de um evento público.</string>
+	<string>Para ler o código QR do cartaz de um evento público e para juntar uma foto a um reporte.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Para juntar uma foto a um reporte.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

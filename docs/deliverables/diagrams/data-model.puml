@@ -325,6 +325,20 @@ entity "Report" as Report {
   confidenceComputedAt : TIMESTAMPTZ
 }
 
+entity "ReportPhoto" as ReportPhoto {
+  * reportId : UUID <<PK, FK>>
+  --
+  mediaType : TEXT
+  content : BYTEA [MAY CONTAIN PERSONAL DATA]
+  storedAt : TIMESTAMPTZ
+}
+
+note right of ReportPhoto
+  At most one photo per report (FR-090), up to 5 MB,
+  without its metadata (SR-025). Deleted with the report,
+  and seen only by the reporter and the organization.
+end note
+
 note right of Report
   The text description may contain personal data,
   for example when a lost and found report describes
@@ -698,6 +712,7 @@ User ||--o{ Report : reports (identity not public)
 ReportCategory ||--o{ Report : classifies
 Event ||--o{ EventCategorySetting : category settings
 ReportCategory ||--o{ EventCategorySetting : configured category
+Report ||--o| ReportPhoto : photo
 Report ||--o{ Confirmation : confirmations
 User ||--o{ Confirmation : answers (anonymous)
 Event ||--o{ Incident : incidents

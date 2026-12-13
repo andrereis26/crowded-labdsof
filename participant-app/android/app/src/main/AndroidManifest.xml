@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Approximate location only: the route from the participant's area. -->
+    <!-- Approximate for the route to the venue; exact only when the
+         participant reports something at an event. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application
         android:label="crowded"
         android:name="${applicationName}"

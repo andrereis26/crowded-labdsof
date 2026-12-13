@@ -70,4 +70,10 @@
     <Class name="com.crowded.core.connection.domain.model.ConnectedEvent"/>
     <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
   </Match>
+  <!-- SubmitReportCommand carries the uploaded photo's bytes from the API to the use case in the
+       same request; they are read there once and never changed. -->
+  <Match>
+    <Class name="com.crowded.core.report.application.dto.SubmitReportCommand"/>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
 </FindBugsFilter>

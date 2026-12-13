@@ -2,6 +2,7 @@ package com.crowded.core.outbox.infrastructure.persistence.repository;
 
 import com.crowded.core.outbox.domain.model.NotificationRequested;
 import com.crowded.core.outbox.domain.model.OutboxMessage;
+import com.crowded.core.outbox.domain.model.ReportSubmitted;
 import com.crowded.core.outbox.domain.repository.OutboxRepository;
 import com.crowded.core.outbox.infrastructure.persistence.mapper.OutboxMessagePersistenceMapper;
 import io.micrometer.tracing.TraceContext;
@@ -46,6 +47,14 @@ class OutboxRepositoryAdapter implements OutboxRepository {
 
   @Override
   public void add(NotificationRequested message) {
+    messages.save(
+        mapper.toEntity(
+            OutboxMessage.of(
+                message, json.writeValueAsString(message), clock.instant(), traceParent())));
+  }
+
+  @Override
+  public void add(ReportSubmitted message) {
     messages.save(
         mapper.toEntity(
             OutboxMessage.of(

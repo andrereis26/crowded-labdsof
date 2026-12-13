@@ -24,6 +24,8 @@ import java.util.UUID;
  * @param forecast IPMA's forecast for the event's days it has, the earliest first
  * @param warnings IPMA's warnings for the district during the event, the most severe first
  * @param imageUpdatedAt when its image was uploaded; null when it has none
+ * @param queuePoints the names of every queue point, in order, for a participant to report one
+ * @param venueRadiusMeters how far from the venue a participant may report
  */
 public record EventPage(
     UUID id,
@@ -47,11 +49,14 @@ public record EventPage(
     List<ActiveAlert> activeAlerts,
     List<WeatherForecast> forecast,
     List<WeatherWarningView> warnings,
-    Instant imageUpdatedAt) {
+    Instant imageUpdatedAt,
+    List<String> queuePoints,
+    int venueRadiusMeters) {
 
   public EventPage {
     // A page cached by an earlier release has none.
     queues = queues == null ? List.of() : List.copyOf(queues);
+    queuePoints = queuePoints == null ? List.of() : List.copyOf(queuePoints);
     activeAlerts = activeAlerts == null ? List.of() : List.copyOf(activeAlerts);
     forecast = forecast == null ? List.of() : List.copyOf(forecast);
     warnings = warnings == null ? List.of() : List.copyOf(warnings);

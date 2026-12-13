@@ -6,7 +6,7 @@
 
 ## Context
 
-An organization adds an image to its event (FR-089), and a participant will attach a photo to a report (FR-090). Both are uploaded files of up to 5 MB that must be checked and cleaned before they are kept (SR-025), and each must reach only whoever may see what it belongs to: an event's image follows who may see the event (SR-001, [ADR 0005](0005-authentication-in-core-with-jwt.md)), a report's photo only the event's organization (SR-007).
+An organization adds an image to its event (FR-089), and a participant will attach a photo to a report (FR-090). Both are uploaded files of up to 5 MB that must be checked and cleaned before they are kept (SR-025), and each must reach only whoever may see what it belongs to: an event's image follows who may see the event (SR-001, [ADR 0005](0005-authentication-in-core-with-jwt.md)), a report's photo only its reporter and the event's organization (FR-090, SR-007).
 
 Crowded has no file storage yet. Its only database is the shared PostgreSQL ([ADR 0002](0002-shared-database-with-table-ownership.md)), on the single Azure VM ([ADR 0013](0013-single-azure-vm-docker-swarm-with-terraform.md)).
 
