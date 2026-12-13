@@ -43,17 +43,23 @@ abstract interface class RoutingApi {
 }
 
 /// OpenStreetMap's public OSRM servers, one per travel mode, at most one
-/// request per second as their policy asks (ADR 0018).
+/// request per second as their policy asks (ADR 0023).
 class HttpRoutingApi implements RoutingApi {
   HttpRoutingApi({
     required this._client,
     this.baseUrl = 'https://routing.openstreetmap.de',
     this.timeout = const Duration(seconds: 8),
+    this.minInterval = const Duration(seconds: 1),
   });
 
   final http.Client _client;
   final String baseUrl;
   final Duration timeout;
+
+  /// The least time between two requests.
+  final Duration minInterval;
+
+  DateTime? _lastRequest;
 
   @override
   Future<RouteEstimate> route(LatLng from, LatLng to, TravelMode mode) async {
@@ -66,6 +72,12 @@ class HttpRoutingApi implements RoutingApi {
       '${from.longitude},${from.latitude};${to.longitude},${to.latitude}'
       '?overview=full&geometries=geojson',
     );
+    final last = _lastRequest;
+    if (last != null) {
+      final wait = minInterval - DateTime.now().difference(last);
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+    }
+    _lastRequest = DateTime.now();
     final http.Response response;
     try {
       response = await _client

@@ -84,14 +84,14 @@ class _DirectionsScreenState extends State<DirectionsScreen>
     final venue = event.location;
     if (venue == null || _locating) return;
     final store = AppStore.read(context);
-    if (!store.locationAllowed) {
+    if (!store.directionsLocationAllowed) {
       final allowed = await showLocationRequest(
         context,
         event.name,
         purpose: LocationPurpose.directions,
       );
       if (!allowed || !mounted) return;
-      store.allowLocation();
+      store.allowDirectionsLocation();
     }
     setState(() {
       _locating = true;
@@ -107,15 +107,17 @@ class _DirectionsScreenState extends State<DirectionsScreen>
       });
       return;
     }
-    RouteEstimate? walk;
-    RouteEstimate? car;
-    var failed = false;
-    try {
-      walk = await store.routingApi.route(origin, venue, TravelMode.walk);
-      car = await store.routingApi.route(origin, venue, TravelMode.car);
-    } on RoutingException {
-      failed = true;
+    Future<RouteEstimate?> estimate(TravelMode mode) async {
+      try {
+        return await store.routingApi.route(origin, venue, mode);
+      } on RoutingException {
+        return null;
+      }
     }
+
+    final walk = await estimate(TravelMode.walk);
+    final car = await estimate(TravelMode.car);
+    final failed = walk == null && car == null;
     if (!mounted) return;
     setState(() {
       _locating = false;
@@ -248,7 +250,7 @@ class _DirectionsScreenState extends State<DirectionsScreen>
       venueLabel: event.venue,
       origin: _origin,
       originLabel: desktop ? 'Estás aqui' : null,
-      path: _walk?.path ?? const [],
+      path: _walk?.path ?? _car?.path ?? const [],
       height: height,
       radius: desktop ? const Radius.circular(18) : AppRadii.card,
       onUnavailable: () => setState(() => _mapUnavailable = true),
@@ -278,9 +280,9 @@ class _DirectionsScreenState extends State<DirectionsScreen>
 
   /// The way to ask for the route, or what went wrong asking.
   Widget? _routePrompt(Event event) {
-    if (event.location == null || _mapUnavailable) return null;
+    if (event.location == null) return null;
     if (_locating) return const AppLoadingState(message: 'A obter a posição');
-    if (_origin != null && !_locationFailed) return null;
+    if (_origin != null && !_locationFailed && !_routeFailed) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
@@ -343,7 +345,9 @@ class _DirectionsScreenState extends State<DirectionsScreen>
     }
     final now = store.now;
     final rows = <Widget>[
-      for (final line in found.lines) _ArrivalRow(line: line, now: now),
+      for (final line in found.lines)
+        if (_upcoming(line, now) case final upcoming?)
+          _ArrivalRow(line: upcoming, now: now),
       for (final text in found.generalDisruptions) _DisruptionRow(title: text),
       if (_walk != null)
         _RouteRow(icon: Icons.directions_walk, title: 'A pé', estimate: _walk!),
@@ -398,6 +402,24 @@ class _DirectionsScreenState extends State<DirectionsScreen>
       ],
     );
   }
+}
+
+/// [line] without the arrivals that already happened, which a kept answer
+/// can hold; null when none is left.
+LineArrivals? _upcoming(LineArrivals line, DateTime now) {
+  final next = [
+    for (final at in line.next)
+      if (!at.isBefore(now)) at,
+  ];
+  if (next.isEmpty) return null;
+  if (next.length == line.next.length) return line;
+  return LineArrivals(
+    line: line.line,
+    headsign: line.headsign,
+    stopName: line.stopName,
+    next: next,
+    disruption: line.disruption,
+  );
 }
 
 class _Divided extends StatelessWidget {
