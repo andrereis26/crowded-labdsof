@@ -83,6 +83,9 @@ class TicketsApiException implements Exception {
 
   bool get ticketGone => code == 'TICKET_NOT_FOUND';
 
+  /// The file is over the 10 MB Core takes.
+  bool get fileTooLarge => code == 'HTTP_413';
+
   @override
   String toString() => 'TicketsApiException($code)';
 }
@@ -90,8 +93,9 @@ class TicketsApiException implements Exception {
 /// Ticket import in Core (`POST /tickets` and
 /// `POST /ticket-imports/{importId}/event-code`).
 abstract interface class TicketsApi {
-  /// Uploads a ticket PDF for the signed-in participant.
-  Future<TicketUploadResult> uploadPdf(Uint8List bytes, String fileName);
+  /// Uploads a ticket PDF, or a screenshot or photo of it (PNG or JPEG), for
+  /// the signed-in participant. Core tells them apart by the file's bytes.
+  Future<TicketUploadResult> upload(Uint8List bytes, String fileName);
 
   /// Completes the pending import [importId] with the event code printed on
   /// the ticket. Core decides the event from the code.
@@ -120,7 +124,7 @@ class HttpTicketsApi implements TicketsApi {
   final Uri _base;
 
   @override
-  Future<TicketUploadResult> uploadPdf(Uint8List bytes, String fileName) async {
+  Future<TicketUploadResult> upload(Uint8List bytes, String fileName) async {
     final request = http.MultipartRequest('POST', _base.resolve('tickets'))
       ..files.add(
         http.MultipartFile.fromBytes('file', bytes, filename: fileName),

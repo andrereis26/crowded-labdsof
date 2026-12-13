@@ -1,5 +1,6 @@
 package com.crowded.core.ticket.infrastructure.persistence.mapper;
 
+import com.crowded.core.ticket.domain.model.ImportMethod;
 import com.crowded.core.ticket.domain.model.TicketDetails;
 import com.crowded.core.ticket.domain.model.TicketExtraction;
 import com.crowded.core.ticket.domain.model.TicketImport;
@@ -21,6 +22,7 @@ public interface TicketImportPersistenceMapper {
     return TicketImport.restore(
         entity.id(),
         entity.ownerId(),
+        entity.method() == null ? ImportMethod.PDF_UPLOAD : entity.method(),
         entity.encryptedEntryCode(),
         new TicketExtraction(
             entity.extractedEventCode(),

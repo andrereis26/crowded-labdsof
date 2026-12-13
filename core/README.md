@@ -16,14 +16,14 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 | `POST /events/{eventId}/alerts` | An organization sends an operational alert to the participants connected to its event, which they see live on its page | #41 |
 | `GET /events/{eventId}`, `GET /events/{eventId}/changes`, `GET /events/{eventId}/live` | A connected participant or the organization reads the event page and its change history, and follows the page live | #34 |
 | `PUT`, `DELETE` and `GET /events/{eventId}/image` | Adds, removes and reads an event's image | #172 |
-| `POST /tickets` | Imports a ticket from its PDF | #20 |
+| `POST /tickets` | Imports a ticket from its PDF, or from a screenshot or photo of it | #20, #138 |
 | `POST /connections` | Connects a participant to a public event with its access code | #139 |
 | `GET /me/connections` | Lists the signed-in participant's events, those that have not ended first, with each one's latest change, active alerts and, for a ticket, gate, sector and seat | #24 |
 | `DELETE /me/connections/{connectionId}` | Removes a ticket or leaves a public event, which ends the participant's access and closes their live streams | #26 |
 
 - **Responsibility:** domain rules, authentication (issues JWTs), REST API, Organization API, live event-page updates (SSE), AI ticket extraction and alert drafts. Applies the changes detected by Jobs.
 - **Owns (writes):** users, organizations, events, connections, on-site information, weather, alerts, surveys, reports, incidents.
-- **Dependencies:** Spring Web MVC, Validation, Spring Data JPA with the PostgreSQL driver, Spring AMQP, Spring Data Redis, Spring Security with OAuth2 Resource Server (JWT), MapStruct, Apache PDFBox and ZXing (reading imported tickets and their QR codes); ArchUnit in the tests.
+- **Dependencies:** Spring Web MVC, Validation, Spring Data JPA with the PostgreSQL driver, Spring AMQP, Spring Data Redis, Spring Security with OAuth2 Resource Server (JWT), MapStruct, Apache PDFBox and ZXing (reading imported tickets and their QR codes); ArchUnit in the tests. The Tesseract program, installed in the image, reads the text of ticket pictures ([ADR 0024](../docs/deliverables/adr/0024-tesseract-for-reading-ticket-pictures.md)); without it Core still reads the QR code and the participant types the event code.
 
 ## Stack
 

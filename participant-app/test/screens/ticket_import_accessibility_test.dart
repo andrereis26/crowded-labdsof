@@ -51,6 +51,7 @@ Future<void> _pump(
 void main() {
   setUp(() {
     ticketPdfPicker = () async => (bytes: Uint8List(3), name: 'bilhete.pdf');
+    ticketImagePicker = () async => (bytes: Uint8List(3), name: 'bilhete.png');
   });
 
   for (final size in [const Size(390, 844), const Size(1440, 900)]) {
@@ -72,6 +73,29 @@ void main() {
       // The ticket has no QR code.
       answer.complete(http.Response('{"code":"QR_CODE_NOT_FOUND"}', 400));
       await tester.pumpAndSettle();
+      await _expectAccessible(tester);
+
+      semantics.dispose();
+    });
+  }
+
+  for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+    testWidgets('P2 with a picture meets the accessibility guidelines at '
+        '$size', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final answer = Completer<http.Response>();
+      await _pump(tester, size, (_) => answer.future);
+
+      // While Core reads the picture.
+      await tester.tap(find.text('Captura de ecrã ou foto'));
+      await tester.pump();
+      await tester.pump();
+      await _expectAccessible(tester);
+
+      // The picture has no readable QR code, and the way to try another one.
+      answer.complete(http.Response('{"code":"QR_CODE_NOT_FOUND"}', 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Não encontrámos o código QR do bilhete'), findsOne);
       await _expectAccessible(tester);
 
       semantics.dispose();

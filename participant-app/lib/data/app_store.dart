@@ -1475,12 +1475,34 @@ class AppStore extends ChangeNotifier {
   /// Throws [TicketsApiException] when Core refuses it or cannot be reached.
   /// A ticket that another account already has ends as
   /// [ImportOutcome.linkedToAnotherAccount].
-  Future<ImportOutcome> importPdf(Uint8List bytes, String fileName) async {
+  Future<ImportOutcome> importPdf(Uint8List bytes, String fileName) =>
+      _importFile(bytes, fileName, TicketOrigin.pdf);
+
+  /// Imports a screenshot or a photo of a ticket, as [importPdf] does a PDF.
+  /// Without Core, the demo "reads" a misspelled event code.
+  Future<ImportOutcome> importImage(Uint8List bytes, String fileName) {
+    if (ticketsApi == null) {
+      pendingImport = const TicketImport(
+        fileName: 'bilhete-fado.jpg',
+        origin: TicketOrigin.image,
+        readCode: 'FADO-2O26',
+      );
+      notifyListeners();
+      return Future.value(ImportOutcome.needsEventCode);
+    }
+    return _importFile(bytes, fileName, TicketOrigin.image);
+  }
+
+  Future<ImportOutcome> _importFile(
+    Uint8List bytes,
+    String fileName,
+    TicketOrigin origin,
+  ) async {
     final api = ticketsApi;
-    if (api == null) return _addTicket(_demoCode, TicketOrigin.pdf);
+    if (api == null) return _addTicket(_demoCode, origin);
     final TicketUploadResult result;
     try {
-      result = await api.uploadPdf(bytes, fileName);
+      result = await api.upload(bytes, fileName);
     } on TicketsApiException catch (e) {
       if (!e.alreadyImported) rethrow;
       pendingImport = null;
@@ -1489,7 +1511,7 @@ class AppStore extends ChangeNotifier {
     }
     switch (result) {
       case TicketConnected():
-        return _addConnected(result);
+        return _addConnected(result, origin);
       case TicketWithoutQrCode():
         pendingImport = null;
         notifyListeners();
@@ -1497,7 +1519,7 @@ class AppStore extends ChangeNotifier {
       case TicketNeedsEventCode(:final importId):
         pendingImport = TicketImport(
           fileName: fileName,
-          origin: TicketOrigin.pdf,
+          origin: origin,
           importId: importId,
         );
         notifyListeners();
@@ -1505,18 +1527,7 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  /// Imports a screenshot or photo of a ticket, with demo data.
-  ImportOutcome importImage() {
-    pendingImport = const TicketImport(
-      fileName: 'bilhete-fado.jpg',
-      origin: TicketOrigin.image,
-      readCode: 'FADO-2O26',
-    );
-    notifyListeners();
-    return ImportOutcome.needsEventCode;
-  }
-
-  ImportOutcome _addConnected(TicketConnected result) {
+  ImportOutcome _addConnected(TicketConnected result, TicketOrigin origin) {
     final event = Event(
       id: result.eventId,
       name: result.eventName,
@@ -1529,7 +1540,7 @@ class AppStore extends ChangeNotifier {
     final ticket = Ticket(
       id: result.ticketId ?? result.connectionId,
       event: event,
-      origin: TicketOrigin.pdf,
+      origin: origin,
       importedAt: now,
       gate: result.gate,
       seat: result.seat,
@@ -1565,7 +1576,11 @@ class AppStore extends ChangeNotifier {
       return outcome;
     }
     try {
-      return _addConnected(await api.submitEventCode(importId, code.trim()));
+      final origin = pendingImport?.origin ?? TicketOrigin.pdf;
+      return _addConnected(
+        await api.submitEventCode(importId, code.trim()),
+        origin,
+      );
     } on TicketsApiException catch (e) {
       final outcome = e.eventNotOnCrowded
           ? ImportOutcome.eventNotOnCrowded

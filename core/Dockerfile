@@ -15,7 +15,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM eclipse-temurin:25-jre-alpine
 # Alpine security fixes published after the base image was built: the image
 # scan fails on fixable HIGH and CRITICAL findings (ADR 0011).
-RUN apk upgrade --no-cache && addgroup -S crowded && adduser -S -G crowded crowded
+# Tesseract with the Portuguese language data reads the text of ticket pictures (ADR 0024).
+RUN apk upgrade --no-cache \
+    && apk add --no-cache tesseract-ocr tesseract-ocr-data-por \
+    && addgroup -S crowded && adduser -S -G crowded crowded
 WORKDIR /app
 # Least to most often changed, so a code change only replaces the last layer.
 COPY --from=build /src/target/extracted/dependencies/ ./

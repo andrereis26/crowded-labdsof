@@ -47,7 +47,7 @@ Based on the [Domain Model](../../README.md#domain-model), the diagram specifies
 
 ## External Integrations
 
-Crowded reaches every external system through an adapter ([ADR 0010](adr/0010-external-integrations.md)). Each adapter has a fake implementation for tests, so no test depends on a real provider (TR-008). Weather comes from IPMA ([ADR 0015](adr/0015-organization-as-the-only-event-source.md)), and ticket extraction from a model on Groq ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Maps and the transport feed are decided in [ADR 0018](adr/0018-openstreetmap-for-maps-and-geocoding.md) and [ADR 0023](adr/0023-carris-metropolitana-and-osrm-for-directions.md). The vendors for the other AI tasks are still open, so their sections state what Crowded sends, what it expects back and the limits it applies, independently of the vendor. There is no ticketing integration: the organization is the only source of event information.
+Crowded reaches every external system through an adapter ([ADR 0010](adr/0010-external-integrations.md)). Each adapter has a fake implementation for tests, so no test depends on a real provider (TR-008). Weather comes from IPMA ([ADR 0015](adr/0015-organization-as-the-only-event-source.md)), and ticket extraction from a model on Groq ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)), which gets the text of a ticket picture from Tesseract running in Core ([ADR 0024](adr/0024-tesseract-for-reading-ticket-pictures.md)). Maps and the transport feed are decided in [ADR 0018](adr/0018-openstreetmap-for-maps-and-geocoding.md) and [ADR 0023](adr/0023-carris-metropolitana-and-osrm-for-directions.md). The vendors for the other AI tasks are still open, so their sections state what Crowded sends, what it expects back and the limits it applies, independently of the vendor. There is no ticketing integration: the organization is the only source of event information.
 
 | Integration | Used by | Direction and protocol | In the MVP | When it fails |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ Intervals, timeouts and rate limits below are initial values. They are checked w
 - **Model.** Ticket extraction uses `qwen/qwen3.8-27b` on Groq's free plan, over HTTPS with the key in `GROQ_API_KEY` ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). The vendor for alert drafts and report grouping is still open (ADR 0010).
 - **Protocol.** JSON and structured output: the response must match a fixed schema for each task.
 - **Data sent.**
-  - *Ticket extraction:* text extracted locally from the ticket PDF, or read locally by OCR from the screenshot, with personal data (name, email, tax number) and entry codes removed (SR-004, SR-018). Entry codes are decoded locally, without AI (FR-070).
+  - *Ticket extraction:* text extracted locally from the ticket PDF, or read locally by OCR (Tesseract in Core, [ADR 0024](adr/0024-tesseract-for-reading-ticket-pictures.md)) from the screenshot, with personal data (name, email, tax number) and entry codes removed (SR-004, SR-018). Entry codes are decoded locally, without AI (FR-070).
   - *Alert drafts:* the event's current state (crowd level, queues, open incidents) and the organizer's short input.
   - *Report grouping:* category, time and description of each report, without the reporter's identity (SR-007).
 - **Data received.** Only the fields of the schema: the event code and the gate, sector and seat for a ticket, a draft text for an alert, and groups of report ids with a short summary for incidents.

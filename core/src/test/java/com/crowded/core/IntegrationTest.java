@@ -17,6 +17,7 @@ import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,6 +33,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * with the demo data, and the service connects as its own database user ({@link TestDatabase}):
  *
  * <ul>
+ *   <li>OCR of ticket pictures is replaced by {@link TestImageTextReader}, which the tests tell
+ *       what each picture reads as.
  *   <li>Do not add {@code @MockitoBean}, {@code @TestPropertySource} or {@code @DirtiesContext} to
  *       a subclass: each one starts another context.
  *   <li>Tests run in parallel. A test that only reads the shared state inherits the {@link
@@ -42,6 +45,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * </ul>
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(TestImageTextReader.class)
 @ResourceLock(value = IntegrationTest.SHARED_STATE, mode = READ)
 public abstract class IntegrationTest {
 

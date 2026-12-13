@@ -13,6 +13,7 @@ All tickets are invented. Names, emails and tax numbers appear as `[REMOVIDO]`, 
 | `run.py` | Runs one method over a dataset: `rules`, the baseline without AI, or `groq`, with the prompt Core sends |
 | `score.py` | Scores result files against their dataset |
 | `make_pdfs.py` | Turns tickets into PDFs with a test QR code, to import them through Core end to end |
+| `make_images.py`, `run_ocr.py`, `score_ocr.py` | Turn tickets into pictures, read them with Tesseract and score the text read: [Pictures and OCR](#pictures-and-ocr) |
 | `results/` | The reference results on the platform tickets: `groq.json` (`qwen/qwen3.8-27b`, as deployed) and `rules.json`. A new run is compared with them to catch regressions |
 
 Each ticket has an `id`, a `kind` (`representative`, `difficult` or `adverse`), its `text` and the `expected` values of `eventCode`, `gate`, `sector` and `seat` (`null` when the ticket has none).
@@ -67,11 +68,24 @@ The new run is scored next to the reference results, so a regression shows at on
 python make_pdfs.py data/platform-tickets.json <output folder> p01-ticketline-concerto p28-injecao-instrucoes
 ```
 
+## Pictures and OCR
+
+The evidence of [ADR 0024](../../docs/deliverables/adr/0024-tesseract-for-reading-ticket-pictures.md): how well OCR on Crowded's own machine reads the text of a ticket picture, before the text goes to the AI. `make_images.py` draws each of the 30 platform tickets as a clean screenshot, a photo turned by 5 to 7 degrees with noise and JPEG compression, a cropped one and a small blurred one (120 pictures). `run_ocr.py` reads them with Tesseract and `score_ocr.py` counts the pictures whose text holds the expected event code, gate, sector and seat. They need Pillow and a font (`FONT` sets its path; DejaVu on Debian), and Docker for Tesseract (`alpine` with `tesseract-ocr` and `tesseract-ocr-data-por`), run with `--cpus 1`.
+
+Run in December 2026 on the platform tickets, event code found in the picture's text:
+
+| Engine | Clean | Angled | Blurred | Time (median / max) | Peak memory |
+|---|---|---|---|---|---|
+| Tesseract 5.5, `por` (deployed) | 27/27 | 13/27 | 5/27 | 2.8 / 6.5 s | 59 MB |
+| PaddleOCR PP-OCRv5 mobile Latin, through RapidOCR | 27/27 | 26/27 | 23/27 | 5.1 / 11 s | 473 MB |
+
+The pictures are drawn, not photographed, and Tesseract ran without preparing them, so real photos can differ. Repeat this before changing the engine.
+
 ## Still Missing
 
 For the evaluation dataset (#72), as planned in the [Responsible AI Opportunity Assessment](../../docs/deliverables/responsible-ai-opportunity-assessment.md#evaluation-approach):
 
-- ticket PDFs and screenshots as files, including low-quality scans, photos at an angle, cropped screenshots and several tickets in one file;
+- ticket PDFs and real screenshots and photos as files, including low-quality scans and several tickets in one file (the pictures above are drawn);
 - more tickets without an event code and in other languages, and more embedded instructions;
 - the share of tickets matched without typing the code, wrong matches, and the time to add a ticket compared with typing the code;
 - datasets for alert drafts and report grouping.

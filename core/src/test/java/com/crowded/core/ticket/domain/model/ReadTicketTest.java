@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class ReadTicketTest {
 
   private static String withoutPersonalData(String text, String entryCode) {
-    return new ReadTicket(entryCode, text).textWithoutPersonalData();
+    return new ReadTicket(entryCode, text, ImportMethod.PDF_UPLOAD).textWithoutPersonalData();
   }
 
   @Test
@@ -28,6 +28,23 @@ class ReadTicketTest {
   void keepsNumbersThatAreNotTaxNumbers() {
     assertThat(withoutPersonalData("Lugar 12, porta 3, 2026, ref 1234567890", "QR"))
         .isEqualTo("Lugar 12, porta 3, 2026, ref 1234567890");
+  }
+
+  @Test
+  void removesWhatFollowsAnEmailOrTaxNumberLabelEvenWhenOcrMisreadsIt() {
+    String text =
+        "E-mail: joana.silva&exemplo.pt\nEmail - rui@@costa,pt\nNIF: 12345678O\nContribuinte: 1 2 3";
+
+    assertThat(withoutPersonalData(text, "QR"))
+        .isEqualTo(
+            "E-mail: "
+                + REMOVED
+                + "\nEmail - "
+                + REMOVED
+                + "\nNIF: "
+                + REMOVED
+                + "\nContribuinte: "
+                + REMOVED);
   }
 
   @Test
@@ -60,9 +77,11 @@ class ReadTicketTest {
 
   @Test
   void isOnlyATicketWithItsQrCode() {
-    assertThatIllegalArgumentException().isThrownBy(() -> new ReadTicket(null, "text"));
-    assertThatIllegalArgumentException().isThrownBy(() -> new ReadTicket(" ", "text"));
-    assertThat(new ReadTicket("QR", null).text()).isEmpty();
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new ReadTicket(null, "text", ImportMethod.PDF_UPLOAD));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new ReadTicket(" ", "text", ImportMethod.PDF_UPLOAD));
+    assertThat(new ReadTicket("QR", null, ImportMethod.PDF_UPLOAD).text()).isEmpty();
   }
 
   @Test
@@ -72,6 +91,7 @@ class ReadTicketTest {
 
   @Test
   void neverPrintsTheEntryCode() {
-    assertThat(new ReadTicket("QR-ENTRY-0001", "text").toString()).doesNotContain("QR-ENTRY-0001");
+    assertThat(new ReadTicket("QR-ENTRY-0001", "text", ImportMethod.PDF_UPLOAD).toString())
+        .doesNotContain("QR-ENTRY-0001");
   }
 }

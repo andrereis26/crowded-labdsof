@@ -9,7 +9,6 @@ import com.crowded.core.shared.domain.exception.ConflictException;
 import com.crowded.core.shared.domain.exception.RuleViolationException;
 import com.crowded.core.ticket.domain.model.ConnectedTicket;
 import com.crowded.core.ticket.domain.model.EntryCodeHash;
-import com.crowded.core.ticket.domain.model.ImportMethod;
 import com.crowded.core.ticket.domain.model.MatchMethod;
 import com.crowded.core.ticket.domain.model.Ticket;
 import com.crowded.core.ticket.domain.model.TicketImport;
@@ -116,7 +115,7 @@ public final class TicketConnections {
             pending.getExtraction().extractedFields(),
             pending.getEncryptedEntryCode(),
             hash,
-            ImportMethod.PDF_UPLOAD,
+            pending.getMethod(),
             matchMethod);
     connections.addTicketConnection(connection);
     tickets.add(ticket, pending.getExtraction(), now);
