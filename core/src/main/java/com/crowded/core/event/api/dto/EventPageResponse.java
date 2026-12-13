@@ -19,6 +19,8 @@ import java.util.UUID;
  * @param activeAlerts the alerts sent and not resolved, the newest first
  * @param imageUpdatedAt when its image was uploaded, to fetch it again when it changes; null when
  *     it has none
+ * @param queuePoints the names of every queue point, in order
+ * @param venueRadiusMeters how far from the venue a participant may report
  */
 public record EventPageResponse(
     UUID id,
@@ -36,9 +38,12 @@ public record EventPageResponse(
     List<QueueTimeResponse> queues,
     List<ActiveAlertResponse> activeAlerts,
     WeatherResponse weather,
-    Instant imageUpdatedAt) {
+    Instant imageUpdatedAt,
+    List<String> queuePoints,
+    int venueRadiusMeters) {
 
   public EventPageResponse {
+    queuePoints = List.copyOf(queuePoints);
     queues = List.copyOf(queues);
     activeAlerts = List.copyOf(activeAlerts);
   }

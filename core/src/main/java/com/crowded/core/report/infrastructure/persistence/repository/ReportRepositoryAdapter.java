@@ -1,0 +1,32 @@
+package com.crowded.core.report.infrastructure.persistence.repository;
+
+import com.crowded.core.report.domain.model.Report;
+import com.crowded.core.report.domain.repository.ReportRepository;
+import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+
+/** {@link ReportRepository} on PostgreSQL. */
+@Repository
+class ReportRepositoryAdapter implements ReportRepository {
+
+  private final SpringDataReportRepository reports;
+  private final ReportPersistenceMapper mapper;
+
+  ReportRepositoryAdapter(SpringDataReportRepository reports, ReportPersistenceMapper mapper) {
+    this.reports = reports;
+    this.mapper = mapper;
+  }
+
+  @Override
+  public void add(Report report) {
+    // Written at once, so its photo can refer to it in the same transaction.
+    reports.saveAndFlush(mapper.toEntity(report));
+  }
+
+  @Override
+  public Optional<Report> findById(UUID id) {
+    return reports.findById(id).map(mapper::toDomain);
+  }
+}

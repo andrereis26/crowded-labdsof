@@ -535,6 +535,8 @@ export interface Report {
   at: Date
   /** Wait estimate given by the participant, e.g. "20–40 min". */
   estimate?: string
+  /** The photo the participant attached, shown only to the organization. */
+  photo?: string
 }
 
 export interface Incident {
@@ -638,6 +640,8 @@ export function demoIncidents(now: Date): Incident[] {
         text,
         estimate,
         at: minAgo(13 - i),
+        // Stands in for a participant's photo until the reports come from Core.
+        photo: i === 0 ? festivalImage : undefined,
       })),
       confirmations: { yes: 12, no: 2 },
       assignee: 'Ana Ramos',

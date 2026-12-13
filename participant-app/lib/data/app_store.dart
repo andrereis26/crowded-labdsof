@@ -22,6 +22,8 @@ import 'notifications_api.dart';
 import 'offline_cache.dart';
 import 'push_api.dart';
 import 'routing_api.dart';
+import 'report_photo.dart';
+import 'reports_api.dart';
 import 'tickets_api.dart';
 import 'transport_api.dart';
 
@@ -51,6 +53,8 @@ class AppStore extends ChangeNotifier {
     this.deviceLocation = const GeolocatorLocation(),
     this.mapTiles,
     Future<bool> Function(Uri url)? openUrl,
+    this.reportsApi,
+    this.photoPicker = const DevicePhotoPicker(),
   }) : _clock = clock ?? DateTime.now,
        _auth = auth ?? HttpAuthApi() {
     // Core's APIs send the session's token or cookies, and refresh it.
@@ -119,8 +123,7 @@ class AppStore extends ChangeNotifier {
   late final TransportApi transportApi;
   late final RoutingApi routingApi;
 
-  /// The device's approximate position, asked only after the participant
-  /// agreed.
+  /// The device's position, asked only after the participant agreed.
   final DeviceLocation deviceLocation;
 
   /// Where the map's tiles come from; null for OpenStreetMap's.
@@ -142,6 +145,12 @@ class AppStore extends ChangeNotifier {
     _transport[eventId] = found;
     return found;
   }
+
+  /// Core's reports. Without it, reports stay on this device (demo data).
+  final ReportsApi? reportsApi;
+
+  /// The camera and gallery a report's photo comes from.
+  final PhotoPicker photoPicker;
 
   late final Map<String, Event> _registered;
   late List<Ticket> _tickets;
@@ -450,8 +459,8 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Location (P10). Asked once; the distance check is a demo toggle until
-  // the device location is used.
+  // Location (P10). Asked once. Core's events check the device's position;
+  // demo events use a toggle.
 
   bool locationAllowed = false;
 
@@ -478,8 +487,31 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Within 500 m of the venue, as required to report (P12).
-  bool isNearVenue(Event event) => !_awayFromVenue;
+  LatLng? _position;
+
+  /// Whether [event]'s reports go to Core.
+  bool sendsToCore(Event event) =>
+      reportsApi != null && _coreId.hasMatch(event.id);
+
+  /// Reads the device's position, for the checks of a report.
+  Future<void> locate() async {
+    _position = await deviceLocation.precise();
+    notifyListeners();
+  }
+
+  /// Whether the device's position is unknown, for an event that needs it.
+  bool locationUnknown(Event event) => sendsToCore(event) && _position == null;
+
+  /// Within the event's radius of the venue, as required to report (P12).
+  /// Core checks it again with the position sent.
+  bool isNearVenue(Event event) {
+    if (!sendsToCore(event)) return !_awayFromVenue;
+    final here = _position;
+    final venue = event.location;
+    return here != null &&
+        venue != null &&
+        const Distance().distance(venue, here) <= event.reportRadiusMeters;
+  }
 
   // Events and tickets.
 
@@ -1372,23 +1404,55 @@ class AppStore extends ChangeNotifier {
 
   ParticipantReport? lastReport;
 
-  ParticipantReport sendReport({
+  /// Sends a report, to Core for its events. A category that needs presence
+  /// reads the position now and sends it once.
+  ///
+  /// Throws [ReportsException] when Core refuses it or cannot be reached, or
+  /// with `LOCATION_REQUIRED` when the position cannot be read.
+  Future<ParticipantReport> sendReport({
     required Event event,
     required ReportCategory category,
-    required VenuePlace place,
+    VenuePlace? place,
     WaitTime? waitTime,
     CrowdLevel? crowdLevel,
     String description = '',
-  }) {
+    ReportPhoto? photo,
+  }) async {
+    final text = description.trim();
+    var id = 'report-${now.millisecondsSinceEpoch}';
+    var confirmationRequested = category.needsPresence;
+    final api = reportsApi;
+    if (api != null && sendsToCore(event)) {
+      LatLng? here;
+      if (category.needsPresence) {
+        here = await deviceLocation.precise();
+        if (here == null) throw const ReportsException('LOCATION_REQUIRED');
+      }
+      final receipt = await api.submit(
+        event.id,
+        ReportDraft(
+          categoryCode: category.code,
+          description: text.isEmpty ? null : text,
+          crowdLevel: crowdLevel?.name.toUpperCase(),
+          queuePoint: place?.name,
+          waitMinutes: waitTime?.minutes,
+          location: here,
+          photo: photo,
+        ),
+      );
+      id = receipt.id;
+      confirmationRequested = receipt.confirmationRequested;
+    }
     final report = ParticipantReport(
-      id: 'report-${now.millisecondsSinceEpoch}',
+      id: id,
       eventId: event.id,
       category: category,
       place: place,
       sentAt: now,
       waitTime: waitTime,
       crowdLevel: crowdLevel,
-      description: description.trim(),
+      description: text,
+      confirmationRequested: confirmationRequested,
     );
     lastReport = report;
     _contributions.add(
@@ -1398,7 +1462,9 @@ class AppStore extends ChangeNotifier {
         eventId: event.id,
         eventName: event.name,
         title: report.title,
-        status: 'Enviado · a pedir confirmação a quem está perto',
+        status: confirmationRequested
+            ? 'Enviado · a pedir confirmação a quem está perto'
+            : 'Enviado à organização',
         at: now,
         tone: AppTagTone.warning,
       ),

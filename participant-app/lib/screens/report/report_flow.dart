@@ -5,11 +5,9 @@ import '../../data/app_store.dart';
 import '../../data/models.dart';
 import '../../ui/ui.dart';
 import '../event/location_request_sheet.dart';
+import '../shared/shell.dart';
 import 'report_result_screen.dart';
 import 'report_screen.dart';
-
-/// Distance from the venue within which participants can report (P12).
-const reportRadiusMeters = 500;
 
 enum _AwayChoice { retry, lostAndFound }
 
@@ -21,14 +19,44 @@ Future<void> startReport(
   ReportCategory? category,
 }) async {
   final store = AppStore.read(context);
-  if (!store.locationAllowed) {
-    final allowed = await showLocationRequest(context, event.name);
-    if (!allowed || !context.mounted) return;
-    store.allowLocation();
+  final core = store.sendsToCore(event);
+  if (core) {
+    // The list of events has neither the venue's position nor its queue
+    // points; the event's page does.
+    await store.refreshEvent(event.id);
+    if (!context.mounted) return;
+    event = store.eventById(event.id) ?? event;
+    if ((category?.needsPresence ?? true) &&
+        store.syncOf(event.id)?.failure != null &&
+        event.location == null) {
+      showMessage(
+        context,
+        'Não foi possível abrir o reporte. Verifica a ligação e tenta de novo.',
+      );
+      return;
+    }
+  }
+  // Lost items need no location.
+  if (category?.needsPresence ?? true) {
+    if (!store.locationAllowed) {
+      final allowed = await showLocationRequest(context, event.name);
+      if (!context.mounted) return;
+      if (allowed) {
+        store.allowLocation();
+      } else if (!core) {
+        return;
+      }
+    }
+    if (core && store.locationAllowed) {
+      await store.locate();
+      if (!context.mounted) return;
+    }
   }
 
   final near = store.isNearVenue(event);
-  final blocked = !near && (category?.needsPresence ?? true);
+  // Without permission the form opens for lost items only.
+  final blocked =
+      !near && store.locationAllowed && (category?.needsPresence ?? true);
 
   if (!isDesktopLayout(context)) {
     if (blocked) {
@@ -75,7 +103,6 @@ Future<void> startReport(
       onClose: () => Navigator.pop(context),
       child: ReportForm(
         event: event,
-        nearVenue: near,
         initialCategory: category,
         desktop: true,
         onSent: (report) => Navigator.pop(context, report),

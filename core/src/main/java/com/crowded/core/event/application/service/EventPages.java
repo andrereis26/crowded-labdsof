@@ -95,6 +95,8 @@ public class EventPages {
         alerts.findByEvents(List.of(eventId)).getOrDefault(eventId, List.of()),
         weather.getForecast(),
         weather.getWarnings().stream().map(WeatherWarningView::of).toList(),
-        images.findUpdatedAt(List.of(eventId)).get(eventId));
+        images.findUpdatedAt(List.of(eventId)).get(eventId),
+        event.getQueuePoints().names(),
+        event.getConfirmations().rules().venueRadiusMeters());
   }
 }

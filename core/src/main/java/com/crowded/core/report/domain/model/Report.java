@@ -1,0 +1,206 @@
+package com.crowded.core.report.domain.model;
+
+import com.crowded.core.event.domain.model.Coordinates;
+import com.crowded.core.event.domain.model.Event;
+import com.crowded.core.event.domain.model.ReportCategory;
+import com.crowded.core.shared.domain.exception.NotFoundException;
+import com.crowded.core.shared.domain.exception.RuleViolationException;
+import com.crowded.core.user.domain.model.User;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * What a participant saw at an event. Who reported it is kept, for their history and to delete it
+ * with their account, but never shown to anyone else.
+ */
+public final class Report {
+
+  private static final String CROWD_LEVEL = "CROWD_LEVEL";
+  private static final String QUEUE_LENGTH = "QUEUE_LENGTH";
+
+  private final UUID id;
+  private final UUID eventId;
+  private final UUID reporterId;
+  private final String categoryCode;
+  private final ReportDetail detail;
+  private final ReportDescription description;
+  private final Instant reportedAt;
+  private final boolean locationVerified;
+  private final Confidence confidence;
+
+  private Report(
+      UUID id,
+      UUID eventId,
+      UUID reporterId,
+      String categoryCode,
+      ReportDetail detail,
+      ReportDescription description,
+      Instant reportedAt,
+      boolean locationVerified,
+      Confidence confidence) {
+    this.id = Objects.requireNonNull(id, "id");
+    this.eventId = Objects.requireNonNull(eventId, "eventId");
+    this.reporterId = Objects.requireNonNull(reporterId, "reporterId");
+    this.categoryCode = Objects.requireNonNull(categoryCode, "categoryCode");
+    this.detail = Objects.requireNonNull(detail, "detail");
+    this.description = description;
+    this.reportedAt = Objects.requireNonNull(reportedAt, "reportedAt");
+    this.locationVerified = locationVerified;
+    this.confidence = Objects.requireNonNull(confidence, "confidence");
+  }
+
+  /**
+   * A report of {@code category} at {@code event}. A category that is not personal is accepted only
+   * from near the venue; the location is checked here and never kept.
+   *
+   * @param location where the participant is; null when they did not share it, ignored for a
+   *     personal category
+   * @throws RuleViolationException when the detail does not fit the category, or a category that
+   *     needs the location comes without it
+   * @throws com.crowded.core.shared.domain.exception.NotAllowedException when they are not near the
+   *     venue
+   * @throws com.crowded.core.shared.domain.exception.ConflictException when the event is cancelled
+   *     or ended
+   */
+  public static Report submit(
+      Event event,
+      ReportCategory category,
+      UUID reporterId,
+      ReportDetail detail,
+      ReportDescription description,
+      Coordinates location,
+      Instant now) {
+    event.checkAcceptsReports();
+    checkDetail(event, category.code(), detail);
+    boolean nearVenue = false;
+    if (!category.personal()) {
+      if (location == null) {
+        throw new RuleViolationException(
+            "LOCATION_REQUIRED",
+            "Share your location to report this: it only checks that you are at the event.");
+      }
+      event.checkIsNear(location);
+      nearVenue = true;
+    }
+    return new Report(
+        UUID.randomUUID(),
+        event.getId(),
+        reporterId,
+        category.code(),
+        detail,
+        description,
+        now,
+        nearVenue,
+        Confidence.unconfirmed(now));
+  }
+
+  /** A stored report, as it was saved. */
+  public static Report restore(
+      UUID id,
+      UUID eventId,
+      UUID reporterId,
+      String categoryCode,
+      ReportDetail detail,
+      ReportDescription description,
+      Instant reportedAt,
+      boolean locationVerified,
+      Confidence confidence) {
+    return new Report(
+        id,
+        eventId,
+        reporterId,
+        categoryCode,
+        detail,
+        description,
+        reportedAt,
+        locationVerified,
+        confidence);
+  }
+
+  private static void checkDetail(Event event, String category, ReportDetail detail) {
+    boolean crowd = category.equals(CROWD_LEVEL);
+    boolean queue = category.equals(QUEUE_LENGTH);
+    if (crowd && detail.crowdLevel() == null) {
+      throw new RuleViolationException("CROWD_LEVEL_REQUIRED", "Choose how crowded it is.");
+    }
+    if (queue && detail.queuePoint() == null) {
+      throw new RuleViolationException("QUEUE_POINT_REQUIRED", "Choose the queue you mean.");
+    }
+    if (!crowd && detail.crowdLevel() != null
+        || !queue && (detail.queuePoint() != null || detail.waitMinutes() != null)) {
+      throw new RuleViolationException(
+          "DETAIL_NOT_APPLICABLE", "That detail does not belong to this category.");
+    }
+    if (queue) {
+      event.checkHasQueuePoint(detail.queuePoint());
+    }
+  }
+
+  /**
+   * Lets through who may see this report's photo: the participant who sent it, or an active member
+   * of the organization of {@code event}. Anyone else is told there is no such photo.
+   *
+   * @throws NotFoundException otherwise
+   */
+  public void checkPhotoCanBeSeenBy(User user, Event event) {
+    boolean reporter = user.getId().equals(reporterId);
+    boolean organizer = event.getId().equals(eventId) && user.isMemberOf(event.getOrganizationId());
+    if (!reporter && !organizer) {
+      throw new NotFoundException("REPORT_PHOTO_NOT_FOUND", "There is no such photo.");
+    }
+  }
+
+  public UUID getId() {
+    return id;
+  }
+
+  public UUID getEventId() {
+    return eventId;
+  }
+
+  public UUID getReporterId() {
+    return reporterId;
+  }
+
+  public String getCategoryCode() {
+    return categoryCode;
+  }
+
+  public ReportDetail getDetail() {
+    return detail;
+  }
+
+  /** Null when nothing was written. */
+  public ReportDescription getDescription() {
+    return description;
+  }
+
+  public Instant getReportedAt() {
+    return reportedAt;
+  }
+
+  /** Whether the participant was near the venue when they reported. */
+  public boolean isLocationVerified() {
+    return locationVerified;
+  }
+
+  public Confidence getConfidence() {
+    return confidence;
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof Report report && id.equals(report.id);
+  }
+
+  @Override
+  public int hashCode() {
+    return id.hashCode();
+  }
+
+  @Override
+  public String toString() {
+    return "Report[" + id + ", " + categoryCode + "]";
+  }
+}

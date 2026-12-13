@@ -9,6 +9,7 @@ import 'data/auth_api.dart';
 import 'data/connections_api.dart';
 import 'data/notification_settings_api.dart';
 import 'data/push_api.dart';
+import 'data/reports_api.dart';
 import 'dev/component_gallery.dart';
 import 'data/models.dart';
 import 'data/offline_cache.dart';
@@ -258,6 +259,7 @@ class _CrowdedAppState extends State<CrowdedApp> {
       push: widget.push,
       pushDevicesApi: HttpPushDevicesApi(client: auth.client),
       offlineCache: SecureOfflineCache(),
+      reportsApi: HttpReportsApi(client: auth.client()),
     );
     unawaited(store.restoreSession());
     return store;

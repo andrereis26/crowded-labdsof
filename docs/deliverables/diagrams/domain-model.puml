@@ -307,6 +307,10 @@ package "Reports & Incidents" {
     confidence : Confidence
   }
 
+  class ReportPhoto <<Value Object>> {
+    image
+  }
+
   class ReportCategory <<Entity>> {
     code
     name
@@ -462,6 +466,7 @@ Report "0..*" -down-> "1" ReportCategory : classified as
 Event "1" *-[norank]- "0..*" EventCategorySetting : set by organization
 EventCategorySetting "0..*" -down-> "1" ReportCategory
 Report "1" *-down- "0..*" Confirmation
+Report "1" *-down- "0..1" ReportPhoto
 User "1" -[norank]-> "0..*" Confirmation : answers\n(anonymous)
 Report *-down- Confidence
 Confidence .down.> ConfidenceLevel

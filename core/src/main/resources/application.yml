@@ -100,6 +100,7 @@ crowded:
     # Enough for the tickets of a family or group and a few retries; each import
     # may call the AI provider, so it also caps its cost.
     ticket-imports-per-user: 20 # per hour
+    reports-per-user: 10 # per hour
   # Tesseract reads the text of ticket pictures in Core's own container (ADR 0024).
   # crowded.ocr.tesseract-command (default tesseract) is the program to run. A picture
   # that takes longer than the timeout is read as having no text.

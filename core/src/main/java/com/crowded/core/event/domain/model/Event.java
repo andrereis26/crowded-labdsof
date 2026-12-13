@@ -209,6 +209,42 @@ public final class Event {
   }
 
   /**
+   * Checks that participants can still report at this event.
+   *
+   * @throws ConflictException when the event is cancelled or ended
+   */
+  public void checkAcceptsReports() {
+    if (CLOSED.contains(state.status())) {
+      throw new ConflictException("EVENT_CLOSED", "This event is cancelled or ended.");
+    }
+  }
+
+  /**
+   * Checks that {@code location} is within the radius the organization chose around the venue, so
+   * reports come from people who can see what happens.
+   *
+   * @throws NotAllowedException when it is not, or the venue is not on the map
+   */
+  public void checkIsNear(Coordinates location) {
+    Coordinates venue = state.venue().coordinates();
+    if (venue == null || venue.metersTo(location) > confirmations.rules().venueRadiusMeters()) {
+      throw new NotAllowedException("NOT_AT_VENUE", "You need to be at the event to report this.");
+    }
+  }
+
+  /**
+   * Checks that {@code name} is one of this event's queue points.
+   *
+   * @throws RuleViolationException when it is not
+   */
+  public void checkHasQueuePoint(String name) {
+    if (queuePoints.names().stream().noneMatch(name::equals)) {
+      throw new RuleViolationException(
+          "QUEUE_POINT_UNKNOWN", "The event has no queue point " + name + ".");
+    }
+  }
+
+  /**
    * Applies the official change {@code request}, published by {@code provenance}, and returns it;
    * empty when the event already is as the request asks, such as a change sent twice.
    *

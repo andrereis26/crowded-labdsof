@@ -35,6 +35,13 @@ public final class OutboxMessage {
         message.messageId(), NotificationRequested.ROUTING_KEY, payload, now, traceParent);
   }
 
+  /** The outbox message that carries {@code message}. */
+  public static OutboxMessage of(
+      ReportSubmitted message, String payload, Instant now, String traceParent) {
+    return new OutboxMessage(
+        message.messageId(), ReportSubmitted.ROUTING_KEY, payload, now, traceParent);
+  }
+
   /** A stored message, as it was saved. */
   public static OutboxMessage restore(
       UUID id, String routingKey, String payload, Instant createdAt, String traceParent) {

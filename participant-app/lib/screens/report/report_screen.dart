@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/app_store.dart';
 import '../../data/models.dart';
+import '../../data/report_photo.dart';
+import '../../data/reports_api.dart';
 import '../../ui/ui.dart';
 import '../../utils/pt_format.dart';
 import '../shared/event_context_row.dart';
@@ -48,7 +52,6 @@ class ReportScreen extends StatelessWidget {
       children: [
         ReportForm(
           event: event,
-          nearVenue: store.isNearVenue(event),
           initialCategory: category,
           onSent: (report) => context.pushReplacement(
             '/event/${report.eventId}/report-result?status=sent',
@@ -60,13 +63,12 @@ class ReportScreen extends StatelessWidget {
   }
 }
 
-/// Category, place, details and description of a report. Sends it with
+/// Category, details, description and photo of a report. Sends it with
 /// [AppStore.sendReport] and hands the result to [onSent].
 class ReportForm extends StatefulWidget {
   const ReportForm({
     super.key,
     required this.event,
-    required this.nearVenue,
     required this.onSent,
     required this.onCancel,
     this.initialCategory,
@@ -74,9 +76,6 @@ class ReportForm extends StatefulWidget {
   });
 
   final Event event;
-
-  /// Away from the venue, only lost items can be reported.
-  final bool nearVenue;
   final ReportCategory? initialCategory;
   final ValueChanged<ParticipantReport> onSent;
   final VoidCallback onCancel;
@@ -89,33 +88,47 @@ class ReportForm extends StatefulWidget {
 }
 
 class _ReportFormState extends State<ReportForm> {
-  late ReportCategory? _category =
-      widget.nearVenue || widget.initialCategory == ReportCategory.lostAndFound
-      ? widget.initialCategory
-      : ReportCategory.lostAndFound;
-  late Event _event = widget.event;
+  late Event _selected = widget.event;
+
+  /// The chosen event, with its page from Core once loaded.
+  Event get _event => AppStore.of(context).eventById(_selected.id) ?? _selected;
+  late ReportCategory? _category = widget.initialCategory;
+  ReportPhoto? _photo;
+  bool _sending = false;
+  String? _error;
   VenuePlace? _place;
   WaitTime? _waitTime;
   CrowdLevel? _crowdLevel;
   final _description = TextEditingController();
 
-  List<ReportCategory> get _categories => widget.nearVenue
-      ? ReportCategory.values
-      : const [ReportCategory.lostAndFound];
+  /// Away from the venue, only lost items can be reported.
+  bool get _near => AppStore.of(context).isNearVenue(_event);
+
+  /// An event from Core without queue points has no queue to report.
+  List<ReportCategory> get _categories => !_near
+      ? const [ReportCategory.lostAndFound]
+      : [
+          for (final category in ReportCategory.values)
+            if (category != ReportCategory.queue || _places.isNotEmpty)
+              category,
+        ];
 
   List<VenuePlace> get _places =>
-      _event.places.isEmpty ? _fallbackPlaces : _event.places;
+      _event.places.isEmpty && !AppStore.of(context).sendsToCore(_event)
+      ? _fallbackPlaces
+      : _event.places;
 
-  bool get _isValid {
-    final category = _category;
-    if (category == null || _place == null) return false;
-    return switch (category) {
-      ReportCategory.queue => _waitTime != null,
-      ReportCategory.crowd => _crowdLevel != null,
-      ReportCategory.lostAndFound => _description.text.trim().isNotEmpty,
-      _ => true,
-    };
-  }
+  /// The category chosen, while it can still be reported.
+  ReportCategory? get _chosen =>
+      !_near ? ReportCategory.lostAndFound : _category;
+
+  bool get _isValid => switch (_chosen) {
+    null => false,
+    ReportCategory.queue => _place != null && _waitTime != null,
+    ReportCategory.crowd => _crowdLevel != null,
+    ReportCategory.lostAndFound => _description.text.trim().isNotEmpty,
+    _ => true,
+  };
 
   @override
   void dispose() {
@@ -123,16 +136,90 @@ class _ReportFormState extends State<ReportForm> {
     super.dispose();
   }
 
-  void _send() {
-    final report = AppStore.read(context).sendReport(
-      event: _event,
-      category: _category!,
-      place: _place!,
-      waitTime: _category == ReportCategory.queue ? _waitTime : null,
-      crowdLevel: _category == ReportCategory.crowd ? _crowdLevel : null,
-      description: _description.text,
+  Future<void> _send() async {
+    final category = _chosen!;
+    if (_description.text.trim().length > 500) {
+      setState(() => _error = 'A descrição tem mais de 500 caracteres.');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final report = await AppStore.read(context).sendReport(
+        event: _event,
+        category: category,
+        place: category == ReportCategory.queue ? _place : null,
+        waitTime: category == ReportCategory.queue ? _waitTime : null,
+        crowdLevel: category == ReportCategory.crowd ? _crowdLevel : null,
+        description: _description.text,
+        photo: _photo,
+      );
+      if (mounted) widget.onSent(report);
+    } on ReportsException catch (e) {
+      if (mounted) setState(() => _error = _refusal(e.code));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Core's refusal, worded for the participant.
+  static String _refusal(String code) => switch (code) {
+    'RATE_LIMITED' => 'Já enviaste muitos reportes. Tenta mais tarde.',
+    'NOT_AT_VENUE' =>
+      'Não estás perto do recinto. Daqui só podes reportar perdidos e '
+          'achados.',
+    'LOCATION_REQUIRED' =>
+      'Não conseguimos obter a tua localização. Ativa-a e tenta de novo.',
+    'NOT_CONNECTED' => 'Já não estás ligado a este evento.',
+    'EVENT_CLOSED' => 'Este evento já não aceita reportes.',
+    'QUEUE_POINT_UNKNOWN' => 'Essa fila já não existe. Escolhe outra.',
+    'IMAGE_TOO_LARGE' => 'A foto tem mais de 5 MB. Escolhe outra.',
+    'IMAGE_TYPE_NOT_ACCEPTED' ||
+    'IMAGE_INVALID' => 'Usa uma foto JPEG, PNG ou WebP.',
+    'NETWORK' => 'Sem ligação. Tenta de novo.',
+    _ => 'Não foi possível enviar o reporte. Tenta de novo.',
+  };
+
+  Future<void> _choosePhoto() async {
+    final source = await showAppBottomSheet<PhotoSource>(
+      context: context,
+      builder: (context) => AppListGroup(
+        children: [
+          AppListTile(
+            icon: Icons.photo_camera_outlined,
+            title: 'Tirar foto',
+            showChevron: false,
+            onTap: () => Navigator.pop(context, PhotoSource.camera),
+          ),
+          AppListTile(
+            icon: Icons.photo_library_outlined,
+            title: 'Escolher da galeria',
+            showChevron: false,
+            onTap: () => Navigator.pop(context, PhotoSource.gallery),
+          ),
+        ],
+      ),
     );
-    widget.onSent(report);
+    if (source == null || !mounted) return;
+    ReportPhoto? photo;
+    try {
+      photo = await AppStore.read(context).photoPicker.pick(source);
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = 'Não foi possível abrir a câmara ou a galeria.',
+        );
+      }
+      return;
+    }
+    if (photo == null || !mounted) return;
+    final refusal = photo.refusal;
+    setState(() {
+      _error = refusal;
+      if (refusal == null) _photo = photo;
+    });
   }
 
   Future<void> _chooseEvent(List<Event> events) async {
@@ -168,9 +255,10 @@ class _ReportFormState extends State<ReportForm> {
     );
     if (chosen == null || chosen.id == _event.id || !mounted) return;
     setState(() {
-      _event = chosen;
+      _selected = chosen;
       _place = null;
     });
+    unawaited(AppStore.read(context).refreshEvent(chosen.id));
   }
 
   /// "A decorrer · Parque da Cidade" or "Hoje às 22:00 · Jardim do Palácio".
@@ -186,14 +274,17 @@ class _ReportFormState extends State<ReportForm> {
     final store = AppStore.of(context);
     final today = store.eventsToday;
     final canChoose = today.length > 1;
-    final tag = widget.nearVenue
+    final category = _chosen;
+    final tag = _near
         ? AppTag(
             label: desktop ? 'Estás no recinto' : 'No recinto',
             tone: AppTagTone.success,
             icon: Icons.check,
           )
-        : const AppTag(
-            label: 'Longe do recinto',
+        : AppTag(
+            label: store.locationUnknown(_event)
+                ? 'Sem localização'
+                : 'Longe do recinto',
             icon: Icons.location_off_outlined,
           );
     final header = Column(
@@ -234,11 +325,21 @@ class _ReportFormState extends State<ReportForm> {
       style: desktop ? AppTextStyles.bodyLarge : AppTextStyles.headline,
     );
     final sendButton = AppButton(
-      label: 'Enviar reporte',
+      label: _sending ? 'A enviar…' : 'Enviar reporte',
       icon: Icons.send_outlined,
       expand: !desktop,
-      onPressed: _isValid ? _send : null,
+      onPressed: _isValid && !_sending ? _send : null,
     );
+    final error = switch (_error) {
+      final message? => Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          style: AppTextStyles.bodySecondary.copyWith(color: AppColors.danger),
+        ),
+      ),
+      null => null,
+    };
 
     if (desktop) {
       return Column(
@@ -248,21 +349,29 @@ class _ReportFormState extends State<ReportForm> {
           header,
           question,
           _categoryRow(),
-          if (_category != null)
+          if (category != null)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpacing.xl,
               children: [
+                if (_detailFields().isNotEmpty)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.lg,
+                      children: _detailFields(),
+                    ),
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: AppSpacing.lg,
-                    children: [_placeField(), ?_detailField()],
+                    children: [_descriptionField(), _photoField()],
                   ),
                 ),
-                Expanded(child: _descriptionField()),
               ],
             ),
+          ?error,
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             spacing: AppSpacing.md,
@@ -286,15 +395,16 @@ class _ReportFormState extends State<ReportForm> {
         header,
         question,
         _categoryGrid(),
-        if (_category != null)
+        if (category != null)
           AppPanel(
-            title: '${_category!.label} · detalhes',
+            title: '${category.label} · detalhes',
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xl,
               vertical: AppSpacing.lg,
             ),
-            children: [_placeField(), ?_detailField(), _descriptionField()],
+            children: [..._detailFields(), _descriptionField(), _photoField()],
           ),
+        ?error,
         sendButton,
       ],
     );
@@ -303,7 +413,7 @@ class _ReportFormState extends State<ReportForm> {
   Widget _tile(ReportCategory category) => AppCategoryTile(
     icon: category.icon,
     label: category.label,
-    selected: _category == category,
+    selected: _chosen == category,
     onTap: () => setState(() => _category = category),
   );
 
@@ -341,6 +451,46 @@ class _ReportFormState extends State<ReportForm> {
     ),
   );
 
+  /// The fields only some categories have.
+  List<Widget> _detailFields() => [
+    if (_chosen == ReportCategory.queue) _placeField(),
+    ?_detailField(),
+  ];
+
+  Widget _photoField() {
+    final photo = _photo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.xs,
+      children: [
+        const AppFieldLabel('Foto (opcional · até 5 MB)'),
+        if (photo == null)
+          AppButton.secondary(
+            label: 'Tirar foto ou escolher da galeria',
+            icon: Icons.image_outlined,
+            onPressed: _sending ? null : _choosePhoto,
+          )
+        else ...[
+          ClipRRect(
+            borderRadius: const BorderRadius.all(AppRadii.field),
+            child: Image.memory(
+              photo.bytes,
+              height: 160,
+              fit: BoxFit.cover,
+              semanticLabel: 'Foto escolhida para o reporte',
+              errorBuilder: (context, error, stack) =>
+                  const SizedBox(height: 160),
+            ),
+          ),
+          AppButton.link(
+            label: 'Remover foto',
+            onPressed: _sending ? null : () => setState(() => _photo = null),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _placeField() => AppSelectField<VenuePlace>(
     label: 'Onde?',
     value: _place,
@@ -354,7 +504,7 @@ class _ReportFormState extends State<ReportForm> {
   Widget? _detailField() {
     final Widget control;
     final String label;
-    switch (_category) {
+    switch (_chosen) {
       case ReportCategory.queue:
         label = 'Tempo de espera';
         control = AppSegmentedControl<WaitTime>(
@@ -386,7 +536,7 @@ class _ReportFormState extends State<ReportForm> {
   }
 
   Widget _descriptionField() {
-    final lost = _category == ReportCategory.lostAndFound;
+    final lost = _chosen == ReportCategory.lostAndFound;
     return AppTextField.multiline(
       label: lost ? 'O que perdeste?' : 'Descrição',
       optional: !lost,

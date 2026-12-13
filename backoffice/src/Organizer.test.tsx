@@ -665,6 +665,12 @@ describe('O8–O9 incidents and per-event confirmations', () => {
     expect(within(nav).getByLabelText('3 pendentes')).toBeInTheDocument()
   })
 
+  it('shows the photo a participant attached to a report', async () => {
+    await renderAt('/organization/incidents/fila-porta-c')
+
+    expect(screen.getAllByRole('img', { name: /^Foto anexada ao reporte das / })).toHaveLength(1)
+  })
+
   it('filters incident groups and previews the selected one', async () => {
     const user = userEvent.setup()
     await renderAt('/organization/incidents')
