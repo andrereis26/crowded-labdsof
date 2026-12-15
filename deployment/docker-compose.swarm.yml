@@ -92,7 +92,7 @@ services:
   # next handshake. A failed attempt is tried again after 15 minutes, within
   # Let's Encrypt's limit of 5 failures an hour.
   certbot:
-    image: certbot/certbot:v5.10.0
+    image: certbot/certbot:v5.11.0
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
