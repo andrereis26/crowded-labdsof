@@ -395,6 +395,67 @@ describe('events in Core', () => {
     ).rejects.toMatchObject({ code: 'EVENT_CLOSED' })
   })
 
+  it('asks Core for an AI alert draft and reads the facts it was written from', async () => {
+    const drafted = recording(200, {
+      message: 'A Porta B está fechada. Usem a Porta C.',
+      facts: {
+        crowd: {
+          level: 'HIGH',
+          provenance: { sourceName: 'Ribeira Live', lastUpdatedAt: '2026-11-14T21:00:00Z' },
+        },
+        queues: [
+          {
+            pointName: 'Porta C',
+            waitMinutes: 5,
+            provenance: { sourceName: 'Ribeira Live', lastUpdatedAt: '2026-11-14T21:01:00Z' },
+          },
+        ],
+        openIncidents: [{ summary: 'Fila enorme', reportedAt: '2026-11-14T20:50:00Z' }],
+      },
+    })
+
+    expect(
+      await httpEventsApi(drafted.fetchImpl, '/api').draftAlert('e-1', 'Porta B fechada'),
+    ).toEqual({
+      message: 'A Porta B está fechada. Usem a Porta C.',
+      facts: {
+        crowd: {
+          level: 'high',
+          publishedBy: 'Ribeira Live',
+          publishedAt: new Date('2026-11-14T21:00:00Z'),
+        },
+        queues: [
+          {
+            point: 'Porta C',
+            minutes: 5,
+            publishedBy: 'Ribeira Live',
+            publishedAt: new Date('2026-11-14T21:01:00Z'),
+          },
+        ],
+        openIncidents: [{ summary: 'Fila enorme', reportedAt: new Date('2026-11-14T20:50:00Z') }],
+      },
+    })
+    expect(drafted.calls[0].url).toBe('/api/events/e-1/alerts/draft')
+    expect(drafted.calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(drafted.calls[0].init?.body))).toEqual({ brief: 'Porta B fechada' })
+
+    const none = recording(200, {
+      message: 'Olá.',
+      facts: { crowd: null, queues: [], openIncidents: [] },
+    })
+    expect((await httpEventsApi(none.fetchImpl).draftAlert('e-1', 'Olá')).facts.crowd).toBe(
+      undefined,
+    )
+
+    const down = recording(503, { code: 'AI_UNAVAILABLE' })
+    await expect(httpEventsApi(down.fetchImpl).draftAlert('e-1', 'Olá')).rejects.toMatchObject({
+      code: 'AI_UNAVAILABLE',
+    })
+    expect(eventErrorMessage('AI_UNAVAILABLE')).toBe(
+      'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.',
+    )
+  })
+
   it('gives each upload of the event image its own address, and uploads and removes it', async () => {
     const api = httpEventsApi(fetch, '/api')
     expect(api.imageUrl({ id: 'e-1', imageUpdatedAt: '2026-11-19T10:00:00Z' })).toBe(

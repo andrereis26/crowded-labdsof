@@ -85,6 +85,14 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
       )
       return { ...alert, recipients: stored.find((e) => e.id === eventId)?.connected ?? 0 }
     },
+    async draftAlert(eventId, brief) {
+      check('draftAlert')
+      const event = stored.find((e) => e.id === eventId)
+      return {
+        message: `Rascunho: ${brief}`,
+        facts: { crowd: event?.crowd, queues: event?.queues ?? [], openIncidents: [] },
+      }
+    },
     imageUrl(event) {
       return `/api/events/${event.id}/image?v=${event.imageUpdatedAt ?? ''}`
     },

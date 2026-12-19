@@ -1,15 +1,8 @@
 package com.crowded.core.ticket.infrastructure.config;
 
+import com.crowded.core.shared.infrastructure.config.GroqChat;
 import com.crowded.core.ticket.domain.repository.TicketExtractor;
-import java.net.http.HttpClient;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Ticket extraction with a model on Groq's OpenAI-compatible API (ADR 0020). It receives only the
@@ -29,50 +22,14 @@ final class GroqTicketExtractor implements TicketExtractor {
   // answer long, slow and costly in the provider's daily token limit.
   private static final int MAX_ANSWER_TOKENS = 200;
 
-  private final RestClient client;
-  private final String model;
+  private final GroqChat chat;
 
   GroqTicketExtractor(String baseUrl, String apiKey, String model, Duration timeout) {
-    HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(http);
-    requests.setReadTimeout(timeout);
-    this.client =
-        RestClient.builder()
-            .baseUrl(baseUrl)
-            .requestFactory(requests)
-            .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
-            .build();
-    this.model = model;
+    this.chat = new GroqChat(baseUrl, apiKey, model, timeout);
   }
 
   @Override
   public String extract(String textWithoutPersonalData) {
-    Map<String, Object> request =
-        Map.of(
-            "model",
-            model,
-            "temperature",
-            0,
-            "max_completion_tokens",
-            MAX_ANSWER_TOKENS,
-            "response_format",
-            Map.of("type", "json_object"),
-            "messages",
-            List.of(
-                Map.of("role", "system", "content", INSTRUCTIONS),
-                Map.of("role", "user", "content", textWithoutPersonalData)));
-    JsonNode answer =
-        client
-            .post()
-            .uri("/chat/completions")
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(request)
-            .retrieve()
-            .body(JsonNode.class);
-    JsonNode message = answer == null ? null : answer.path("choices").path(0).path("message");
-    if (message == null || !message.path("content").isString()) {
-      throw new IllegalStateException("The AI provider answered without content");
-    }
-    return message.path("content").asString();
+    return chat.complete(INSTRUCTIONS, textWithoutPersonalData, MAX_ANSWER_TOKENS);
   }
 }

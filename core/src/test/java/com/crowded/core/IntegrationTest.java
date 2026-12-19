@@ -121,12 +121,19 @@ public abstract class IntegrationTest {
     registry.add("spring.rabbitmq.listener.simple.retry.max-interval", () -> "200ms");
   }
 
+  /** The message of every alert draft the fake AI provider writes. */
+  protected static final String FAKE_DRAFT = "A Porta B está fechada. Usem a Porta C.";
+
+  /** A brief that makes the fake AI provider answer outside the draft's schema. */
+  protected static final String OFF_SCHEMA = "fora do esquema";
+
   private static final Pattern EVENT_CODE_LINE = Pattern.compile("C.digo do evento: ([A-Z0-9-]+)");
 
   /**
-   * A stand-in for the AI provider of ticket extraction: it answers with the event code printed
-   * after "Código do evento:" in the ticket's text, and with no code when there is none, so a test
-   * chooses the event a ticket matches by the code in its PDF.
+   * A stand-in for the AI provider. For a ticket it answers with the event code printed after
+   * "Código do evento:" in the ticket's text, and with no code when there is none, so a test
+   * chooses the event a ticket matches by the code in its PDF. For an alert draft it answers with
+   * {@link #FAKE_DRAFT}, or outside the draft's schema when the brief says {@link #OFF_SCHEMA}.
    */
   private static final HttpServer FAKE_AI = startFakeAi();
 
@@ -138,13 +145,10 @@ public abstract class IntegrationTest {
           exchange -> {
             String request =
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            Matcher code = EVENT_CODE_LINE.matcher(request);
-            String eventCode =
-                code.find() ? "\\\"eventCode\\\": \\\"" + code.group(1) + "\\\", " : "";
             byte[] answer =
-                ("{\"choices\":[{\"message\":{\"content\":\"{"
-                        + eventCode
-                        + "\\\"gate\\\": \\\"A\\\", \\\"sector\\\": \\\"2\\\", \\\"seat\\\": \\\"14\\\"}\"}}]}")
+                ("{\"choices\":[{\"message\":{\"content\":\""
+                        + (request.contains("operational alert") ? draft(request) : ticket(request))
+                        + "\"}}]}")
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, answer.length);
@@ -156,6 +160,22 @@ public abstract class IntegrationTest {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /** The fake ticket extraction, as the escaped content of the provider's answer. */
+  private static String ticket(String request) {
+    Matcher code = EVENT_CODE_LINE.matcher(request);
+    String eventCode = code.find() ? "\\\"eventCode\\\": \\\"" + code.group(1) + "\\\", " : "";
+    return "{"
+        + eventCode
+        + "\\\"gate\\\": \\\"A\\\", \\\"sector\\\": \\\"2\\\", \\\"seat\\\": \\\"14\\\"}";
+  }
+
+  /** The fake alert draft, as the escaped content of the provider's answer. */
+  private static String draft(String request) {
+    return request.contains(OFF_SCHEMA)
+        ? "{\\\"message\\\": \\\"Evacuem.\\\", \\\"action\\\": \\\"send_alert\\\"}"
+        : "{\\\"message\\\": \\\"" + FAKE_DRAFT + "\\\"}";
   }
 
   /** A fresh 256-bit key for the entry codes of imported tickets, so no key is committed. */

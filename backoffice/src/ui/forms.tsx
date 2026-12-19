@@ -5,7 +5,6 @@ import {
   type ComponentProps,
   type ReactNode,
   type SelectHTMLAttributes,
-  type TextareaHTMLAttributes,
 } from 'react'
 import type { Icon } from './components'
 
@@ -149,10 +148,7 @@ export function TextInput({
   )
 }
 
-export function TextArea({
-  className = '',
-  ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea({ className = '', ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       rows={2}

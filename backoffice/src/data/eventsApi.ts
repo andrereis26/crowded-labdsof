@@ -2,6 +2,7 @@ import type { CrowdLevel } from '../ui/styles'
 import { apiBaseUrl } from './auth'
 import {
   categories,
+  type AlertDraft,
   type AlertSeverity,
   type AlertType,
   type ConfirmationSettings,
@@ -43,6 +44,10 @@ export interface EventsApi {
     type: AlertType,
     message: string,
   ): Promise<SentAlert & { recipients: number }>
+  /** Asks the AI for an alert message from the member's brief and the event's
+   * current crowd level, queues and open incidents. Core stores and sends
+   * nothing; it refuses with `AI_UNAVAILABLE` when the AI cannot help. */
+  draftAlert(eventId: string, brief: string): Promise<AlertDraft>
   /** Where an image tag loads the event's image: the browser sends the
    * session cookie (ADR 0021), and each upload gets its own address, so a
    * replaced image is never shown from the cache. */
@@ -139,6 +144,15 @@ function crowdOf(json: CrowdJson): PublishedCrowd {
     level: json.level.toLowerCase() as CrowdLevel,
     publishedBy: json.provenance.sourceName,
     publishedAt: new Date(json.provenance.lastUpdatedAt),
+  }
+}
+
+interface AlertDraftJson {
+  message: string
+  facts: {
+    crowd: CrowdJson | null
+    queues: QueueJson[]
+    openIncidents: { summary: string; reportedAt: string }[]
   }
 }
 
@@ -460,6 +474,20 @@ export function httpEventsApi(
       )
       return { ...alertOf(json), recipients: json.recipientsCount }
     },
+    async draftAlert(eventId, brief) {
+      const json = await call<AlertDraftJson>('POST', `/events/${eventId}/alerts/draft`, { brief })
+      return {
+        message: json.message,
+        facts: {
+          crowd: json.facts.crowd ? crowdOf(json.facts.crowd) : undefined,
+          queues: json.facts.queues.map(queueOf),
+          openIncidents: json.facts.openIncidents.map((i) => ({
+            summary: i.summary,
+            reportedAt: new Date(i.reportedAt),
+          })),
+        },
+      }
+    },
     imageUrl(event) {
       const version = event.imageUpdatedAt ? `?v=${encodeURIComponent(event.imageUpdatedAt)}` : ''
       return `${base}/events/${event.id}/image${version}`
@@ -536,6 +564,10 @@ export function eventErrorMessage(code: string): string {
       return 'Escolhe uma imagem JPEG, PNG ou WebP.'
     case 'IMAGE_INVALID':
       return 'Não foi possível ler esta imagem. Escolhe outra.'
+    case 'AI_UNAVAILABLE':
+      return 'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.'
+    case 'RATE_LIMITED':
+      return 'Já pediste muitos rascunhos nesta hora. Escreve o alerta a partir da tua descrição.'
     case 'NETWORK':
       return 'Não foi possível ligar ao Crowded. Verifica a ligação e tenta novamente.'
     default:

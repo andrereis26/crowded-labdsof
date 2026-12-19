@@ -50,4 +50,36 @@ describe('O6 send an alert accessibility', () => {
     await screen.findByText(/Alerta enviado a/)
     expect(await violations(container)).toEqual([])
   })
+
+  it('has no WCAG 2.1 AA violations with an AI draft and when the AI cannot help', async () => {
+    const user = userEvent.setup()
+    const events = fakeEventsApi()
+    const { container } = render(
+      <MemoryRouter initialEntries={['/organization/alerts']}>
+        <AppWithSession
+          now={new Date(2026, 9, 17, 22, 47)}
+          session={member}
+          eventsApiFor={() => events.api}
+          geocoder={fakeGeocoder}
+        />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Novo alerta' })).toBeVisible())
+
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+    expect(screen.getByLabelText(/O que aconteceu\?/)).toHaveAccessibleDescription(
+      'Descreve o que aconteceu para gerar o rascunho.',
+    )
+    expect(await violations(container)).toEqual([])
+
+    await user.type(screen.getByLabelText(/O que aconteceu\?/), 'Porta B fechada')
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+    await screen.findByText('Rascunho gerado por IA')
+    expect(await violations(container)).toEqual([])
+
+    events.refuse = 'AI_UNAVAILABLE'
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+    await screen.findByText(/A IA não conseguiu gerar o rascunho/)
+    expect(await violations(container)).toEqual([])
+  })
 })
