@@ -14,6 +14,7 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 | `PUT /events/{eventId}/crowd` | An organization publishes its event's crowd level, which connected participants see live | #39 |
 | `PUT /events/{eventId}/queues` | An organization publishes the waiting times at its event's queue points, which connected participants see live | #40 |
 | `POST /events/{eventId}/alerts` | An organization sends an operational alert to the participants connected to its event, which they see live on its page | #41 |
+| `POST /events/{eventId}/alerts/draft` | A member gets an AI draft of an alert from a short brief and the event's current crowd level, queues and open incidents; nothing is stored or sent | #42 |
 | `GET /events/{eventId}`, `GET /events/{eventId}/changes`, `GET /events/{eventId}/live` | A connected participant or the organization reads the event page and its change history, and follows the page live | #34 |
 | `PUT`, `DELETE` and `GET /events/{eventId}/image` | Adds, removes and reads an event's image | #172 |
 | `POST /tickets` | Imports a ticket from its PDF, or from a screenshot or photo of it | #20, #138 |
@@ -111,7 +112,7 @@ The domain is a rich model ([ADR 0017](../docs/deliverables/adr/0017-rich-domain
 | `JWT_PRIVATE_KEY_LOCATION` | Private key Core signs tokens with (`crowded.jwt.private-key-location`). Only Core gets it. | – |
 | `crowded.jwt.lifetime`, `crowded.sessions.*` | The access token's lifetime, and the sessions': by role, without use and at most, plus the cookies' path and `Secure` flag (`application.yml`, [ADR 0021](../docs/deliverables/adr/0021-browser-sessions-in-cookies-with-refresh-tokens.md)) | `15m`; participants `30d`/`90d`, backoffice `12h`/`7d`; `/api`; `true` |
 | `CROWDED_TICKETS_ENTRYCODEKEY` | Base64 256-bit key that encrypts the entry codes of imported tickets with AES-GCM (`crowded.tickets.entry-code-key`). Without it, Core starts but refuses ticket imports (503 `TICKET_IMPORT_UNAVAILABLE`). Locally it is `TICKET_ENTRY_CODE_KEY` of `.env`, which `setup` creates; deployments read the Doppler secret of the same name. | – |
-| `CROWDED_AI_GROQ_APIKEY` | Groq API key, so Core reads imported tickets with AI (`crowded.ai.groq.api-key`, [ADR 0020](../docs/deliverables/adr/0020-groq-for-ticket-extraction.md)). Without it, every extraction fails and the participant types the event code. Locally it is the optional `GROQ_API_KEY` of `.env`; deployments read the Doppler secret of the same name. The model is `crowded.ai.groq.model` | – |
+| `CROWDED_AI_GROQ_APIKEY` | Groq API key, so Core reads imported tickets and drafts alerts with AI (`crowded.ai.groq.api-key`, [ADR 0020](../docs/deliverables/adr/0020-groq-for-ticket-extraction.md), [ADR 0025](../docs/deliverables/adr/0025-groq-for-alert-drafts.md)). Without it, every extraction and draft fails: the participant types the event code and the member writes the alert by hand. Locally it is the optional `GROQ_API_KEY` of `.env`; deployments read the Doppler secret of the same name. The model is `crowded.ai.groq.model` | – |
 
 Tokens are signed with an RSA key pair: Core holds the private key, and every service validates with the public key ([ADR 0005](../docs/deliverables/adr/0005-authentication-in-core-with-jwt.md)).
 

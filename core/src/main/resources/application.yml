@@ -101,6 +101,10 @@ crowded:
     # may call the AI provider, so it also caps its cost.
     ticket-imports-per-user: 20 # per hour
     reports-per-user: 10 # per hour
+    # Each draft calls the AI provider: enough for a busy event, and within the
+    # free plan's daily limit it shares with ticket imports (ADR 0025).
+    alert-drafts-per-user: 30 # per hour
+    alert-drafts-per-organization: 100 # per hour
   # Tesseract reads the text of ticket pictures in Core's own container (ADR 0024).
   # crowded.ocr.tesseract-command (default tesseract) is the program to run. A picture
   # that takes longer than the timeout is read as having no text.
@@ -110,8 +114,13 @@ crowded:
     # The AI gives up after 25 seconds, without retries, so an import ends within
     # 30 seconds; the participant then types the event code.
     ticket-extraction-timeout: 25s
-    # Groq reads the tickets (ADR 0020). crowded.ai.groq.api-key has no default:
-    # without it, every extraction fails and the participant types the event code.
+    # A member under pressure waits at most 10 seconds for a draft, then writes
+    # the alert by hand (ADR 0025).
+    alert-draft-timeout: 10s
+    # Groq reads the tickets and drafts alerts (ADR 0020, ADR 0025).
+    # crowded.ai.groq.api-key has no default: without it, every extraction and
+    # draft fails, and the participant types the event code or the member writes
+    # the alert by hand.
     # A blank key counts as none: the local stack sets one when .env has no key,
     # because Swarm refuses an empty secret.
     groq:

@@ -75,6 +75,23 @@ export interface PublishedCrowd {
   publishedAt: Date
 }
 
+/** An incident participants reported that the organization has not resolved. */
+export interface OpenIncident {
+  summary: string
+  reportedAt: Date
+}
+
+/** A message written by AI for the member to review, edit and approve, with
+ * the event's current state it was written from. */
+export interface AlertDraft {
+  message: string
+  facts: {
+    crowd?: PublishedCrowd
+    queues: PublishedQueue[]
+    openIncidents: OpenIncident[]
+  }
+}
+
 export const statusTag: Record<
   EventStatus,
   { label: string; tone: 'success' | 'info' | 'neutral' | 'danger'; dot: boolean }

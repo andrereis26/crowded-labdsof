@@ -71,7 +71,7 @@ Intervals, timeouts and rate limits below are initial values. They are checked w
 ### AI Provider
 
 - **Purpose.** Three assisted tasks: extracting the event code and ticket details from an imported ticket and drafting alerts for organizers (Core), and grouping similar incident reports (Jobs). The [Responsible AI Opportunity Assessment](responsible-ai-opportunity-assessment.md) describes them and how they are evaluated.
-- **Model.** Ticket extraction uses `qwen/qwen3.8-27b` on Groq's free plan, over HTTPS with the key in `GROQ_API_KEY` ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). The vendor for alert drafts and report grouping is still open (ADR 0010).
+- **Model.** Ticket extraction uses `qwen/qwen3.8-27b` on Groq's free plan, over HTTPS with the key in `GROQ_API_KEY` ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Alert drafts use the same model and key ([ADR 0025](adr/0025-groq-for-alert-drafts.md)). The vendor for report grouping is still open (ADR 0010).
 - **Protocol.** JSON and structured output: the response must match a fixed schema for each task.
 - **Data sent.**
   - *Ticket extraction:* text extracted locally from the ticket PDF, or read locally by OCR (Tesseract in Core, [ADR 0024](adr/0024-tesseract-for-reading-ticket-pictures.md)) from the screenshot, with personal data (name, email, tax number) and entry codes removed (SR-004, SR-018). Entry codes are decoded locally, without AI (FR-070).

@@ -309,6 +309,30 @@ public final class Event {
   }
 
   /**
+   * The facts an alert draft may use at {@code now}: the crowd level and queue times still current
+   * under {@code freshness}, and the {@code openIncidents}. Out-of-date information is left out, so
+   * a draft cannot present it as current.
+   *
+   * @throws ConflictException when the event is cancelled or ended, as it takes no alerts
+   */
+  public AlertFacts factsForAlert(
+      List<OpenIncident> openIncidents, FreshnessPolicy freshness, Instant now) {
+    if (CLOSED.contains(state.status())) {
+      throw new ConflictException("EVENT_CLOSED", "This event is cancelled or ended.");
+    }
+    CrowdStatus currentCrowd =
+        crowd == null || freshness.isStale(InformationKind.CROWD, crowd.provenance(), now)
+            ? null
+            : crowd;
+    List<QueuePoint> currentQueues =
+        queuePoints.timed().stream()
+            .filter(
+                point -> !freshness.isStale(InformationKind.QUEUE, point.time().provenance(), now))
+            .toList();
+    return new AlertFacts(currentCrowd, currentQueues, openIncidents);
+  }
+
+  /**
    * The change a repeated request matches: {@code latest}, the latest published change of its type,
    * when this event still has its values.
    *

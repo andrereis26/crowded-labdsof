@@ -576,7 +576,6 @@ describe('O5–O7 live operations', () => {
   it('sends an alert written by hand once its type and message are filled', async () => {
     const user = userEvent.setup()
     const { events } = await renderAt('/organization/alerts')
-    expect(screen.queryByRole('button', { name: /rascunho/i })).not.toBeInTheDocument()
     expect(screen.getByText('Ainda não enviaste alertas.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Enviar alerta' }))
@@ -619,6 +618,117 @@ describe('O5–O7 live operations', () => {
     )
     expect(screen.getByLabelText('Mensagem')).toHaveValue('O concerto começa às 22h30.')
     expect(screen.getByRole('radio', { name: /Atraso no horário/ })).toBeChecked()
+  })
+
+  it('sends an AI draft only once the member reviews, edits and approves it', async () => {
+    const user = userEvent.setup()
+    const events = fakeEventsApi(
+      demoEvents().map((e, i) =>
+        i === 0
+          ? {
+              ...e,
+              crowd: { level: 'high' as const, publishedBy: 'Ribeira Live', publishedAt: now },
+              queues: [
+                { point: 'Porta C', minutes: 5, publishedBy: 'Ribeira Live', publishedAt: now },
+              ],
+            }
+          : e,
+      ),
+    )
+    await renderAt('/organization/alerts', events)
+
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+    expect(screen.getByText('Descreve o que aconteceu para gerar o rascunho.')).toBeInTheDocument()
+    expect(events.calls).not.toContain('draftAlert')
+
+    await user.type(screen.getByLabelText(/O que aconteceu\?/), 'Porta B fechada, usar C')
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+
+    const message = screen.getByLabelText('Mensagem')
+    await waitFor(() => expect(message).toHaveValue('Rascunho: Porta B fechada, usar C'))
+    expect(message).toHaveFocus()
+    expect(screen.getByText('Rascunho gerado por IA')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Revê o rascunho/ })).toBeInTheDocument()
+    const facts = screen.getByRole('heading', { name: 'Factos usados' }).parentElement!
+    expect(facts).toHaveTextContent('Lotação elevada · Ribeira Live, 22:47')
+    expect(facts).toHaveTextContent('Fila em Porta C: 5 min · Ribeira Live, 22:47')
+    expect(events.calls).not.toContain('sendAlert')
+
+    await user.click(screen.getByRole('radio', { name: /Entrada fechada/ }))
+    await user.type(message, ' Sigam as indicações.')
+    await user.click(screen.getByRole('button', { name: 'Aprovar e enviar' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Alerta enviado a 1 240 pessoas.')
+    expect(events.events[0].alerts?.[0]).toMatchObject({
+      type: 'ENTRANCE_CLOSURE',
+      message: 'Rascunho: Porta B fechada, usar C Sigam as indicações.',
+    })
+    expect(screen.queryByText('Rascunho gerado por IA')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/O que aconteceu\?/)).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Enviar alerta' })).toBeInTheDocument()
+  })
+
+  it('says when there are no current facts and drops the AI label once the draft is cleared', async () => {
+    const user = userEvent.setup()
+    await renderAt('/organization/alerts')
+
+    await user.type(screen.getByLabelText(/O que aconteceu\?/), 'Concerto atrasa 15 min')
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+    expect(await screen.findByText(/Sem lotação, filas ou incidentes atuais/)).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Mensagem'))
+    expect(screen.queryByText('Rascunho gerado por IA')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Factos usados' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'AI_UNAVAILABLE',
+      'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.',
+    ],
+    [
+      'RATE_LIMITED',
+      'Já pediste muitos rascunhos nesta hora. Escreve o alerta a partir da tua descrição.',
+    ],
+    [
+      'HTTP_502',
+      'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.',
+    ],
+  ])(
+    'opens the manual editor with the description when the draft fails with %s',
+    async (code, why) => {
+      const user = userEvent.setup()
+      const { events } = await renderAt('/organization/alerts')
+
+      await user.type(screen.getByLabelText(/O que aconteceu\?/), '  Porta B fechada, usar C ')
+      events.refuse = code
+      await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+
+      const message = screen.getByLabelText('Mensagem')
+      await waitFor(() => expect(message).toHaveValue('Porta B fechada, usar C'))
+      expect(message).toHaveFocus()
+      expect(screen.getByText(why)).toBeInTheDocument()
+      expect(screen.queryByText('Rascunho gerado por IA')).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: /Escreve o alerta/ })).toBeInTheDocument()
+
+      await user.click(screen.getByRole('radio', { name: /Outro/ }))
+      await user.click(screen.getByRole('button', { name: 'Enviar alerta' }))
+      expect(await screen.findByText(/Alerta enviado a/)).toBeInTheDocument()
+      expect(events.events[0].alerts?.[0].message).toBe('Porta B fechada, usar C')
+    },
+  )
+
+  it('keeps what the member already wrote when the draft fails', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/alerts')
+
+    await user.type(screen.getByLabelText('Mensagem'), 'Texto meu.')
+    await user.type(screen.getByLabelText(/O que aconteceu\?/), 'Porta B')
+    events.refuse = 'EVENT_CLOSED'
+    await user.click(screen.getByRole('button', { name: 'Gerar rascunho com IA' }))
+
+    expect(await screen.findByText('Este evento já foi cancelado ou terminou.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Mensagem')).toHaveValue('Texto meu.')
   })
 
   it('counts the alerts of the last seven days on the events page', async () => {

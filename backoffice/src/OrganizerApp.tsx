@@ -298,6 +298,7 @@ export function OrganizerApp({
             <AlertPage
               key={event.id}
               event={event}
+              onDraft={(brief) => api.draftAlert(event.id, brief)}
               onSend={(type, message) => sendAlert(event, type, message)}
             />
           ))}

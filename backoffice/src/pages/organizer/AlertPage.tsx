@@ -1,5 +1,13 @@
-import { Info, Megaphone, Send, TriangleAlert, Users, type LucideIcon } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import {
+  Info,
+  Megaphone,
+  Send,
+  Sparkles,
+  TriangleAlert,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { eventErrorMessage, EventsApiError } from '../../data/eventsApi'
 import {
   alertLabel,
@@ -8,12 +16,22 @@ import {
   connected,
   formatNumber,
   formatTime,
+  type AlertDraft,
   type AlertSeverity,
   type AlertType,
   type OrgEvent,
 } from '../../data/organizer'
-import { Button, PageHeader, Panel, SuccessBanner, Tag, type TagTone } from '../../ui/components'
+import {
+  AiTag,
+  Button,
+  PageHeader,
+  Panel,
+  SuccessBanner,
+  Tag,
+  type TagTone,
+} from '../../ui/components'
 import { Field, RadioDot, RadioOption, TextArea } from '../../ui/forms'
+import { crowdLevels } from '../../ui/styles'
 
 /** The longest message Core accepts. */
 const MAX_LENGTH = 500
@@ -27,27 +45,78 @@ const severityStyles: Record<AlertSeverity, { tone: TagTone; icon: LucideIcon; b
   info: { tone: 'info', icon: Info, box: 'bg-primary-soft text-primary' },
 }
 
-/** O6 · Enviar alerta: the member chooses the kind of alert and writes it
- * without any AI help; Core sends it to everyone connected to the event. */
+/** Refusals of a draft that say more than "the AI cannot help". */
+const draftRefusals = [
+  'RATE_LIMITED',
+  'EVENT_CLOSED',
+  'NETWORK',
+  'NOT_EVENT_ORGANIZATION',
+  'NOT_ORGANIZATION_MEMBER',
+]
+
+/** Why the member writes the alert by hand after asking the AI for a draft. */
+function draftFailure(error: unknown): string {
+  const code = error instanceof EventsApiError ? error.code : 'UNKNOWN'
+  return eventErrorMessage(draftRefusals.includes(code) ? code : 'AI_UNAVAILABLE')
+}
+
+/** O6 · Enviar alerta: the member chooses the kind of alert and writes it, by
+ * hand or from a draft the AI writes from a short description and the event's
+ * current state. A draft is labelled and only sent once the member approves
+ * it; when the AI cannot help, the description starts the message. */
 export function AlertPage({
   event,
+  onDraft,
   onSend,
 }: {
   event: OrgEvent
+  /** Asks the AI for a draft from the member's description. */
+  onDraft: (brief: string) => Promise<AlertDraft>
   /** Sends the alert; resolves with how many people it was sent to. */
   onSend: (type: AlertType, message: string) => Promise<number>
 }) {
   const [type, setType] = useState<AlertType>()
+  const [brief, setBrief] = useState('')
   const [text, setText] = useState('')
-  const [errors, setErrors] = useState<{ type?: string; text?: string }>({})
+  /** The facts of the AI draft in the message, until it is sent or cleared. */
+  const [facts, setFacts] = useState<AlertDraft['facts']>()
+  const [errors, setErrors] = useState<{ type?: string; brief?: string; text?: string }>({})
   const [message, setMessage] = useState('')
   const [failure, setFailure] = useState('')
+  const [fallback, setFallback] = useState('')
+  const [drafting, setDrafting] = useState(false)
   const [sending, setSending] = useState(false)
+  const messageField = useRef<HTMLTextAreaElement>(null)
   const typeErrorId = useId()
 
   const people = connected(event)
   const shortName = event.name.replace(/\s\d{4}$/, '')
   const severity = type ? alertTypes[type].severity : undefined
+
+  const generate = async () => {
+    const description = brief.trim()
+    setMessage('')
+    setFailure('')
+    setFallback('')
+    if (!description) {
+      setErrors((found) => ({ ...found, brief: 'Descreve o que aconteceu para gerar o rascunho.' }))
+      return
+    }
+    setDrafting(true)
+    try {
+      const draft = await onDraft(description)
+      setText(draft.message)
+      setFacts(draft.facts)
+      setErrors((found) => ({ ...found, text: undefined }))
+    } catch (error) {
+      setFacts(undefined)
+      setText((written) => (written.trim() ? written : description))
+      setFallback(draftFailure(error))
+    } finally {
+      setDrafting(false)
+      messageField.current?.focus()
+    }
+  }
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -64,7 +133,10 @@ export function AlertPage({
       const sent = await onSend(type, text.trim())
       setMessage(`Alerta enviado a ${formatNumber(sent)} ${sent === 1 ? 'pessoa' : 'pessoas'}.`)
       setType(undefined)
+      setBrief('')
       setText('')
+      setFacts(undefined)
+      setFallback('')
     } catch (error) {
       setFailure(eventErrorMessage(error instanceof EventsApiError ? error.code : 'UNKNOWN'))
     } finally {
@@ -133,37 +205,88 @@ export function AlertPage({
           <Panel
             title={
               <>
-                <span className="max-sm:hidden">2. </span>Escreve o alerta
+                <span className="max-sm:hidden">2. </span>Descreve a situação
               </>
             }
             titleClassName="text-base"
             className="gap-3"
           >
+            <Field label="O que aconteceu?" optional error={errors.brief}>
+              {(p) => (
+                <TextArea
+                  {...p}
+                  maxLength={MAX_LENGTH}
+                  value={brief}
+                  onChange={(e) => {
+                    setBrief(e.target.value)
+                    setErrors((found) => ({ ...found, brief: undefined }))
+                  }}
+                  placeholder="Ex.: Porta B fechada, usar a C."
+                />
+              )}
+            </Field>
+            <div>
+              <Button
+                variant="ai"
+                size="lg"
+                icon={Sparkles}
+                onClick={generate}
+                disabled={drafting}
+                className="max-sm:w-full"
+              >
+                {drafting ? 'A gerar o rascunho…' : 'Gerar rascunho com IA'}
+              </Button>
+            </div>
+          </Panel>
+
+          <Panel
+            title={
+              <>
+                <span className="max-sm:hidden">3. </span>
+                {facts ? 'Revê o rascunho' : 'Escreve o alerta'}
+              </>
+            }
+            titleClassName="text-base"
+            className={`gap-3 ${facts ? 'border border-ai-border' : ''}`}
+            action={facts && <AiTag />}
+          >
+            {fallback && (
+              <p role="status" className="rounded-xl bg-warning-soft px-3 py-2.5 text-[13px]">
+                {fallback}
+              </p>
+            )}
             <Field
               label="Mensagem"
-              help={`O que aconteceu e o que devem fazer. Até ${MAX_LENGTH} caracteres.`}
+              help={
+                facts
+                  ? 'Escrita pela IA a partir da tua descrição e dos factos abaixo. Revê-a e edita-a antes de aprovar.'
+                  : `O que aconteceu e o que devem fazer. Até ${MAX_LENGTH} caracteres.`
+              }
               error={errors.text}
             >
               {(p) => (
                 <TextArea
                   {...p}
+                  ref={messageField}
                   rows={3}
                   maxLength={MAX_LENGTH}
                   value={text}
                   onChange={(e) => {
                     setText(e.target.value)
+                    if (!e.target.value.trim()) setFacts(undefined)
                     setErrors((found) => ({ ...found, text: undefined }))
                   }}
                   placeholder="Ex.: A Porta B está fechada. Usem a Porta C, 200 m à direita."
                 />
               )}
             </Field>
+            {facts && <FactsUsed facts={facts} />}
           </Panel>
 
           <Panel
             title={
               <>
-                <span className="max-sm:hidden">3. </span>Destinatários
+                <span className="max-sm:hidden">4. </span>Destinatários
               </>
             }
             titleClassName="text-base"
@@ -181,7 +304,7 @@ export function AlertPage({
           )}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button type="submit" size="lg" icon={Send} disabled={sending}>
-              {sending ? 'A enviar…' : 'Enviar alerta'}
+              {sending ? 'A enviar…' : facts ? 'Aprovar e enviar' : 'Enviar alerta'}
             </Button>
           </div>
         </div>
@@ -241,5 +364,40 @@ export function AlertPage({
         </div>
       </div>
     </form>
+  )
+}
+
+/** The event's state the AI was given, next to its draft, so the member can
+ * check that the draft says nothing else. */
+function FactsUsed({ facts }: { facts: AlertDraft['facts'] }) {
+  const items = [
+    ...(facts.crowd
+      ? [
+          `Lotação ${crowdLevels[facts.crowd.level].label.toLowerCase()} · ${facts.crowd.publishedBy}, ${formatTime(facts.crowd.publishedAt)}`,
+        ]
+      : []),
+    ...facts.queues.map(
+      (q) =>
+        `Fila em ${q.point}: ${q.minutes} min · ${q.publishedBy}, ${formatTime(q.publishedAt)}`,
+    ),
+    ...facts.openIncidents.map(
+      (i) => `Incidente: ${i.summary} · desde as ${formatTime(i.reportedAt)}`,
+    ),
+  ]
+  return (
+    <div className="flex flex-col gap-1 rounded-xl bg-background px-3 py-2.5 text-[13px]">
+      <h4 className="font-semibold">Factos usados</h4>
+      {items.length > 0 ? (
+        <ul className="list-disc pl-4">
+          {items.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-ink-secondary">
+          Sem lotação, filas ou incidentes atuais: o rascunho usa só a tua descrição.
+        </p>
+      )}
+    </div>
   )
 }
