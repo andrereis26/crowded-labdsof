@@ -459,8 +459,9 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Location (P10). Asked once. Core's events check the device's position;
-  // demo events use a toggle.
+  // Location (P10). Consent is asked once; the approximate position is read
+  // once per report or answer and forgotten after it. Core's events check
+  // the device's position; demo events use a toggle.
 
   bool locationAllowed = false;
 
@@ -487,15 +488,17 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The position read for the report or answer in progress, never saved.
   LatLng? _position;
 
   /// Whether [event]'s reports go to Core.
   bool sendsToCore(Event event) =>
       reportsApi != null && _coreId.hasMatch(event.id);
 
-  /// Reads the device's position, for the checks of a report.
+  /// Reads the device's approximate position, for the checks of a report or
+  /// an answer.
   Future<void> locate() async {
-    _position = await deviceLocation.precise();
+    _position = await deviceLocation.approximate();
     notifyListeners();
   }
 
@@ -1425,7 +1428,8 @@ class AppStore extends ChangeNotifier {
     if (api != null && sendsToCore(event)) {
       LatLng? here;
       if (category.needsPresence) {
-        here = await deviceLocation.precise();
+        // The position that opened the form, so it is read only once.
+        here = _position ?? await deviceLocation.approximate();
         if (here == null) throw const ReportsException('LOCATION_REQUIRED');
       }
       final receipt = await api.submit(
@@ -1441,6 +1445,7 @@ class AppStore extends ChangeNotifier {
         ),
       );
       id = receipt.id;
+      _position = null;
       // Nobody is asked to confirm a report yet, whatever Core answers, so
       // the app does not say so.
       confirmationRequested = false;
@@ -1483,6 +1488,7 @@ class AppStore extends ChangeNotifier {
     ConfirmationAnswer answer,
   ) {
     request.answer = answer;
+    _position = null;
     if (answer != ConfirmationAnswer.cantSee) {
       _contributions.add(
         Contribution(

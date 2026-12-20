@@ -19,6 +19,18 @@ public record Coordinates(double latitude, double longitude) {
 
   private static final double EARTH_RADIUS_METERS = 6_371_000;
 
+  // Three decimals of a degree are about 110 m.
+  private static final double APPROXIMATE_STEPS_PER_DEGREE = 1_000;
+
+  /** This point rounded to about a hundred metres, all a participant's location is used for. */
+  public Coordinates approximate() {
+    return new Coordinates(round(latitude), round(longitude));
+  }
+
+  private static double round(double degrees) {
+    return Math.round(degrees * APPROXIMATE_STEPS_PER_DEGREE) / APPROXIMATE_STEPS_PER_DEGREE;
+  }
+
   /** The distance over the Earth's surface to {@code other}, in meters (haversine). */
   double metersTo(Coordinates other) {
     double dLat = Math.toRadians(other.latitude - latitude);

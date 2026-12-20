@@ -108,9 +108,6 @@ class FakeLocation implements DeviceLocation {
     calls++;
     return position;
   }
-
-  @override
-  Future<LatLng?> precise() async => position;
 }
 
 /// Tiles that never arrive, so a test needs no network.

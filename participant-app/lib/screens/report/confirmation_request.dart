@@ -13,7 +13,8 @@ const _tag = AppTag(
 );
 
 /// P13 · Pedido de confirmação Sim / Não: a bottom sheet on mobile and a
-/// dialog on desktop, after the location request (P10) if not yet allowed.
+/// dialog on desktop, after the location request (P10) if not yet allowed and
+/// only near the venue.
 Future<void> showConfirmationRequest(
   BuildContext context,
   ConfirmationRequest request,
@@ -27,6 +28,21 @@ Future<void> showConfirmationRequest(
     final allowed = await showLocationRequest(context, request.eventName);
     if (!allowed || !context.mounted) return;
     store.allowLocation();
+  }
+  // Only people at the venue may answer, as for reports.
+  final event = store.eventById(request.eventId);
+  if (event != null) {
+    if (store.sendsToCore(event)) await store.locate();
+    if (!context.mounted) return;
+    if (!store.isNearVenue(event)) {
+      showMessage(
+        context,
+        store.locationUnknown(event)
+            ? 'Não foi possível obter a tua localização. Tenta de novo.'
+            : 'Precisas de estar no recinto para responder.',
+      );
+      return;
+    }
   }
 
   final now = store.now;

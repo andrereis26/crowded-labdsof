@@ -20,6 +20,14 @@ class CoordinatesTest {
   }
 
   @Test
+  void roundsToAboutAHundredMetres() {
+    Coordinates exact = new Coordinates(41.171_649, -8.680_512);
+
+    assertThat(exact.approximate()).isEqualTo(new Coordinates(41.172, -8.681));
+    assertThat(exact.approximate().metersTo(exact)).isLessThan(100);
+  }
+
+  @Test
   void takesBothOrNeither() {
     assertThat(Coordinates.ofNullable(null, null)).isNull();
     assertThat(Coordinates.ofNullable(90.0, -180.0)).isEqualTo(new Coordinates(90, -180));

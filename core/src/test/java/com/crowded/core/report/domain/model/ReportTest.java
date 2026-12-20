@@ -57,6 +57,16 @@ class ReportTest {
   }
 
   @Test
+  void checksOnlyTheApproximateLocation() {
+    // 491 m from the venue, inside its 500 m, but rounded it is 511 m away.
+    Coordinates edge = new Coordinates(41.1736, -8.6766);
+
+    assertThatThrownBy(() -> submit(event(EventStatus.ONGOING), PROBLEM, NOTHING, edge))
+        .isInstanceOfSatisfying(
+            NotAllowedException.class, e -> assertThat(e.getCode()).isEqualTo("NOT_AT_VENUE"));
+  }
+
+  @Test
   void acceptsAPersonalCategoryWithoutLocationFromAnywhere() {
     assertThat(submit(event(EventStatus.ONGOING), LOST, NOTHING, null).isLocationVerified())
         .isFalse();
