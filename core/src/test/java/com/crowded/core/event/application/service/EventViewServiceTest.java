@@ -98,7 +98,8 @@ class EventViewServiceTest {
             List.of(),
             null,
             List.of(),
-            500);
+            500,
+            List.of());
     when(pages.current(event.getId())).thenReturn(page);
 
     assertThat(service.page(PARTICIPANT, event.getId())).isEqualTo(page);

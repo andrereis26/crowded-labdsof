@@ -22,6 +22,16 @@ public interface ReportRepository {
    */
   List<Report> lockReportedSince(Instant since);
 
+  /** Stores the confidence the report has now, in the caller's transaction. */
+  void updateConfidence(Report report);
+
+  /**
+   * The reports whose confidence is Medium or High, locked until the caller's transaction ends;
+   * those another transaction holds are left out. They are the only ones whose level can still
+   * fall.
+   */
+  List<Report> lockConfident();
+
   /** The reports grouped into any of {@code incidentIds}, the oldest first; empty for none. */
   List<Report> findByIncidents(Collection<UUID> incidentIds);
 }

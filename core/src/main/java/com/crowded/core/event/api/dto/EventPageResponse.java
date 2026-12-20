@@ -21,6 +21,7 @@ import java.util.UUID;
  *     it has none
  * @param queuePoints the names of every queue point, in order
  * @param venueRadiusMeters how far from the venue a participant may report
+ * @param estimates what participants report and others confirmed, the most recently updated first
  */
 public record EventPageResponse(
     UUID id,
@@ -40,11 +41,13 @@ public record EventPageResponse(
     WeatherResponse weather,
     Instant imageUpdatedAt,
     List<String> queuePoints,
-    int venueRadiusMeters) {
+    int venueRadiusMeters,
+    List<EstimateResponse> estimates) {
 
   public EventPageResponse {
     queuePoints = List.copyOf(queuePoints);
     queues = List.copyOf(queues);
     activeAlerts = List.copyOf(activeAlerts);
+    estimates = List.copyOf(estimates);
   }
 }

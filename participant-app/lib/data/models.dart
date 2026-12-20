@@ -200,6 +200,9 @@ class ParticipantEstimate {
     required this.confirmed,
     required this.denied,
     required this.confidence,
+    this.lastConfirmedAt,
+    this.queuePoint,
+    this.source,
   });
 
   final String title;
@@ -208,6 +211,19 @@ class ParticipantEstimate {
   final int confirmed;
   final int denied;
   final ConfidenceLevel confidence;
+
+  /// When the latest answer came; null when nobody answered.
+  final DateTime? lastConfirmedAt;
+
+  /// The queue point it is about, for a queue estimate.
+  final String? queuePoint;
+
+  /// Where Core says it comes from and when it goes out of date; null in
+  /// demo data, which never does.
+  final Provenance? source;
+
+  /// The latest answer, or the report when nobody answered.
+  DateTime get lastUpdatedAt => lastConfirmedAt ?? reportedAt;
 }
 
 enum ChangeKind { published, dateChanged, timeChanged, venueChanged, cancelled }
@@ -357,6 +373,32 @@ class Event {
   final VenueStatus? venueStatus;
   final WeatherInfo? weather;
   final List<ParticipantEstimate> estimates;
+
+  /// The estimates a participant reads at [now]: not low confidence, not
+  /// out of date, and for a crowd level or a queue only when the
+  /// organization has no current value for it.
+  List<ParticipantEstimate> estimatesShownAt(DateTime now) => [
+    for (final estimate in estimates)
+      if (estimate.confidence != ConfidenceLevel.low &&
+          !(estimate.source?.isStaleAt(now) ?? false) &&
+          !_organizationHasCurrent(estimate, now))
+        estimate,
+  ];
+
+  bool _organizationHasCurrent(ParticipantEstimate estimate, DateTime now) {
+    final status = venueStatus;
+    if (status == null) return false;
+    return switch (estimate.category) {
+      ReportCategory.crowd =>
+        status.crowd != null && !status.crowd!.isStaleAt(now),
+      ReportCategory.queue => status.queues.any(
+        (queue) =>
+            queue.place.toLowerCase() == estimate.queuePoint?.toLowerCase() &&
+            !(queue.source?.isStaleAt(now) ?? false),
+      ),
+      _ => false,
+    };
+  }
 
   /// When the organization last updated the event.
   final DateTime? updatedAt;

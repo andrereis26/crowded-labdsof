@@ -24,12 +24,14 @@ import com.crowded.core.event.domain.model.CrowdLevel;
 import com.crowded.core.event.domain.model.CrowdStatus;
 import com.crowded.core.event.domain.model.EventStatus;
 import com.crowded.core.event.domain.model.EventType;
+import com.crowded.core.event.domain.model.ParticipantEstimate;
 import com.crowded.core.event.domain.model.Provenance;
 import com.crowded.core.event.domain.model.QueuePoint;
 import com.crowded.core.event.domain.model.QueueTime;
 import com.crowded.core.event.domain.model.Severity;
 import com.crowded.core.event.domain.model.WarningLevel;
 import com.crowded.core.event.domain.model.WeatherForecast;
+import com.crowded.core.report.domain.model.ConfidenceLevel;
 import com.crowded.core.shared.domain.exception.NotAllowedException;
 import com.crowded.core.shared.infrastructure.config.SecurityConfiguration;
 import java.time.Clock;
@@ -124,7 +126,8 @@ class EventPageControllerTest {
                   Provenance.ipma(NOW))),
           null,
           List.of(),
-          500);
+          500,
+          List.of());
 
   @Autowired private MockMvc mockMvc;
 
@@ -214,6 +217,76 @@ class EventPageControllerTest {
   }
 
   @Test
+  void answersTheEstimatesWithTheirConfidenceConfirmationsAndFreshnessButNoDescription()
+      throws Exception {
+    Instant confirmed = NOW.minusSeconds(30 * 60 - 1);
+    when(service.page(USER, EVENT))
+        .thenReturn(pageWithEstimate(confirmed))
+        .thenReturn(pageWithEstimate(NOW.minusSeconds(30 * 60)));
+
+    mockMvc
+        .perform(asUser(get("/events/{eventId}", EVENT)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.estimates.length()").value(1))
+        .andExpect(jsonPath("$.estimates[0].categoryCode").value("QUEUE_LENGTH"))
+        .andExpect(jsonPath("$.estimates[0].reportedQueuePoint").value("Porta A"))
+        .andExpect(jsonPath("$.estimates[0].reportedWaitMinutes").value(20))
+        .andExpect(jsonPath("$.estimates[0].confidenceLevel").value("MEDIUM"))
+        .andExpect(jsonPath("$.estimates[0].confirmations.yes").value(5))
+        .andExpect(jsonPath("$.estimates[0].confirmations.no").value(1))
+        .andExpect(
+            jsonPath("$.estimates[0].confirmations.lastConfirmedAt").value(confirmed.toString()))
+        .andExpect(jsonPath("$.estimates[0].description").doesNotExist())
+        .andExpect(jsonPath("$.estimates[0].provenance.sourceType").value("PARTICIPANT_ESTIMATE"))
+        .andExpect(jsonPath("$.estimates[0].provenance.confirmed").value(false))
+        .andExpect(jsonPath("$.estimates[0].provenance.stale").value(false));
+    mockMvc
+        .perform(asUser(get("/events/{eventId}", EVENT)))
+        .andExpect(jsonPath("$.estimates[0].provenance.stale").value(true))
+        .andExpect(jsonPath("$.estimates[0].provenance.staleAt").value(NOW.toString()));
+  }
+
+  private static EventPage pageWithEstimate(Instant confirmedAt) {
+    EventPage base = pageUpdatedAt(NOW);
+    return new EventPage(
+        base.id(),
+        base.name(),
+        base.description(),
+        base.type(),
+        base.status(),
+        base.startDateTime(),
+        base.doorsOpenAt(),
+        base.endDateTime(),
+        base.venueName(),
+        base.address(),
+        base.district(),
+        base.latitude(),
+        base.longitude(),
+        base.organizationId(),
+        base.organizationName(),
+        base.latestChange(),
+        base.crowd(),
+        base.queues(),
+        base.activeAlerts(),
+        base.forecast(),
+        base.warnings(),
+        null,
+        List.of(),
+        500,
+        List.of(
+            new ParticipantEstimate(
+                "QUEUE_LENGTH",
+                null,
+                "Porta A",
+                20,
+                confirmedAt.minusSeconds(300),
+                5,
+                1,
+                confirmedAt,
+                ConfidenceLevel.MEDIUM)));
+  }
+
+  @Test
   void flagsTheForecastAfterThreeHoursButNeverAWarning() throws Exception {
     when(service.page(USER, EVENT))
         .thenReturn(weatherSeenAt(NOW.minusSeconds(3 * 3600 - 1)))
@@ -267,7 +340,8 @@ class EventPageControllerTest {
                 Provenance.ipma(at))),
         null,
         List.of(),
-        500);
+        500,
+        List.of());
   }
 
   private static EventPage pageUpdatedAt(Instant at) {
@@ -296,7 +370,8 @@ class EventPageControllerTest {
         PAGE.warnings(),
         null,
         List.of(),
-        500);
+        500,
+        List.of());
   }
 
   @Test

@@ -3,6 +3,7 @@ package com.crowded.core.event.api.mapper;
 import com.crowded.core.connection.api.dto.ActiveAlertResponse;
 import com.crowded.core.connection.domain.model.ActiveAlert;
 import com.crowded.core.event.api.dto.CrowdResponse;
+import com.crowded.core.event.api.dto.EstimateResponse;
 import com.crowded.core.event.api.dto.EventChangeResponse;
 import com.crowded.core.event.api.dto.EventPageResponse;
 import com.crowded.core.event.api.dto.ForecastResponse;
@@ -14,6 +15,7 @@ import com.crowded.core.event.application.dto.EventPage;
 import com.crowded.core.event.application.dto.WeatherWarningView;
 import com.crowded.core.event.domain.model.CrowdStatus;
 import com.crowded.core.event.domain.model.InformationKind;
+import com.crowded.core.event.domain.model.ParticipantEstimate;
 import com.crowded.core.event.domain.model.Provenance;
 import com.crowded.core.event.domain.model.QueuePoint;
 import com.crowded.core.event.domain.model.WeatherForecast;
@@ -53,6 +55,21 @@ public interface EventPageApiMapper {
   @Mapping(target = "waitMinutes", source = "time.waitMinutes")
   @Mapping(target = "provenance", source = "time.provenance", qualifiedByName = "queueProvenance")
   QueueTimeResponse toResponse(QueuePoint queue, @Context FreshnessView freshness);
+
+  @Mapping(target = "reportedCrowdLevel", source = "crowdLevel")
+  @Mapping(target = "reportedQueuePoint", source = "queuePoint")
+  @Mapping(target = "reportedWaitMinutes", source = "waitMinutes")
+  @Mapping(target = "confirmations.yes", source = "yes")
+  @Mapping(target = "confirmations.no", source = "no")
+  @Mapping(target = "confirmations.lastConfirmedAt", source = "lastConfirmedAt")
+  @Mapping(target = "provenance", source = "estimate", qualifiedByName = "estimateProvenance")
+  EstimateResponse toResponse(ParticipantEstimate estimate, @Context FreshnessView freshness);
+
+  @Named("estimateProvenance")
+  default ProvenanceResponse estimateProvenance(
+      ParticipantEstimate estimate, @Context FreshnessView freshness) {
+    return onSite(estimate.provenance(), InformationKind.ESTIMATE, freshness);
+  }
 
   /** On-site information, with whether it is out of date at the time of the response. */
   @Named("onSite")

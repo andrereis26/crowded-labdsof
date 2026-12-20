@@ -38,9 +38,7 @@ class EstimatesScreen extends StatelessWidget {
       );
     }
     final now = store.now;
-    final estimates = event.estimates
-        .where((e) => e.confidence != ConfidenceLevel.low)
-        .toList();
+    final estimates = event.estimatesShownAt(now);
     final canReport =
         isSameDay(event.start, now) &&
         store.ticketFor(event.id) != null &&
@@ -272,9 +270,17 @@ class _EstimateRow extends StatelessWidget {
                   ),
                 ),
                 Text(estimate.title, style: AppTextStyles.bodyStrong),
-                Text(
-                  formatTimeAgo(estimate.reportedAt, now: now),
-                  style: AppTextStyles.caption.copyWith(height: 1.2),
+                Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    ConfidenceIndicator(level: estimate.confidence),
+                    Expanded(
+                      child: Text(
+                        'Atualizada ${formatTimeAgo(estimate.lastUpdatedAt, now: now)}',
+                        style: AppTextStyles.caption.copyWith(height: 1.2),
+                      ),
+                    ),
+                  ],
                 ),
                 ConfirmationBar(
                   confirmed: estimate.confirmed,
