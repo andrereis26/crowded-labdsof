@@ -11,12 +11,14 @@ import com.crowded.core.event.application.dto.EventPage;
 import com.crowded.core.event.application.dto.WeatherWarningView;
 import com.crowded.core.event.domain.model.ChangeType;
 import com.crowded.core.event.domain.model.Coordinates;
+import com.crowded.core.event.domain.model.CrowdLevel;
 import com.crowded.core.event.domain.model.Event;
 import com.crowded.core.event.domain.model.EventChange;
 import com.crowded.core.event.domain.model.EventState;
 import com.crowded.core.event.domain.model.EventStatus;
 import com.crowded.core.event.domain.model.EventType;
 import com.crowded.core.event.domain.model.EventWeather;
+import com.crowded.core.event.domain.model.ParticipantEstimate;
 import com.crowded.core.event.domain.model.Provenance;
 import com.crowded.core.event.domain.model.RequestedChange;
 import com.crowded.core.event.domain.model.Schedule;
@@ -30,8 +32,10 @@ import com.crowded.core.event.domain.repository.EventChangeRepository;
 import com.crowded.core.event.domain.repository.EventImageRepository;
 import com.crowded.core.event.domain.repository.EventRepository;
 import com.crowded.core.event.domain.repository.EventWeatherRepository;
+import com.crowded.core.event.domain.repository.ParticipantEstimateRepository;
 import com.crowded.core.organization.domain.model.Organization;
 import com.crowded.core.organization.domain.repository.OrganizationRepository;
+import com.crowded.core.report.domain.model.ConfidenceLevel;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -55,8 +59,9 @@ class EventPagesTest {
   private final ActiveAlertRepository alerts = mock(ActiveAlertRepository.class);
   private final EventWeatherRepository weathers = mock(EventWeatherRepository.class);
   private final EventImageRepository images = mock(EventImageRepository.class);
+  private final ParticipantEstimateRepository estimates = mock(ParticipantEstimateRepository.class);
   private final EventPages pages =
-      new EventPages(events, changes, organizations, alerts, weathers, images);
+      new EventPages(events, changes, organizations, alerts, weathers, images, estimates);
   private Event event;
 
   @BeforeEach
@@ -101,6 +106,24 @@ class EventPagesTest {
     assertThat(page.latestChange().id()).isEqualTo(cancellation.getId());
     assertThat(page.latestChange().provenance().sourceName()).isEqualTo("Ribeira Live");
     assertThat(page.latestChange().newValue()).containsEntry("status", "CANCELLED");
+  }
+
+  @Test
+  void showsTheEstimatesOfCategoriesThatAskForConfirmationsAndNoOtherOnes() {
+    ParticipantEstimate crowd =
+        new ParticipantEstimate(
+            "CROWD_LEVEL", CrowdLevel.HIGH, null, null, NOW, 5, 1, NOW, ConfidenceLevel.MEDIUM);
+    ParticipantEstimate lost =
+        new ParticipantEstimate(
+            "LOST_AND_FOUND", null, null, null, NOW, 5, 0, NOW, ConfidenceLevel.HIGH);
+    when(estimates.findByEvent(event.getId())).thenReturn(List.of(crowd, lost));
+
+    assertThat(pages.current(event.getId()).estimates()).containsExactly(crowd);
+  }
+
+  @Test
+  void hasNoEstimatesWhenNothingWasConfirmed() {
+    assertThat(pages.current(event.getId()).estimates()).isEmpty();
   }
 
   @Test

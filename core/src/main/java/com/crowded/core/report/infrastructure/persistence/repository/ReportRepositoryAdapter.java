@@ -2,6 +2,7 @@ package com.crowded.core.report.infrastructure.persistence.repository;
 
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.repository.ReportRepository;
+import com.crowded.core.report.infrastructure.persistence.entity.ReportEntity;
 import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
 import java.time.Instant;
 import java.util.Collection;
@@ -31,6 +32,20 @@ class ReportRepositoryAdapter implements ReportRepository {
   @Override
   public Optional<Report> findById(UUID id) {
     return reports.findById(id).map(mapper::toDomain);
+  }
+
+  @Override
+  public void updateConfidence(Report report) {
+    ReportEntity entity = reports.findById(report.getId()).orElseThrow();
+    entity.setConfidenceScore(report.getConfidence().score());
+    entity.setConfidenceLevel(report.getConfidence().level());
+    entity.setConfidenceComputedAt(report.getConfidence().computedAt());
+    reports.saveAndFlush(entity);
+  }
+
+  @Override
+  public List<Report> lockConfident() {
+    return reports.lockConfident().stream().map(mapper::toDomain).toList();
   }
 
   @Override

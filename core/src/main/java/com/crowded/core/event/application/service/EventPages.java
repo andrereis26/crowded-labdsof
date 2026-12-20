@@ -12,6 +12,7 @@ import com.crowded.core.event.domain.repository.EventChangeRepository;
 import com.crowded.core.event.domain.repository.EventImageRepository;
 import com.crowded.core.event.domain.repository.EventRepository;
 import com.crowded.core.event.domain.repository.EventWeatherRepository;
+import com.crowded.core.event.domain.repository.ParticipantEstimateRepository;
 import com.crowded.core.organization.domain.model.Organization;
 import com.crowded.core.organization.domain.repository.OrganizationRepository;
 import com.crowded.core.shared.domain.exception.NotFoundException;
@@ -38,6 +39,7 @@ public class EventPages {
   private final ActiveAlertRepository alerts;
   private final EventWeatherRepository weathers;
   private final EventImageRepository images;
+  private final ParticipantEstimateRepository estimates;
 
   EventPages(
       EventRepository events,
@@ -45,13 +47,15 @@ public class EventPages {
       OrganizationRepository organizations,
       ActiveAlertRepository alerts,
       EventWeatherRepository weathers,
-      EventImageRepository images) {
+      EventImageRepository images,
+      ParticipantEstimateRepository estimates) {
     this.events = events;
     this.changes = changes;
     this.organizations = organizations;
     this.alerts = alerts;
     this.weathers = weathers;
     this.images = images;
+    this.estimates = estimates;
   }
 
   /**
@@ -97,6 +101,9 @@ public class EventPages {
         weather.getWarnings().stream().map(WeatherWarningView::of).toList(),
         images.findUpdatedAt(List.of(eventId)).get(eventId),
         event.getQueuePoints().names(),
-        event.getConfirmations().rules().venueRadiusMeters());
+        event.getConfirmations().rules().venueRadiusMeters(),
+        estimates.findByEvent(eventId).stream()
+            .filter(estimate -> event.getConfirmations().promptsFor(estimate.categoryCode()))
+            .toList());
   }
 }

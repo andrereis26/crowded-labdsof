@@ -222,6 +222,64 @@ class ReportTest {
   }
 
   @Test
+  void raisesTheConfidenceWithYesAnswersAndLowersItWithNoAnswers() {
+    Event event = event(EventStatus.ONGOING);
+    Report report = submit(event, QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+    Instant later = NOW.plusSeconds(60);
+
+    assertThat(
+            report.rescore(ConfidenceRules.DEFAULT, new ConfirmationTally(4, 0, later), 8, later))
+        .isTrue();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.MEDIUM);
+    assertThat(report.getConfidence().score()).isEqualTo(0.5);
+
+    assertThat(
+            report.rescore(ConfidenceRules.DEFAULT, new ConfirmationTally(8, 0, later), 8, later))
+        .isTrue();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.HIGH);
+
+    assertThat(
+            report.rescore(ConfidenceRules.DEFAULT, new ConfirmationTally(8, 6, later), 8, later))
+        .isTrue();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.LOW);
+    assertThat(
+            report.rescore(ConfidenceRules.DEFAULT, new ConfirmationTally(1, 5, later), 8, later))
+        .isFalse();
+    assertThat(report.getConfidence().score()).isZero();
+  }
+
+  @Test
+  void lowersTheConfidenceAsTimePassesAfterTheLastAnswer() {
+    Report report =
+        submit(event(EventStatus.ONGOING), QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+    Instant answered = NOW.plusSeconds(60);
+    ConfirmationTally tally = new ConfirmationTally(8, 0, answered);
+    report.rescore(ConfidenceRules.DEFAULT, tally, 8, answered);
+
+    assertThat(report.rescore(ConfidenceRules.DEFAULT, tally, 8, answered.plusSeconds(20 * 60)))
+        .isTrue();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.MEDIUM);
+    assertThat(report.rescore(ConfidenceRules.DEFAULT, tally, 8, answered.plusSeconds(50 * 60)))
+        .isTrue();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.LOW);
+  }
+
+  @Test
+  void staysLowWhenNobodyAnswered() {
+    Report report =
+        submit(event(EventStatus.ONGOING), QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+
+    assertThat(
+            report.rescore(
+                ConfidenceRules.DEFAULT,
+                new ConfirmationTally(0, 0, null),
+                8,
+                NOW.plusSeconds(600)))
+        .isFalse();
+    assertThat(report.getConfidence().level()).isEqualTo(ConfidenceLevel.LOW);
+  }
+
+  @Test
   void showsTheConfidenceOnlyWhenTheCategoryIsConfirmedAtTheEvent() {
     Event event = event(EventStatus.ONGOING);
     ReportDetail queue = new ReportDetail(null, "Porta C", 20);

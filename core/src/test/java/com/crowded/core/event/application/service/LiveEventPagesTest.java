@@ -45,7 +45,8 @@ class LiveEventPagesTest {
           List.of(),
           null,
           List.of(),
-          500);
+          500,
+          List.of());
 
   private final EventPages pages = mock(EventPages.class);
   private final AccessEnds accessEnds = mock(AccessEnds.class);

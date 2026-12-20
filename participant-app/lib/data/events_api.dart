@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'auth_api.dart';
-import '../ui/ui.dart' show CrowdLevel;
+import '../ui/ui.dart' show ConfidenceLevel, CrowdLevel;
 import '../utils/pt_format.dart';
 import 'models.dart';
 import 'notifications_api.dart' show ServerSentEvents;
@@ -71,6 +71,7 @@ class EventPage {
     this.imageUpdatedAt,
     this.queuePoints = const [],
     this.venueRadiusMeters = 500,
+    this.estimates = const [],
   });
 
   final String id;
@@ -97,6 +98,10 @@ class EventPage {
 
   /// How far from the venue a participant may report.
   final int venueRadiusMeters;
+
+  /// What participants report and others confirmed, the most recently
+  /// updated first.
+  final List<ParticipantEstimate> estimates;
 
   /// Joined with an access code rather than a ticket.
   final bool isPublic;
@@ -375,6 +380,7 @@ EventPage? eventPageFromJson(Map<String, dynamic> json) {
     ],
     weather: weatherFromJson(json),
     warnings: weatherWarningsFromJson(json),
+    estimates: estimatesFromJson(json),
   );
 }
 
@@ -497,6 +503,74 @@ Provenance? provenanceFromJson(Object? json) {
     confirmed: json['confirmed'] != false,
     stale: json['stale'] == true,
     staleAt: _instant(json['staleAt']),
+  );
+}
+
+/// The estimates on Core's event [page]. One whose category, level or time
+/// this version does not know is left out. Core sends no description, so the
+/// title says what was reported from its category and detail.
+List<ParticipantEstimate> estimatesFromJson(Map<String, dynamic> page) {
+  final list = page['estimates'];
+  if (list is! List) return const [];
+  return [
+    for (final item in list.whereType<Map<String, dynamic>>())
+      ?estimateFromJson(item),
+  ];
+}
+
+/// The estimate in [json], or null when something required is missing.
+ParticipantEstimate? estimateFromJson(Map<String, dynamic> json) {
+  final category = ReportCategory.values
+      .where((c) => c.code == json['categoryCode'])
+      .firstOrNull;
+  final confidence = switch (json['confidenceLevel']) {
+    'LOW' => ConfidenceLevel.low,
+    'MEDIUM' => ConfidenceLevel.medium,
+    'HIGH' => ConfidenceLevel.high,
+    _ => null,
+  };
+  final reportedAt = _instant(json['reportedAt']);
+  final counts = json['confirmations'];
+  final source = provenanceFromJson(json['provenance']);
+  if (category == null ||
+      confidence == null ||
+      reportedAt == null ||
+      counts is! Map<String, dynamic> ||
+      counts['yes'] is! int ||
+      counts['no'] is! int) {
+    return null;
+  }
+  final queuePoint = stringFromJson(json['reportedQueuePoint']);
+  final minutes = json['reportedWaitMinutes'];
+  final crowd = switch (json['reportedCrowdLevel']) {
+    'LOW' => CrowdLevel.low,
+    'MODERATE' => CrowdLevel.moderate,
+    'HIGH' => CrowdLevel.high,
+    'FULL' => CrowdLevel.full,
+    _ => null,
+  };
+  final title = switch (category) {
+    ReportCategory.crowd when crowd != null =>
+      crowd == CrowdLevel.full
+          ? 'Lotação completa'
+          : 'Lotação ${crowd.label.toLowerCase()}',
+    ReportCategory.queue when queuePoint != null =>
+      'Fila ${_prepositionFor(queuePoint)} $queuePoint'
+          '${minutes is int ? ' · $minutes min' : ''}',
+    ReportCategory.accessibility => 'Barreira de acessibilidade',
+    ReportCategory.venueProblem => 'Problema reportado no recinto',
+    _ => category.label,
+  };
+  return ParticipantEstimate(
+    title: title,
+    category: category,
+    reportedAt: reportedAt,
+    confirmed: counts['yes'] as int,
+    denied: counts['no'] as int,
+    confidence: confidence,
+    lastConfirmedAt: _instant(counts['lastConfirmedAt']),
+    queuePoint: queuePoint,
+    source: source,
   );
 }
 
@@ -641,6 +715,7 @@ Event eventFromCore(EventPage page, List<CoreChange> history) {
     warnings: page.warnings,
     imageUpdatedAt: page.imageUpdatedAt,
     reportRadiusMeters: page.venueRadiusMeters,
+    estimates: page.estimates,
     places: [
       for (final name in page.queuePoints)
         VenuePlace(name, _prepositionFor(name)),

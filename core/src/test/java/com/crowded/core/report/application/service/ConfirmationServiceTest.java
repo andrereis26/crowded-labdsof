@@ -39,6 +39,7 @@ class ConfirmationServiceTest {
   private final ConnectionRepository connections = mock(ConnectionRepository.class);
   private final ConfirmationRepository confirmations = mock(ConfirmationRepository.class);
   private final ConfirmationPromptRepository prompts = mock(ConfirmationPromptRepository.class);
+  private final ConfidenceService confidence = mock(ConfidenceService.class);
   private final RateLimiter limiter = mock(RateLimiter.class);
   private final ConfirmationService service =
       new ConfirmationService(
@@ -48,6 +49,7 @@ class ConfirmationServiceTest {
           connections,
           confirmations,
           prompts,
+          confidence,
           limiter,
           30,
           Clock.systemUTC(),

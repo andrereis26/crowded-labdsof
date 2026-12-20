@@ -3,6 +3,7 @@ package com.crowded.core.report;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crowded.core.IntegrationTest;
+import com.crowded.core.report.application.service.ConfidenceService;
 import com.crowded.core.report.application.service.ConfirmationSampler;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -52,6 +53,7 @@ class ConfirmationIT extends IntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private JsonMapper json;
   @Autowired private ConfirmationSampler sampler;
+  @Autowired private ConfidenceService confidence;
 
   private final String queue = "confirmation-it-" + UUID.randomUUID();
 
@@ -163,6 +165,73 @@ class ConfirmationIT extends IntegrationTest {
     participant(event, true);
     sampler.topUp();
     assertThat(asked(report)).hasSize(2);
+  }
+
+  @Test
+  void showsAReportAsAnEstimateOnceEnoughParticipantsConfirmedItAndNeverBefore() throws Exception {
+    UUID event = event();
+    UUID reporter = participant(event, true);
+    UUID first = participant(event, true);
+    UUID second = participant(event, true);
+    UUID third = participant(event, true);
+    UUID report = submit(reporter, event, QUEUE);
+
+    assertThat(estimatesOf(reporter, event)).isEmpty();
+    assertThat(answer(first, report, "YES", NEAR).statusCode()).isEqualTo(204);
+    assertThat(answer(second, report, "YES", NEAR).statusCode()).isEqualTo(204);
+    assertThat(levelOf(report)).isEqualTo("LOW");
+    assertThat(estimatesOf(reporter, event)).isEmpty();
+
+    assertThat(answer(third, report, "YES", NEAR).statusCode()).isEqualTo(204);
+    assertThat(levelOf(report)).isEqualTo("MEDIUM");
+    JsonNode estimates = estimatesOf(reporter, event);
+    assertThat(estimates).hasSize(1);
+    JsonNode estimate = estimates.get(0);
+    assertThat(estimate.get("categoryCode").asString()).isEqualTo("QUEUE_LENGTH");
+    assertThat(estimate.get("reportedQueuePoint").asString()).isEqualTo("Porta C");
+    assertThat(estimate.get("confidenceLevel").asString()).isEqualTo("MEDIUM");
+    assertThat(estimate.get("confirmations").get("yes").asInt()).isEqualTo(3);
+    assertThat(estimate.get("confirmations").get("no").asInt()).isZero();
+    assertThat(estimate.get("provenance").get("sourceType").asString())
+        .isEqualTo("PARTICIPANT_ESTIMATE");
+    assertThat(estimate.has("description")).isFalse();
+
+    // The confidence fades with time: a report left alone for hours is Low again.
+    asOwner()
+        .update(
+            "UPDATE confirmation SET answered_at = now() - interval '5 hours' WHERE report_id = ?",
+            report);
+    assertThat(confidence.decay()).isEqualTo(1);
+    assertThat(levelOf(report)).isEqualTo("LOW");
+    assertThat(estimatesOf(reporter, event)).isEmpty();
+  }
+
+  @Test
+  void neverShowsAReportOfAPersonalCategoryAsAnEstimate() throws Exception {
+    UUID event = event();
+    UUID reporter = participant(event, true);
+    UUID report =
+        submit(
+            reporter,
+            event,
+            "{\"categoryCode\":\"LOST_AND_FOUND\",\"description\":\"Um casaco.\"}");
+    asOwner()
+        .update(
+            "UPDATE report SET confidence_level = 'HIGH', confidence_score = 1 WHERE id = ?",
+            report);
+
+    assertThat(estimatesOf(reporter, event)).isEmpty();
+  }
+
+  private String levelOf(UUID report) {
+    return jdbc.queryForObject(
+        "SELECT confidence_level::text FROM report WHERE id = ?", String.class, report);
+  }
+
+  private JsonNode estimatesOf(UUID user, UUID event) throws Exception {
+    HttpResponse<byte[]> page = get(user, "/events/" + event);
+    assertThat(page.statusCode()).isEqualTo(200);
+    return read(page).get("estimates");
   }
 
   @Test

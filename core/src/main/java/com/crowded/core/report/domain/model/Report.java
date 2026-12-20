@@ -33,7 +33,7 @@ public final class Report {
   private final ReportDescription description;
   private final Instant reportedAt;
   private final boolean locationVerified;
-  private final Confidence confidence;
+  private Confidence confidence;
   private final UUID incidentId;
 
   private Report(
@@ -216,6 +216,20 @@ public final class Report {
     if (!reporter && !organizer) {
       throw new NotFoundException("REPORT_PHOTO_NOT_FOUND", "There is no such photo.");
     }
+  }
+
+  /**
+   * Works the confidence out again at {@code now} from the answers it has, which also makes it
+   * decay.
+   *
+   * @param highAnswers how many net "Yes" answers make the confidence high
+   * @return whether the level changed
+   */
+  public boolean rescore(
+      ConfidenceRules rules, ConfirmationTally tally, int highAnswers, Instant now) {
+    ConfidenceLevel before = confidence.level();
+    confidence = Confidence.compute(rules, tally, highAnswers, reportedAt, now);
+    return before != confidence.level();
   }
 
   /**

@@ -2,6 +2,7 @@ package com.crowded.core.report.infrastructure.persistence.repository;
 
 import com.crowded.core.report.domain.model.Confirmation;
 import com.crowded.core.report.domain.model.ConfirmationAnswer;
+import com.crowded.core.report.domain.model.ConfirmationTally;
 import com.crowded.core.report.domain.repository.ConfirmationRepository;
 import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
 import com.crowded.core.shared.domain.exception.ConflictException;
@@ -36,6 +37,14 @@ class ConfirmationRepositoryAdapter implements ConfirmationRepository {
   @Override
   public Optional<ConfirmationAnswer> findAnswer(UUID reportId, UUID userId) {
     return confirmations.findAnswer(reportId, userId);
+  }
+
+  @Override
+  public ConfirmationTally tally(UUID reportId) {
+    return new ConfirmationTally(
+        confirmations.countAnswers(reportId, ConfirmationAnswer.YES),
+        confirmations.countAnswers(reportId, ConfirmationAnswer.NO),
+        confirmations.lastAnsweredAt(reportId));
   }
 
   @Override

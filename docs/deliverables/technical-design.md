@@ -16,7 +16,7 @@ The system is split into two client apps, a router, three backend services and t
 | **Backoffice Web App** | Organizer app, and the administrator's page to create organizations and their members. | – |
 | **Router (NGINX)** | Single entry point for both apps: TLS and routing. | – |
 | **Core** | Domain rules, authentication (issues JWTs), access to event pages, REST API, live event-page updates (SSE), AI ticket extraction and alert drafts. Applies the weather data fetched by Jobs. | Users, organizations, events, connections, on-site information, weather, alerts, surveys, reports, incidents |
-| **Jobs** | All background work: IPMA weather warnings and forecasts, AI report grouping, and periodic tasks (confidence decay, outdated information). | Weather snapshots |
+| **Jobs** | All background work: IPMA weather warnings and forecasts, AI report grouping, and periodic tasks (outdated information). | Weather snapshots |
 | **Notifications** | Fan-out to connected users, preferences, deduplication, notification center and live banners (SSE); push to the mobile app later. | Notifications, device tokens |
 | **Message Broker** | Asynchronous messages between Core, Jobs and Notifications, with retries and a dead-letter queue. | – |
 | **Database** | One PostgreSQL database. Each table has one owning (writing) service; other services may only read it. | – |

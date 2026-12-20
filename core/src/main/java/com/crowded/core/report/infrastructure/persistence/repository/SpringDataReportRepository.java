@@ -15,5 +15,10 @@ interface SpringDataReportRepository extends JpaRepository<ReportEntity, UUID> {
           + " FOR UPDATE SKIP LOCKED")
   List<ReportEntity> lockReportedSince(Instant since);
 
+  @NativeQuery(
+      "SELECT * FROM report WHERE confidence_level <> 'LOW' ORDER BY reported_at"
+          + " FOR UPDATE SKIP LOCKED")
+  List<ReportEntity> lockConfident();
+
   List<ReportEntity> findByIncidentIdInOrderByReportedAt(Collection<UUID> incidentIds);
 }

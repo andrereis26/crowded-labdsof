@@ -92,6 +92,15 @@ crowded:
     queue: 20m
     estimate: 30m
     weather: 3h
+  # How the confidence of a report is worked out: a "Yes" raises it and a "No" lowers it,
+  # up to the answers an event asks for high confidence. Its score halves each half-life
+  # after the last answer and is Medium from medium-from and High from high-from. A level
+  # that falls is noticed within decay-interval.
+  confidence:
+    half-life: 30m
+    medium-from: 0.34
+    high-from: 0.67
+    decay-interval: 15s
   # Per-user limits (ADR 0004); NGINX keeps a coarse per-IP one.
   rate-limits:
     sign-ins-per-email: 10 # per 15 minutes

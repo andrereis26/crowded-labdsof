@@ -118,12 +118,10 @@ class _EventPageData {
   int get daysToGo => daysBetween(now, event.start);
   bool get hasEntryCode => ticket?.hasEntryCode ?? false;
 
-  /// Estimates shown to participants: not low confidence.
-  List<ParticipantEstimate> get visibleEstimates => isEventDay && !offline
-      ? event.estimates
-            .where((e) => e.confidence != ConfidenceLevel.low)
-            .toList()
-      : const [];
+  /// Estimates shown to participants: not low confidence, not out of date,
+  /// and only where the organization has no current value.
+  List<ParticipantEstimate> get visibleEstimates =>
+      isEventDay && !offline ? event.estimatesShownAt(now) : const [];
 
   int get requestCount =>
       store.yesNoRequestsFor(event.id).length + store.ideasFor(event.id).length;
@@ -652,7 +650,7 @@ class _EstimatesPanel extends StatelessWidget {
                     ),
                     Text(
                       '${estimate.category.label} · '
-                      '${formatTimeAgo(estimate.reportedAt, now: now)}',
+                      '${formatTimeAgo(estimate.lastUpdatedAt, now: now)}',
                       style: AppTextStyles.caption,
                     ),
                   ],
@@ -661,8 +659,10 @@ class _EstimatesPanel extends StatelessWidget {
               ConfidenceIndicator(level: estimate.confidence),
               AppTag(
                 label:
-                    '${estimate.confirmed} confirmaram · '
-                    '${estimate.denied} ${estimate.denied == 1 ? 'negou' : 'negaram'}',
+                    '${estimate.confirmed} '
+                    '${estimate.confirmed == 1 ? 'confirmou' : 'confirmaram'} · '
+                    '${estimate.denied} '
+                    '${estimate.denied == 1 ? 'negou' : 'negaram'}',
               ),
             ],
           ),

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crowded/data/events_api.dart';
 import 'package:crowded/data/models.dart';
-import 'package:crowded/ui/ui.dart' show CrowdLevel;
+import 'package:crowded/ui/ui.dart' show ConfidenceLevel, CrowdLevel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -640,6 +640,185 @@ void main() {
       expect(eventStatusFromCore('CANCELLED'), EventStatus.cancelled);
       expect(eventStatusFromCore('ONGOING'), EventStatus.scheduled);
       expect(eventStatusFromCore(null), EventStatus.scheduled);
+    });
+  });
+
+  group('participant estimates', () {
+    final now = DateTime.utc(2026, 12, 3, 15);
+
+    Map<String, dynamic> provenance(DateTime at, {bool confirmed = false}) => {
+      'sourceType': 'PARTICIPANT_ESTIMATE',
+      'sourceName': 'Participantes',
+      'lastUpdatedAt': at.toIso8601String(),
+      'confirmed': confirmed,
+      'stale': false,
+      'staleAt': at.add(const Duration(minutes: 30)).toIso8601String(),
+    };
+
+    Map<String, dynamic> estimate({
+      String category = 'QUEUE_LENGTH',
+      String level = 'MEDIUM',
+      String? point = 'Porta C',
+      int? wait = 15,
+      String? crowd,
+      DateTime? confirmedAt,
+    }) {
+      final at = confirmedAt ?? now.subtract(const Duration(minutes: 4));
+      return {
+        'categoryCode': category,
+        'reportedQueuePoint': point,
+        'reportedWaitMinutes': wait,
+        'reportedCrowdLevel': crowd,
+        'reportedAt': at.subtract(const Duration(minutes: 3)).toIso8601String(),
+        'confidenceLevel': level,
+        'confirmations': {
+          'yes': 5,
+          'no': 1,
+          'lastConfirmedAt': at.toIso8601String(),
+        },
+        'provenance': provenance(at),
+      };
+    }
+
+    Event eventWith(
+      List<Map<String, dynamic>> estimates, {
+      Map<String, dynamic>? crowd,
+      List<Map<String, dynamic>>? queues,
+    }) => eventFromCore(
+      eventPageFromJson({
+        ..._page(),
+        'estimates': estimates,
+        'crowd': ?crowd,
+        'queues': ?queues,
+      })!,
+      [],
+    );
+
+    Map<String, dynamic> organizationCrowd(DateTime at) => {
+      'level': 'HIGH',
+      'provenance': {
+        'sourceType': 'ORGANIZATION',
+        'sourceName': 'Ribeira Live',
+        'lastUpdatedAt': at.toIso8601String(),
+        'confirmed': true,
+        'stale': false,
+        'staleAt': at.add(const Duration(minutes: 20)).toIso8601String(),
+      },
+    };
+
+    test('words each estimate from its category and what was reported', () {
+      final event = eventWith([
+        estimate(),
+        estimate(
+          category: 'CROWD_LEVEL',
+          point: null,
+          wait: null,
+          crowd: 'FULL',
+        ),
+        estimate(category: 'ACCESSIBILITY_BARRIER', point: null, wait: null),
+        estimate(category: 'ON_SITE_PROBLEM', point: null, wait: null),
+        estimate(category: 'LOST_AND_FOUND', point: null, wait: null),
+      ]);
+
+      expect(event.estimates.map((e) => e.title), [
+        'Fila na Porta C · 15 min',
+        'Lotação completa',
+        'Barreira de acessibilidade',
+        'Problema reportado no recinto',
+        'Perdidos e achados',
+      ]);
+      final first = event.estimates.first;
+      expect(first.confirmed, 5);
+      expect(first.denied, 1);
+      expect(first.confidence, ConfidenceLevel.medium);
+      expect(first.source!.type, SourceType.estimate);
+      expect(first.lastUpdatedAt, first.lastConfirmedAt);
+    });
+
+    test('leaves out an estimate it cannot read', () {
+      final event = eventWith([
+        estimate(category: 'SOMETHING_NEW'),
+        estimate(level: 'EXTREME'),
+        {...estimate(), 'confirmations': 'many'},
+        {...estimate(), 'reportedAt': null},
+        estimate(),
+      ]);
+
+      expect(event.estimates, hasLength(1));
+      expect(eventFromCore(eventPageFromJson(_page())!, []).estimates, isEmpty);
+    });
+
+    test('shows only Medium and High estimates that are still current', () {
+      final event = eventWith([
+        estimate(level: 'LOW'),
+        estimate(level: 'HIGH', wait: 20),
+        estimate(
+          confirmedAt: now.subtract(const Duration(minutes: 30)),
+          level: 'HIGH',
+          wait: 25,
+        ),
+      ]);
+
+      final shown = event.estimatesShownAt(now);
+
+      expect(shown, hasLength(1));
+      expect(shown.single.title, 'Fila na Porta C · 20 min');
+      expect(
+        event.estimatesShownAt(now.add(const Duration(minutes: 27))),
+        isEmpty,
+      );
+    });
+
+    test('shows a crowd estimate only when the organization has no current '
+        'crowd level', () {
+      final crowd = estimate(
+        category: 'CROWD_LEVEL',
+        point: null,
+        wait: null,
+        crowd: 'FULL',
+      );
+
+      expect(eventWith([crowd]).estimatesShownAt(now), hasLength(1));
+      expect(
+        eventWith([crowd], crowd: organizationCrowd(now)).estimatesShownAt(now),
+        isEmpty,
+      );
+      final outdated = eventWith([
+        crowd,
+      ], crowd: organizationCrowd(now.subtract(const Duration(minutes: 25))));
+      expect(outdated.estimatesShownAt(now), hasLength(1));
+    });
+
+    test('shows a queue estimate only where the organization has no current '
+        'waiting time', () {
+      List<Map<String, dynamic>> queue(String point, DateTime at) => [
+        {
+          'pointName': point,
+          'waitMinutes': 5,
+          'provenance': organizationCrowd(at)['provenance'],
+        },
+      ];
+      final report = estimate();
+
+      expect(
+        eventWith([
+          report,
+        ], queues: queue('porta c', now)).estimatesShownAt(now),
+        isEmpty,
+      );
+      expect(
+        eventWith([
+          report,
+        ], queues: queue('Porta A', now)).estimatesShownAt(now),
+        hasLength(1),
+      );
+      expect(
+        eventWith(
+          [report],
+          queues: queue('Porta C', now.subtract(const Duration(minutes: 21))),
+        ).estimatesShownAt(now),
+        hasLength(1),
+      );
     });
   });
 }

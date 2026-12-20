@@ -45,6 +45,7 @@ public class ConfirmationService {
   private final ConnectionRepository connections;
   private final ConfirmationRepository confirmations;
   private final ConfirmationPromptRepository prompts;
+  private final ConfidenceService confidence;
   private final RateLimiter limiter;
   private final int answersPerHour;
   private final Clock clock;
@@ -57,6 +58,7 @@ public class ConfirmationService {
       ConnectionRepository connections,
       ConfirmationRepository confirmations,
       ConfirmationPromptRepository prompts,
+      ConfidenceService confidence,
       RateLimiter limiter,
       @Value("${crowded.rate-limits.confirmations-per-user:30}") int answersPerHour,
       Clock clock,
@@ -67,6 +69,7 @@ public class ConfirmationService {
     this.connections = connections;
     this.confirmations = confirmations;
     this.prompts = prompts;
+    this.confidence = confidence;
     this.limiter = limiter;
     this.answersPerHour = answersPerHour;
     this.clock = clock;
@@ -106,6 +109,7 @@ public class ConfirmationService {
             Coordinates.ofNullable(command.latitude(), command.longitude()),
             clock.instant());
     confirmations.add(confirmation);
+    confidence.answered(report, event);
     count("crowded.confirmations.answered", "answer", confirmation.getAnswer().name());
     log.info(
         "Recorded a {} answer about report {} at event {}",
