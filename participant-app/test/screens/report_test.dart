@@ -81,6 +81,9 @@ class _Reports implements ReportsApi {
   Future<void> setLocationConsent(bool granted) async => consents.add(granted);
 
   @override
+  Future<List<CoreContribution>> contributions() => throw UnimplementedError();
+
+  @override
   Future<ReportReceipt> submit(String eventId, ReportDraft draft) async {
     if (failWith != null) throw ReportsException(failWith!);
     sent.add(draft);

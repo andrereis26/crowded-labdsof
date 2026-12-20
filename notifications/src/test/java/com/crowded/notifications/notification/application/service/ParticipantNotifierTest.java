@@ -18,6 +18,7 @@ import com.crowded.notifications.notification.domain.model.OfficialChange;
 import com.crowded.notifications.notification.domain.model.OperationalAlert;
 import com.crowded.notifications.notification.domain.model.PushDelivery;
 import com.crowded.notifications.notification.domain.model.PushDevice;
+import com.crowded.notifications.notification.domain.model.Recognition;
 import com.crowded.notifications.notification.domain.model.ReportToConfirm;
 import com.crowded.notifications.notification.domain.model.WarningLevel;
 import com.crowded.notifications.notification.domain.model.WeatherWarning;
@@ -73,6 +74,8 @@ class ParticipantNotifierTest {
       ReportToConfirm.restore(
           UUID.randomUUID(), EVENT, "QUEUE_LENGTH", "Fila", null, "Porta C", 30);
   private final Incident resolvedIncident = Incident.restore(UUID.randomUUID(), EVENT, true);
+  private final Recognition recognition =
+      Recognition.restore(UUID.randomUUID(), EVENT, "ALERT_SENT", 40, null);
   private final List<Connection> connections =
       List.of(
           new Connection(TICKET_HOLDER, true, null, null),
@@ -88,6 +91,7 @@ class ParticipantNotifierTest {
           id -> Optional.ofNullable(Map.of(storm.getId(), storm).get(id)),
           id -> Optional.ofNullable(Map.of(queue.getId(), queue).get(id)),
           id -> Optional.ofNullable(Map.of(resolvedIncident.getId(), resolvedIncident).get(id)),
+          id -> Optional.ofNullable(Map.of(recognition.getId(), recognition).get(id)),
           (eventId, type) -> eventId.equals(EVENT) ? connections : List.of(),
           notifications,
           announced::add,
@@ -324,9 +328,38 @@ class ParticipantNotifierTest {
   }
 
   @Test
+  void tellsTheReporterThatTheirReportHelpedUnlessTheyTurnedRecognitionsOff() {
+    int stored =
+        notifier.notify(
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.RECOGNITION,
+                EVENT,
+                recognition.getId(),
+                List.of(ACCESS_CODE, TURNED_OFF)));
+
+    assertThat(stored).isOne();
+    Notification notification = notifications.stored.get(0);
+    assertThat(notification.getUserId()).isEqualTo(ACCESS_CODE);
+    assertThat(notification.getCauseId()).isEqualTo(recognition.getId());
+    assertThat(notification.getTitle()).isEqualTo("O teu reporte ajudou");
+    assertThat(notification.getBody()).endsWith("enviou um alerta a 40 pessoas.");
+    assertThatThrownBy(
+            () ->
+                notifier.notify(
+                    new NotifyParticipantsCommand(
+                        UUID.randomUUID(),
+                        NotificationType.RECOGNITION,
+                        UUID.randomUUID(),
+                        recognition.getId(),
+                        List.of(ACCESS_CODE))))
+        .isInstanceOf(CauseNotFoundException.class);
+  }
+
+  @Test
   void refusesATypeItHasNoTextFor() {
     NotifyParticipantsCommand command =
-        command(UUID.randomUUID(), NotificationType.RECOGNITION, List.of());
+        command(UUID.randomUUID(), NotificationType.ORGANIZATION_SURVEY, List.of());
 
     assertThatThrownBy(() -> notifier.notify(command))
         .isInstanceOf(UnsupportedNotificationTypeException.class)

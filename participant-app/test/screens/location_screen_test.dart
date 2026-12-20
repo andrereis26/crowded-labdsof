@@ -29,6 +29,9 @@ class _Consents implements ReportsApi {
   @override
   Future<void> answer(String reportId, String answer, LatLng? location) =>
       throw UnimplementedError();
+
+  @override
+  Future<List<CoreContribution>> contributions() => throw UnimplementedError();
 }
 
 void main() {

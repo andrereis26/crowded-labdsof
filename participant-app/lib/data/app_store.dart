@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../ui/ui.dart';
+import '../utils/pt_format.dart';
 
 import 'auth_api.dart';
 import 'connections_api.dart';
@@ -1626,6 +1627,125 @@ class AppStore extends ChangeNotifier {
 
   Recognition? recognition(String id) =>
       _recognitions.where((r) => r.id == id).firstOrNull;
+
+  /// The recognition [id], read from Core with the participant's history
+  /// when it is not known yet; null when it is not theirs or Core cannot be
+  /// reached.
+  Future<Recognition?> loadRecognition(String id) async {
+    final known = recognition(id);
+    if (known != null || reportsApi == null || !_coreId.hasMatch(id)) {
+      return known;
+    }
+    try {
+      await loadContributions();
+    } on ReportsException {
+      return null;
+    }
+    return recognition(id);
+  }
+
+  /// Replaces the history with the participant's reports and answers in
+  /// Core, which also brings the recognitions they received. Without Core
+  /// the history stays on this device (demo data).
+  ///
+  /// Throws [ReportsException] when Core cannot be reached.
+  Future<void> loadContributions() async {
+    final api = reportsApi;
+    if (api == null || !signedIn) return;
+    final found = await api.contributions();
+    final contributions = <Contribution>[];
+    final recognitions = <Recognition>[];
+    for (final c in found) {
+      final category = ReportCategory.values
+          .where((r) => r.code == c.categoryCode)
+          .firstOrNull;
+      if (category == null) continue;
+      final eventName = eventById(c.eventId)?.name ?? c.eventName ?? 'Evento';
+      final description = c.description?.trim() ?? '';
+      final title = description.isEmpty ? category.label : description;
+      final recognition = c.recognition;
+      if (recognition != null) {
+        recognitions.add(
+          Recognition(
+            id: recognition.id,
+            eventId: c.eventId,
+            organizer: eventName,
+            eventName: eventName,
+            reportTitle: title,
+            category: category,
+            reportedAt: c.at,
+            resolvedAfter: switch (recognition.resolvedAfterMinutes) {
+              final int minutes => Duration(minutes: minutes),
+              null => null,
+            },
+            alertReach: recognition.reachedUsers,
+          ),
+        );
+      }
+      final helpful = recognition != null;
+      final resolved = c.incidentStatus == 'RESOLVED';
+      contributions.add(
+        Contribution(
+          id: c.id,
+          kind: c.type == 'CONFIRMATION'
+              ? ContributionKind.confirmation
+              : helpful
+              ? ContributionKind.helpful
+              : ContributionKind.report,
+          eventId: c.eventId,
+          eventName: eventName,
+          title: title,
+          status: _contributionStatus(c),
+          at: c.at,
+          tone: helpful || resolved
+              ? AppTagTone.success
+              : c.type == 'CONFIRMATION' || c.confirmed
+              ? AppTagTone.info
+              : AppTagTone.warning,
+          route: helpful ? '/recognition/${recognition.id}' : null,
+        ),
+      );
+    }
+    _contributions = contributions;
+    _recognitions = recognitions;
+    notifyListeners();
+  }
+
+  /// "Confirmado por 6 pessoas · agrupado num incidente", "Respondeste Sim ·
+  /// confirmado", or what the organization did after marking it as helpful.
+  static String _contributionStatus(CoreContribution c) {
+    final recognition = c.recognition;
+    final reached = recognition?.reachedUsers ?? 0;
+    final alert = reached > 0
+        ? 'enviou um alerta a ${formatCount(reached)} '
+              '${reached == 1 ? 'pessoa' : 'pessoas'}'
+        : null;
+    if (recognition != null) {
+      return switch (recognition.impact) {
+        'INCIDENT_RESOLVED' when alert != null =>
+          'A organização resolveu-o e $alert',
+        'INCIDENT_RESOLVED' => 'A organização resolveu-o',
+        _ when alert != null => 'A organização $alert',
+        _ => 'A organização marcou-o como útil',
+      };
+    }
+    final parts = <String>[
+      if (c.type == 'CONFIRMATION')
+        c.answer == 'YES' ? 'Respondeste Sim' : 'Respondeste Não'
+      else if (c.confirmedBy > 0)
+        'Confirmado por ${formatCount(c.confirmedBy)} '
+            '${c.confirmedBy == 1 ? 'pessoa' : 'pessoas'}',
+      if (c.type == 'CONFIRMATION' && c.confirmed) 'confirmado',
+      switch (c.incidentStatus) {
+        'RESOLVED' => 'resolvido',
+        'OPEN' || 'ACKNOWLEDGED' => 'agrupado num incidente',
+        _ => '',
+      },
+    ].where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'Enviado à organização';
+    final text = parts.join(' · ');
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
 
   /// Newest first.
   List<Contribution> get contributions =>

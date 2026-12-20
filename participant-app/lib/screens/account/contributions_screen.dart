@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/app_store.dart';
 import '../../data/models.dart';
+import '../../data/reports_api.dart';
 import '../../ui/ui.dart';
 import '../../utils/pt_format.dart';
 import '../shared/shell.dart';
@@ -18,6 +19,23 @@ class ContributionsScreen extends StatefulWidget {
 
 class _ContributionsScreenState extends State<ContributionsScreen> {
   ContributionFilter _filter = ContributionFilter.all;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Reads the history from Core; the one on this device stays on failure.
+  Future<void> _load() async {
+    try {
+      await AppStore.read(context).loadContributions();
+      if (mounted && _failed) setState(() => _failed = false);
+    } on ReportsException {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +53,12 @@ class _ContributionsScreenState extends State<ContributionsScreen> {
     }
     final desktop = isDesktopLayout(context);
     final list = [
+      if (_failed)
+        AppErrorState(
+          message: 'Não foi possível atualizar as contribuições',
+          retryLabel: 'Tentar novamente',
+          onRetry: _load,
+        ),
       if (groups.isEmpty)
         const AppEmptyState(
           icon: Icons.flag_outlined,

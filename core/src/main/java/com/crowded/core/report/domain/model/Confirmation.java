@@ -38,6 +38,17 @@ public final class Confirmation {
     return new Confirmation(UUID.randomUUID(), reportId, userId, answer, now, true);
   }
 
+  /** A stored answer, as it was saved. */
+  public static Confirmation restore(
+      UUID id,
+      UUID reportId,
+      UUID userId,
+      ConfirmationAnswer answer,
+      Instant answeredAt,
+      boolean locationVerified) {
+    return new Confirmation(id, reportId, userId, answer, answeredAt, locationVerified);
+  }
+
   public UUID getId() {
     return id;
   }

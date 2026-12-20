@@ -205,6 +205,37 @@ public final class Report {
   }
 
   /**
+   * Marks this report as helpful at {@code now}, for its reporter only.
+   *
+   * @param incident the incident it was grouped into; null when it is in none
+   * @param reachedUsers how many people the alerts about that incident reached; null for none
+   * @param recognizedBefore whether it was already marked as helpful
+   * @throws ConflictException when it was already marked as helpful
+   * @throws IllegalArgumentException when {@code incident} is not the one it was grouped into
+   */
+  public Recognition markHelpful(
+      Incident incident, Integer reachedUsers, boolean recognizedBefore, Instant now) {
+    if (recognizedBefore) {
+      throw new ConflictException(
+          "ALREADY_RECOGNIZED", "This report was already marked as helpful.");
+    }
+    UUID given = incident == null ? null : incident.getId();
+    if (!Objects.equals(given, incidentId)) {
+      throw new IllegalArgumentException("Not the incident of " + this);
+    }
+    return Recognition.granted(id, incident != null && incident.isResolved(), reachedUsers, now);
+  }
+
+  /**
+   * Whether other participants confirmed this report: its category asks them to at {@code event}
+   * and the confidence is high. Its reporter sees this; the score itself stays with the
+   * organization.
+   */
+  public boolean isConfirmedAt(Event event) {
+    return confidenceLevelAt(event) == ConfidenceLevel.HIGH;
+  }
+
+  /**
    * Lets through who may see this report's photo: the participant who sent it, or an active member
    * of the organization of {@code event}. Anyone else is told there is no such photo.
    *

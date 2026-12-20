@@ -3,6 +3,8 @@ package com.crowded.core.report.infrastructure.persistence.repository;
 import com.crowded.core.report.domain.model.ConfirmationAnswer;
 import com.crowded.core.report.infrastructure.persistence.entity.ConfirmationEntity;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,4 +26,12 @@ interface SpringDataConfirmationRepository extends JpaRepository<ConfirmationEnt
   Instant lastAnsweredAt(UUID reportId);
 
   int countByReportId(UUID reportId);
+
+  List<ConfirmationEntity> findByUserIdOrderByAnsweredAtDesc(UUID userId);
+
+  /** Each report among {@code reportIds} with its yes answers, as {@code [reportId, count]}. */
+  @Query(
+      "select c.reportId, count(c) from ConfirmationEntity c"
+          + " where c.reportId in :reportIds and c.answer = :answer group by c.reportId")
+  List<Object[]> countByReportIdsAndAnswer(Collection<UUID> reportIds, ConfirmationAnswer answer);
 }

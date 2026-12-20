@@ -559,6 +559,8 @@ export interface Report {
   confidence?: Confidence
   /** Where the photo loads, shown only to the organization. */
   photo?: string
+  /** Whether the organization marked it as helpful, which its sender is told about. */
+  helpful?: boolean
 }
 
 export interface Incident {

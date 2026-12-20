@@ -791,6 +791,35 @@ describe('O8–O9 incidents and per-event confirmations', () => {
     expect(screen.getByRole('button', { name: 'Reconhecer' })).toBeEnabled()
   })
 
+  it('marks a report as helpful in Core, once', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/incidents/fila-porta-c')
+    const buttons = await screen.findAllByRole('button', { name: /^Marcar como útil o reporte/ })
+    expect(buttons).toHaveLength(4)
+
+    await user.click(buttons[0])
+
+    expect(await screen.findByText('Marcado como útil')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Reporte marcado como útil.')
+    expect(screen.getAllByRole('button', { name: /^Marcar como útil o reporte/ })).toHaveLength(3)
+    expect(events.calls).toContain('markReportHelpful')
+    expect(
+      events.incidents.find((i) => i.id === 'fila-porta-c')?.reports.filter((r) => r.helpful),
+    ).toHaveLength(1)
+  })
+
+  it('explains why Core refused to mark a report as helpful', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/incidents/fila-porta-c')
+    const [first] = await screen.findAllByRole('button', { name: /^Marcar como útil o reporte/ })
+
+    events.refuse = 'ALREADY_RECOGNIZED'
+    await user.click(first)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('já foi marcado como útil')
+    expect(screen.queryByText('Marcado como útil')).not.toBeInTheDocument()
+  })
+
   it('offers to try again when the incidents do not load', async () => {
     const user = userEvent.setup()
     const events = fakeEventsApi()

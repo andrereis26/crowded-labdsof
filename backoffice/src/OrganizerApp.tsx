@@ -236,6 +236,17 @@ export function OrganizerApp({
       list: all.list?.map((i) => (i.id === incident.id ? { ...i, status } : i)),
     }))
   }
+  /** Marks the report as helpful in Core and shows it marked. */
+  const markHelpful = async (reportId: string) => {
+    await api.markReportHelpful(reportId)
+    setIncidents((all) => ({
+      ...all,
+      list: all.list?.map((i) => ({
+        ...i,
+        reports: i.reports.map((r) => (r.id === reportId ? { ...r, helpful: true } : r)),
+      })),
+    }))
+  }
   const retryIncidents = () => setIncidentsAttempt((n) => n + 1)
 
   /** Pages about the current event need one: without events, O2 explains how
@@ -336,6 +347,7 @@ export function OrganizerApp({
               onRetry={retryIncidents}
               now={now}
               onChange={changeIncident}
+              onMarkHelpful={markHelpful}
             />
           }
         />

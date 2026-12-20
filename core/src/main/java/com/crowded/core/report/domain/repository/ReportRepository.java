@@ -38,6 +38,12 @@ public interface ReportRepository {
    */
   List<Report> lockConfident();
 
+  /** The reports among {@code ids}, in no order; empty for none. */
+  List<Report> findAllById(Collection<UUID> ids);
+
+  /** The reports {@code reporterId} sent, the newest first; empty when there are none. */
+  List<Report> findByReporter(UUID reporterId);
+
   /** The reports grouped into any of {@code incidentIds}, the oldest first; empty for none. */
   List<Report> findByIncidents(Collection<UUID> incidentIds);
 }

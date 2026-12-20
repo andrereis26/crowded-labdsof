@@ -903,26 +903,37 @@ class Recognition {
     required this.reportTitle,
     required this.category,
     required this.reportedAt,
-    required this.resolvedAfter,
-    required this.resolution,
-    required this.alertReach,
-    required this.alertMessage,
+    this.eventName,
+    this.resolvedAfter,
+    this.resolution,
+    this.alertReach,
+    this.alertMessage,
   });
 
   final String id;
   final String eventId;
   final String organizer;
+
+  /// The event's name, when the event is not among the participant's own.
+  final String? eventName;
   final String reportTitle;
   final ReportCategory category;
   final DateTime reportedAt;
-  final Duration resolvedAfter;
 
-  /// "Água reposta no bar principal".
-  final String resolution;
+  /// How long after the report the problem was resolved; null while it is
+  /// not, or when that is not known.
+  final Duration? resolvedAfter;
 
-  /// People who received the organizer's alert.
-  final int alertReach;
-  final String alertMessage;
+  /// "Água reposta no bar principal", when the organizer wrote it.
+  final String? resolution;
+
+  /// People who received the organizer's alert; null when none was sent.
+  final int? alertReach;
+  final String? alertMessage;
+
+  /// Whether there is anything to show under "Impacto".
+  bool get hasImpact =>
+      resolvedAfter != null || (alertReach != null && alertReach! > 0);
 }
 
 /// Open question from the organizer (P17).

@@ -39,6 +39,9 @@ public class IncidentEntity {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  @Column(name = "resolved_at")
+  private Instant resolvedAt;
+
   public UUID getId() {
     return id;
   }
@@ -85,5 +88,13 @@ public class IncidentEntity {
 
   public void setCreatedAt(Instant createdAt) {
     this.createdAt = createdAt;
+  }
+
+  public Instant getResolvedAt() {
+    return resolvedAt;
+  }
+
+  public void setResolvedAt(Instant resolvedAt) {
+    this.resolvedAt = resolvedAt;
   }
 }

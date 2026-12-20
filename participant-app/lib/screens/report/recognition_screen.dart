@@ -8,30 +8,77 @@ import '../../utils/pt_format.dart';
 import '../shared/shell.dart';
 
 /// P15 · Reconhecimento — o teu reporte ajudou. Opened from the
-/// notification when the organizer marks a report as helpful.
-class RecognitionScreen extends StatelessWidget {
+/// notification when the organizer marks a report as helpful; one this
+/// device does not know yet is read from Core.
+class RecognitionScreen extends StatefulWidget {
   const RecognitionScreen({super.key, required this.recognitionId});
 
   final String recognitionId;
 
   @override
+  State<RecognitionScreen> createState() => _RecognitionScreenState();
+}
+
+class _RecognitionScreenState extends State<RecognitionScreen> {
+  late final Future<Recognition?> _loading = AppStore.read(context)
+      .loadRecognition(widget.recognitionId);
+
+  @override
   Widget build(BuildContext context) {
     final store = AppStore.of(context);
-    final recognition = store.recognition(recognitionId);
+    final recognition = store.recognition(widget.recognitionId);
     if (recognition == null) {
-      return AppPage(
-        leadingLabel: 'Fechar',
-        showBackChevron: false,
-        children: [
-          AppErrorState(
-            message: 'Não encontrámos este reconhecimento',
-            retryLabel: 'Voltar aos meus eventos',
-            onRetry: () => context.go('/events'),
-          ),
-        ],
+      return FutureBuilder(
+        future: _loading,
+        builder: (context, snapshot) =>
+            snapshot.connectionState == ConnectionState.done
+            ? const _NotFound()
+            : const AppPage(
+                leadingLabel: 'Fechar',
+                showBackChevron: false,
+                children: [AppLoadingState()],
+              ),
       );
     }
-    final eventName = store.eventById(recognition.eventId)?.name ?? 'evento';
+    return _RecognitionView(recognition: recognition, now: store.now);
+  }
+}
+
+class _NotFound extends StatelessWidget {
+  const _NotFound();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      leadingLabel: 'Fechar',
+      showBackChevron: false,
+      children: [
+        AppErrorState(
+          message: 'Não encontrámos este reconhecimento',
+          retryLabel: 'Voltar aos meus eventos',
+          onRetry: () => context.go('/events'),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecognitionView extends StatelessWidget {
+  const _RecognitionView({required this.recognition, required this.now});
+
+  final Recognition recognition;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppStore.of(context);
+    final eventName =
+        store.eventById(recognition.eventId)?.name ??
+        recognition.eventName ??
+        'evento';
+    final resolvedAfter = recognition.resolvedAfter;
+    final reach = recognition.alertReach ?? 0;
+    final people = reach == 1 ? 'pessoa' : 'pessoas';
     void openEvent() => context.go('/event/${recognition.eventId}');
     final header = AppResultHeader(
       icon: Icons.workspace_premium_outlined,
@@ -39,7 +86,7 @@ class RecognitionScreen extends StatelessWidget {
       message: 'A organização do $eventName marcou o teu reporte como útil.',
       large: true,
     );
-    final summary = _ReportSummary(recognition: recognition, now: store.now);
+    final summary = _ReportSummary(recognition: recognition, now: now);
     const thanks = 'Obrigado por ajudares quem está no evento contigo.';
 
     if (isDesktopLayout(context)) {
@@ -60,30 +107,31 @@ class RecognitionScreen extends StatelessWidget {
                     spacing: 22,
                     children: [
                       header,
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpacing.lg,
-                        children: [
-                          Expanded(
-                            child: _StatTile(
-                              icon: Icons.check_circle_outline,
-                              iconColor: AppColors.success,
-                              value: formatDuration(recognition.resolvedAfter),
-                              label: 'até o problema ser resolvido',
-                            ),
-                          ),
-                          Expanded(
-                            child: _StatTile(
-                              icon: Icons.campaign_outlined,
-                              iconColor: AppColors.primary,
-                              value:
-                                  '${formatCount(recognition.alertReach)} '
-                                  'pessoas',
-                              label: 'receberam o alerta da organização',
-                            ),
-                          ),
-                        ],
-                      ),
+                      if (recognition.hasImpact)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpacing.lg,
+                          children: [
+                            if (resolvedAfter != null)
+                              Expanded(
+                                child: _StatTile(
+                                  icon: Icons.check_circle_outline,
+                                  iconColor: AppColors.success,
+                                  value: formatDuration(resolvedAfter),
+                                  label: 'até o problema ser resolvido',
+                                ),
+                              ),
+                            if (reach > 0)
+                              Expanded(
+                                child: _StatTile(
+                                  icon: Icons.campaign_outlined,
+                                  iconColor: AppColors.primary,
+                                  value: '${formatCount(reach)} $people',
+                                  label: 'receberam o alerta da organização',
+                                ),
+                              ),
+                          ],
+                        ),
                       summary,
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -123,38 +171,41 @@ class RecognitionScreen extends StatelessWidget {
       children: [
         header,
         const SizedBox(height: AppSpacing.xxs),
-        AppPanel(
-          color: AppColors.background,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.lg,
-          ),
-          spacing: AppSpacing.md,
-          children: [
-            Text(
-              'IMPACTO',
-              style: AppTextStyles.overline.copyWith(
-                color: AppColors.inkSecondary,
+        if (recognition.hasImpact)
+          AppPanel(
+            color: AppColors.background,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.lg,
+            ),
+            spacing: AppSpacing.md,
+            children: [
+              Text(
+                'IMPACTO',
+                style: AppTextStyles.overline.copyWith(
+                  color: AppColors.inkSecondary,
+                ),
               ),
-            ),
-            _ImpactRow(
-              icon: Icons.check_circle_outline,
-              iconColor: AppColors.success,
-              title:
-                  'Problema resolvido em '
-                  '${formatDuration(recognition.resolvedAfter)}',
-              subtitle: recognition.resolution,
-            ),
-            _ImpactRow(
-              icon: Icons.campaign_outlined,
-              iconColor: AppColors.primary,
-              title:
-                  'Alerta enviado a ${formatCount(recognition.alertReach)} '
-                  'pessoas',
-              subtitle: '“${recognition.alertMessage}”',
-            ),
-          ],
-        ),
+              if (resolvedAfter != null)
+                _ImpactRow(
+                  icon: Icons.check_circle_outline,
+                  iconColor: AppColors.success,
+                  title:
+                      'Problema resolvido em ${formatDuration(resolvedAfter)}',
+                  subtitle: recognition.resolution,
+                ),
+              if (reach > 0)
+                _ImpactRow(
+                  icon: Icons.campaign_outlined,
+                  iconColor: AppColors.primary,
+                  title: 'Alerta enviado a ${formatCount(reach)} $people',
+                  subtitle: switch (recognition.alertMessage) {
+                    final String message => '“$message”',
+                    null => null,
+                  },
+                ),
+            ],
+          ),
         summary,
         const SizedBox(height: AppSpacing.xxs),
         Text(
@@ -174,13 +225,13 @@ class _ImpactRow extends StatelessWidget {
     required this.icon,
     required this.iconColor,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
   });
 
   final IconData icon;
   final Color iconColor;
   final String title;
-  final String subtitle;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +245,8 @@ class _ImpactRow extends StatelessWidget {
             spacing: 2,
             children: [
               Text(title, style: AppTextStyles.bodyStrong),
-              Text(subtitle, style: AppTextStyles.caption),
+              if (subtitle case final subtitle?)
+                Text(subtitle, style: AppTextStyles.caption),
             ],
           ),
         ),

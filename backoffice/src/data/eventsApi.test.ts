@@ -475,6 +475,7 @@ describe('events in Core', () => {
             reportedAt: '2026-11-14T20:49:00Z',
             confidenceLevel: 'MEDIUM',
             hasPhoto: true,
+            helpful: true,
           },
           {
             id: 'r-2',
@@ -486,6 +487,7 @@ describe('events in Core', () => {
             reportedAt: '2026-11-14T20:51:00Z',
             confidenceLevel: 'HIGH',
             hasPhoto: false,
+            helpful: false,
           },
           {
             id: 'r-3',
@@ -497,6 +499,7 @@ describe('events in Core', () => {
             reportedAt: '2026-11-14T20:52:00Z',
             confidenceLevel: null,
             hasPhoto: false,
+            helpful: false,
           },
         ],
       },
@@ -531,6 +534,7 @@ describe('events in Core', () => {
           at: new Date('2026-11-14T20:49:00Z'),
           confidence: 'medium',
           photo: '/api/reports/r-1/photo',
+          helpful: true,
         },
         {
           id: 'r-2',
@@ -540,6 +544,7 @@ describe('events in Core', () => {
           at: new Date('2026-11-14T20:51:00Z'),
           confidence: 'high',
           photo: undefined,
+          helpful: false,
         },
         {
           id: 'r-3',
@@ -549,6 +554,7 @@ describe('events in Core', () => {
           at: new Date('2026-11-14T20:52:00Z'),
           confidence: undefined,
           photo: undefined,
+          helpful: false,
         },
       ],
     })
@@ -585,6 +591,24 @@ describe('events in Core', () => {
     )
     expect(eventErrorMessage('INCIDENT_NOT_OPEN')).toMatch(/já foi reconhecido/)
     expect(eventErrorMessage('INCIDENT_NOT_FOUND')).toMatch(/já não existe/)
+  })
+
+  it('marks a report as helpful, and explains a refusal', async () => {
+    const marked = recording(201, {
+      recognitionId: 'g-1',
+      impact: 'INCIDENT_RESOLVED',
+      reachedUsers: null,
+    })
+    await httpEventsApi(marked.fetchImpl, '/api').markReportHelpful('r-1')
+    expect(marked.calls[0].url).toBe('/api/reports/r-1/helpful')
+    expect(marked.calls[0].init?.method).toBe('POST')
+
+    const again = recording(409, { code: 'ALREADY_RECOGNIZED' })
+    await expect(httpEventsApi(again.fetchImpl).markReportHelpful('r-1')).rejects.toMatchObject({
+      code: 'ALREADY_RECOGNIZED',
+    })
+    expect(eventErrorMessage('ALREADY_RECOGNIZED')).toMatch(/já foi marcado como útil/)
+    expect(eventErrorMessage('REPORT_NOT_FOUND')).toMatch(/já não existe/)
   })
 
   it('gives each upload of the event image its own address, and uploads and removes it', async () => {

@@ -59,6 +59,21 @@ class ReportRepositoryAdapter implements ReportRepository {
   }
 
   @Override
+  public List<Report> findAllById(Collection<UUID> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return reports.findAllById(ids).stream().map(mapper::toDomain).toList();
+  }
+
+  @Override
+  public List<Report> findByReporter(UUID reporterId) {
+    return reports.findByReporterIdOrderByReportedAtDesc(reporterId).stream()
+        .map(mapper::toDomain)
+        .toList();
+  }
+
+  @Override
   public List<Report> findByIncidents(Collection<UUID> incidentIds) {
     if (incidentIds.isEmpty()) {
       return List.of();

@@ -16,6 +16,7 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 | `POST /events/{eventId}/alerts` | An organization sends an operational alert to the participants connected to its event, which they see live on its page | #41 |
 | `POST /events/{eventId}/alerts/draft` | A member gets an AI draft of an alert from a short brief and the event's current crowd level, queues and open incidents; nothing is stored or sent | #42 |
 | `GET /events/{eventId}/incidents`, `PATCH /incidents/{incidentId}` | A member sees the event's incidents with their reports, never who sent them, and acknowledges or resolves one, which is audited and notified to its reporters | #48 |
+| `POST /reports/{reportId}/helpful`, `GET /me/contributions` | A member marks a report as helpful, which is audited and told only to its reporter with its impact; a participant reads their own reports and answers with what came of each | #54 |
 | `GET /events/{eventId}`, `GET /events/{eventId}/changes`, `GET /events/{eventId}/live` | A connected participant or the organization reads the event page and its change history, and follows the page live | #34 |
 | `PUT`, `DELETE` and `GET /events/{eventId}/image` | Adds, removes and reads an event's image | #172 |
 | `POST /tickets` | Imports a ticket from its PDF, or from a screenshot or photo of it | #20, #138 |

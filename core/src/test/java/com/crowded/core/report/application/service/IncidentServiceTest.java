@@ -29,10 +29,13 @@ import com.crowded.core.report.domain.model.ConfidenceLevel;
 import com.crowded.core.report.domain.model.GroupingMethod;
 import com.crowded.core.report.domain.model.Incident;
 import com.crowded.core.report.domain.model.IncidentStatus;
+import com.crowded.core.report.domain.model.Recognition;
+import com.crowded.core.report.domain.model.RecognitionImpact;
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.model.ReportDescription;
 import com.crowded.core.report.domain.model.ReportDetail;
 import com.crowded.core.report.domain.repository.IncidentRepository;
+import com.crowded.core.report.domain.repository.RecognitionRepository;
 import com.crowded.core.report.domain.repository.ReportPhotoRepository;
 import com.crowded.core.report.domain.repository.ReportRepository;
 import com.crowded.core.shared.domain.exception.ConflictException;
@@ -40,7 +43,9 @@ import com.crowded.core.shared.domain.exception.DomainException;
 import com.crowded.core.shared.domain.exception.NotAllowedException;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -70,11 +75,22 @@ class IncidentServiceTest {
   private final IncidentRepository incidents = mock(IncidentRepository.class);
   private final ReportRepository reports = mock(ReportRepository.class);
   private final ReportPhotoRepository photos = mock(ReportPhotoRepository.class);
+  private final RecognitionRepository recognitions = mock(RecognitionRepository.class);
   private final NotificationRequester notifications = mock(NotificationRequester.class);
   private final AuditLog audit = mock(AuditLog.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final IncidentService service =
-      new IncidentService(events, access, incidents, reports, photos, notifications, audit, meters);
+      new IncidentService(
+          events,
+          access,
+          incidents,
+          reports,
+          photos,
+          recognitions,
+          notifications,
+          audit,
+          meters,
+          Clock.fixed(NOW, ZoneOffset.UTC));
 
   private final Incident open = incident(IncidentStatus.OPEN);
   private final Incident resolved = incident(IncidentStatus.RESOLVED);
@@ -94,6 +110,11 @@ class IncidentServiceTest {
         .thenReturn(List.of(crowd, queue));
     when(photos.findReportsWithPhoto(List.of(crowd.getId(), queue.getId())))
         .thenReturn(Set.of(queue.getId()));
+    when(recognitions.findByReports(List.of(crowd.getId(), queue.getId())))
+        .thenReturn(
+            List.of(
+                Recognition.restore(
+                    UUID.randomUUID(), crowd.getId(), RecognitionImpact.HELPFUL, null, NOW)));
 
     List<IncidentOverview> found = service.list(MEMBER, EVENT.getId(), null);
 
@@ -113,10 +134,11 @@ class IncidentServiceTest {
                 null,
                 NOW,
                 ConfidenceLevel.HIGH,
-                false),
+                false,
+                true),
             // Queues are not confirmed at this event, so they show no confidence.
             new IncidentReport(
-                queue.getId(), "QUEUE_LENGTH", null, null, "Porta C", 20, NOW, null, true));
+                queue.getId(), "QUEUE_LENGTH", null, null, "Porta C", 20, NOW, null, true, false));
     assertThat(found.get(1).reports()).isEmpty();
   }
 
@@ -174,6 +196,16 @@ class IncidentServiceTest {
                 .counter()
                 .count())
         .isOne();
+  }
+
+  @Test
+  void resolvingAnIncidentKeepsWhenItWasResolved() {
+    givenIncident(open, ORGANIZATION);
+    when(reports.findByIncidents(List.of(open.getId()))).thenReturn(List.of(crowd));
+
+    service.changeStatus(MEMBER, open.getId(), IncidentStatus.RESOLVED);
+
+    assertThat(open.getResolvedAt()).isEqualTo(NOW);
   }
 
   @Test
@@ -247,7 +279,8 @@ class IncidentServiceTest {
         "Fila longa na Porta C",
         status,
         GroupingMethod.AI_SIMILARITY,
-        NOW.minusSeconds(600));
+        NOW.minusSeconds(600),
+        null);
   }
 
   private static Report report(

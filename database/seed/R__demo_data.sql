@@ -261,7 +261,7 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO recognition (id, report_id, impact, reached_users, granted_at) VALUES
   ('a0000000-0000-4000-8000-000000000071', '80000000-0000-4000-8000-000000000001',
-   'O teu reporte ajudou a organização a abrir uma segunda entrada.', 240, now() - interval '5 minutes')
+   'ALERT_SENT', 3, now() - interval '5 minutes')
 ON CONFLICT DO NOTHING;
 
 -- Organizer communication ----------------------------------------------------------------------------

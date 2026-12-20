@@ -290,6 +290,47 @@ class ReportTest {
     assertThat(submit(event, LOST, NOTHING, null).confidenceLevelAt(event)).isNull();
   }
 
+  @Test
+  void isMarkedHelpfulWithWhatItLedTo() {
+    Incident open = incident(IncidentStatus.ACKNOWLEDGED);
+    Incident resolved = incident(IncidentStatus.RESOLVED);
+
+    Recognition helpful = grouped(null).markHelpful(null, null, false, NOW);
+    assertThat(helpful.getImpact()).isEqualTo(RecognitionImpact.HELPFUL);
+    assertThat(helpful.getReachedUsers()).isNull();
+    assertThat(helpful.getGrantedAt()).isEqualTo(NOW);
+
+    Recognition alert = grouped(open).markHelpful(open, 1240, false, NOW);
+    assertThat(alert.getImpact()).isEqualTo(RecognitionImpact.ALERT_SENT);
+    assertThat(alert.getReachedUsers()).isEqualTo(1240);
+
+    assertThat(grouped(open).markHelpful(open, 0, false, NOW).getImpact())
+        .isEqualTo(RecognitionImpact.HELPFUL);
+    // A resolved incident is the strongest outcome, and the alert's reach is kept with it.
+    Report report = grouped(resolved);
+    Recognition solved = report.markHelpful(resolved, 30, false, NOW);
+    assertThat(solved.getImpact()).isEqualTo(RecognitionImpact.INCIDENT_RESOLVED);
+    assertThat(solved.getReachedUsers()).isEqualTo(30);
+    assertThat(solved.getReportId()).isEqualTo(report.getId());
+  }
+
+  @Test
+  void isMarkedHelpfulOnce() {
+    refused(() -> grouped(null).markHelpful(null, null, true, NOW), "ALREADY_RECOGNIZED");
+    assertThatThrownBy(
+            () -> grouped(null).markHelpful(incident(IncidentStatus.OPEN), null, false, NOW))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void isConfirmedWhenItsCategoryIsConfirmedAndTheConfidenceIsHigh() {
+    Event event = event(EventStatus.ONGOING);
+
+    assertThat(stored("QUEUE_LENGTH", ConfidenceLevel.HIGH).isConfirmedAt(event)).isTrue();
+    assertThat(stored("QUEUE_LENGTH", ConfidenceLevel.MEDIUM).isConfirmedAt(event)).isFalse();
+    assertThat(stored("ON_SITE_PROBLEM", ConfidenceLevel.HIGH).isConfirmedAt(event)).isFalse();
+  }
+
   private static void refused(Runnable action, String code) {
     assertThatThrownBy(action::run)
         .isInstanceOfSatisfying(
@@ -299,6 +340,45 @@ class ReportTest {
   private static Report submit(
       Event event, ReportCategory category, ReportDetail detail, Coordinates location) {
     return Report.submit(event, category, REPORTER, detail, null, location, NOW);
+  }
+
+  private static Incident incident(IncidentStatus status) {
+    return Incident.restore(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "Fila longa",
+        status,
+        GroupingMethod.MANUAL_SPLIT,
+        NOW,
+        status == IncidentStatus.RESOLVED ? NOW : null);
+  }
+
+  private static Report grouped(Incident incident) {
+    return Report.restore(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        REPORTER,
+        "ON_SITE_PROBLEM",
+        NOTHING,
+        null,
+        NOW,
+        true,
+        new Confidence(0, ConfidenceLevel.LOW, NOW),
+        incident == null ? null : incident.getId());
+  }
+
+  private static Report stored(String category, ConfidenceLevel level) {
+    return Report.restore(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        REPORTER,
+        category,
+        category.equals("QUEUE_LENGTH") ? new ReportDetail(null, "Porta C", 10) : NOTHING,
+        null,
+        NOW,
+        true,
+        new Confidence(level == ConfidenceLevel.HIGH ? 0.9 : 0.5, level, NOW),
+        null);
   }
 
   private static User user(UUID id, UUID organization, Role role, boolean active) {

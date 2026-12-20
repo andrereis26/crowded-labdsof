@@ -175,7 +175,7 @@ class IncidentIT extends IntegrationTest {
     asOwner()
         .update(
             "INSERT INTO app_user (id, email, password_hash, role, created_at)"
-                + " VALUES (?, ?, 'x', 'PARTICIPANT', now())",
+                + " VALUES (?, ?, '{bcrypt}$2a$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'PARTICIPANT', now())",
             id,
             id + "@example.com");
     asOwner()

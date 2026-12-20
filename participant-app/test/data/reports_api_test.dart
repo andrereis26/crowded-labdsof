@@ -183,4 +183,93 @@ void main() {
       'NETWORK',
     );
   });
+
+  test('reads the participant\'s own contributions and recognitions', () async {
+    late http.Request sent;
+    final api = _api((request) async {
+      sent = request;
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode([
+            {
+              'type': 'REPORT',
+              'id': 'r-1',
+              'reportId': 'r-1',
+              'eventId': 'e-1',
+              'eventName': 'Festival Margens',
+              'categoryCode': 'ON_SITE_PROBLEM',
+              'description': 'Falta de água',
+              'at': '2026-12-12T20:00:00Z',
+              'answer': null,
+              'confirmedBy': 6,
+              'confirmed': true,
+              'incidentStatus': 'RESOLVED',
+              'recognition': {
+                'id': 'g-1',
+                'impact': 'INCIDENT_RESOLVED',
+                'reachedUsers': 1240,
+                'grantedAt': '2026-12-12T20:30:00Z',
+                'resolvedAfterMinutes': 18,
+              },
+            },
+            {
+              'type': 'CONFIRMATION',
+              'id': 'c-1',
+              'reportId': 'r-9',
+              'eventId': 'e-1',
+              'eventName': 'Festival Margens',
+              'categoryCode': 'QUEUE_LENGTH',
+              'description': null,
+              'at': '2026-12-12T19:00:00Z',
+              'answer': 'YES',
+              'confirmedBy': 2,
+              'confirmed': false,
+              'incidentStatus': null,
+              'recognition': null,
+            },
+          ]),
+        ),
+        200,
+      );
+    });
+
+    final [report, answer] = await api.contributions();
+
+    expect(sent.method, 'GET');
+    expect(sent.url.path, '/api/me/contributions');
+    expect(report.type, 'REPORT');
+    expect(report.description, 'Falta de água');
+    expect(report.confirmedBy, 6);
+    expect(report.confirmed, isTrue);
+    expect(report.incidentStatus, 'RESOLVED');
+    expect(report.recognition!.id, 'g-1');
+    expect(report.recognition!.impact, 'INCIDENT_RESOLVED');
+    expect(report.recognition!.reachedUsers, 1240);
+    expect(report.recognition!.resolvedAfterMinutes, 18);
+    expect(report.at, DateTime.utc(2026, 12, 12, 20).toLocal());
+    expect(answer.answer, 'YES');
+    expect(answer.recognition, isNull);
+    expect(answer.description, isNull);
+  });
+
+  test('explains why the contributions could not be read', () async {
+    Future<String> code(MockClientHandler handler) async {
+      try {
+        await _api(handler).contributions();
+      } on ReportsException catch (e) {
+        return e.code;
+      }
+      return 'read';
+    }
+
+    expect(
+      await code(
+        (_) async => http.Response('{"code":"NOT_AUTHENTICATED"}', 401),
+      ),
+      'NOT_AUTHENTICATED',
+    );
+    expect(await code((_) async => http.Response('oops', 502)), 'HTTP_502');
+    expect(await code((_) async => http.Response('{}', 200)), 'HTTP_200');
+    expect(await code((_) => throw http.ClientException('offline')), 'NETWORK');
+  });
 }

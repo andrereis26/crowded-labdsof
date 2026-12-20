@@ -24,5 +24,7 @@ interface SpringDataReportRepository extends JpaRepository<ReportEntity, UUID> {
   @NativeQuery("SELECT * FROM report WHERE id = :id FOR UPDATE")
   Optional<ReportEntity> lockById(UUID id);
 
+  List<ReportEntity> findByReporterIdOrderByReportedAtDesc(UUID reporterId);
+
   List<ReportEntity> findByIncidentIdInOrderByReportedAt(Collection<UUID> incidentIds);
 }

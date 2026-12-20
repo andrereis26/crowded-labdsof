@@ -10,6 +10,7 @@ import java.util.UUID;
  *
  * @param description null when nothing was written
  * @param confidenceLevel null when its category is not confirmed by other participants at the event
+ * @param helpful whether the organization marked it as helpful
  */
 public record IncidentReport(
     UUID id,
@@ -20,4 +21,5 @@ public record IncidentReport(
     Integer reportedWaitMinutes,
     Instant reportedAt,
     ConfidenceLevel confidenceLevel,
-    boolean hasPhoto) {}
+    boolean hasPhoto,
+    boolean helpful) {}

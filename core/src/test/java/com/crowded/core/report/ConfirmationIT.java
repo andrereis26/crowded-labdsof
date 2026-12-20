@@ -316,7 +316,7 @@ class ConfirmationIT extends IntegrationTest {
         .update(
             "INSERT INTO app_user (id, email, password_hash, role, created_at,"
                 + " location_consent_granted, location_consent_changed_at)"
-                + " VALUES (?, ?, 'x', 'PARTICIPANT', now(), ?, now())",
+                + " VALUES (?, ?, '{bcrypt}$2a$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'PARTICIPANT', now(), ?, now())",
             id,
             id + "@example.com",
             consent);

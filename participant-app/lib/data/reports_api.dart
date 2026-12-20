@@ -97,6 +97,73 @@ class ConfirmationPrompt {
   final String? answer;
 }
 
+/// The organization marked one of the participant's reports as helpful, as
+/// `GET /me/contributions` gives it.
+class CoreRecognition {
+  const CoreRecognition({
+    required this.id,
+    required this.impact,
+    required this.grantedAt,
+    this.reachedUsers,
+    this.resolvedAfterMinutes,
+  });
+
+  final String id;
+
+  /// `INCIDENT_RESOLVED`, `ALERT_SENT` or `HELPFUL`.
+  final String impact;
+  final DateTime grantedAt;
+
+  /// How many people the organization's alerts about it reached.
+  final int? reachedUsers;
+
+  /// How long after the report its incident was resolved.
+  final int? resolvedAfterMinutes;
+}
+
+/// A report the participant sent, or their answer about someone else's, as
+/// `GET /me/contributions` gives it. It never says who else took part.
+class CoreContribution {
+  const CoreContribution({
+    required this.type,
+    required this.id,
+    required this.reportId,
+    required this.eventId,
+    required this.categoryCode,
+    required this.at,
+    required this.confirmedBy,
+    required this.confirmed,
+    this.eventName,
+    this.description,
+    this.answer,
+    this.incidentStatus,
+    this.recognition,
+  });
+
+  /// `REPORT` or `CONFIRMATION`.
+  final String type;
+  final String id;
+  final String reportId;
+  final String eventId;
+  final String? eventName;
+  final String categoryCode;
+
+  /// Only for the participant's own report.
+  final String? description;
+  final DateTime at;
+
+  /// `YES` or `NO`, for an answer.
+  final String? answer;
+
+  /// How many participants answered yes about the report.
+  final int confirmedBy;
+  final bool confirmed;
+
+  /// `OPEN`, `ACKNOWLEDGED` or `RESOLVED` once it is in an incident.
+  final String? incidentStatus;
+  final CoreRecognition? recognition;
+}
+
 /// The participant's reports in Core (API Outline, "Report and confirm").
 abstract interface class ReportsApi {
   Future<ReportReceipt> submit(String eventId, ReportDraft draft);
@@ -109,6 +176,9 @@ abstract interface class ReportsApi {
 
   /// Grants or withdraws the participant's location consent.
   Future<void> setLocationConsent(bool granted);
+
+  /// The participant's own reports and answers, the newest first.
+  Future<List<CoreContribution>> contributions();
 }
 
 /// [ReportsApi] over HTTP, with the session's client ([AuthApi.client]).
@@ -192,6 +262,56 @@ class HttpReportsApi implements ReportsApi {
     ),
     expected: 200,
   );
+
+  @override
+  Future<List<CoreContribution>> contributions() async {
+    final http.Response response;
+    try {
+      response = await _client.get(_base.resolve('me/contributions'));
+    } on Exception {
+      throw const ReportsException('NETWORK');
+    }
+    final Object? body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw ReportsException('HTTP_${response.statusCode}');
+    }
+    if (response.statusCode != 200 || body is! List) {
+      final code = body is Map<String, dynamic> ? body['code'] : null;
+      throw ReportsException(
+        code is String ? code : 'HTTP_${response.statusCode}',
+      );
+    }
+    return [
+      for (final item in body.cast<Map<String, dynamic>>())
+        CoreContribution(
+          type: item['type'] as String,
+          id: item['id'] as String,
+          reportId: item['reportId'] as String,
+          eventId: item['eventId'] as String,
+          eventName: item['eventName'] as String?,
+          categoryCode: item['categoryCode'] as String,
+          description: item['description'] as String?,
+          at: DateTime.parse(item['at'] as String).toLocal(),
+          answer: item['answer'] as String?,
+          confirmedBy: (item['confirmedBy'] as num?)?.toInt() ?? 0,
+          confirmed: item['confirmed'] == true,
+          incidentStatus: item['incidentStatus'] as String?,
+          recognition: switch (item['recognition']) {
+            final Map<String, dynamic> r => CoreRecognition(
+              id: r['id'] as String,
+              impact: r['impact'] as String,
+              grantedAt: DateTime.parse(r['grantedAt'] as String).toLocal(),
+              reachedUsers: (r['reachedUsers'] as num?)?.toInt(),
+              resolvedAfterMinutes: (r['resolvedAfterMinutes'] as num?)
+                  ?.toInt(),
+            ),
+            _ => null,
+          },
+        ),
+    ];
+  }
 
   Uri _confirmationUri(String reportId) =>
       _base.resolve('reports/${Uri.encodeComponent(reportId)}/confirmation');

@@ -76,6 +76,7 @@ class IncidentControllerTest {
                             null,
                             NOW,
                             ConfidenceLevel.HIGH,
+                            true,
                             true)))));
 
     mockMvc
@@ -93,6 +94,7 @@ class IncidentControllerTest {
         .andExpect(jsonPath("$[0].reports[0].reportedAt").value(NOW.toString()))
         .andExpect(jsonPath("$[0].reports[0].confidenceLevel").value("HIGH"))
         .andExpect(jsonPath("$[0].reports[0].hasPhoto").value(true))
+        .andExpect(jsonPath("$[0].reports[0].helpful").value(true))
         .andExpect(jsonPath("$[0].reports[0].userId").doesNotExist())
         .andExpect(jsonPath("$[0].reports[0].reporterId").doesNotExist());
   }
