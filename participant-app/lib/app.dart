@@ -16,6 +16,7 @@ import 'data/offline_cache.dart';
 import 'data/tickets_api.dart';
 import 'screens/account/account_screen.dart';
 import 'screens/account/delete_account_screen.dart';
+import 'screens/account/location_screen.dart';
 import 'screens/account/notification_preferences_screen.dart';
 import 'screens/auth/sign_in_screen.dart';
 import 'screens/account/contributions_screen.dart';
@@ -109,6 +110,10 @@ GoRouter buildRouter({
     GoRoute(
       path: '/account/notifications',
       builder: (context, state) => const NotificationPreferencesScreen(), // C2
+    ),
+    GoRoute(
+      path: '/account/location',
+      builder: (context, state) => const LocationScreen(),
     ),
     GoRoute(
       path: '/account/delete',
