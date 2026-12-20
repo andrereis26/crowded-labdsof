@@ -101,6 +101,7 @@ crowded:
     # may call the AI provider, so it also caps its cost.
     ticket-imports-per-user: 20 # per hour
     reports-per-user: 10 # per hour
+    confirmations-per-user: 30 # per hour
     # Each draft calls the AI provider: enough for a busy event, and within the
     # free plan's daily limit it shares with ticket imports (ADR 0025).
     alert-drafts-per-user: 30 # per hour

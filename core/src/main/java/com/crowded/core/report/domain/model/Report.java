@@ -3,9 +3,12 @@ package com.crowded.core.report.domain.model;
 import com.crowded.core.event.domain.model.Coordinates;
 import com.crowded.core.event.domain.model.Event;
 import com.crowded.core.event.domain.model.ReportCategory;
+import com.crowded.core.shared.domain.exception.ConflictException;
+import com.crowded.core.shared.domain.exception.NotAllowedException;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.shared.domain.exception.RuleViolationException;
 import com.crowded.core.user.domain.model.User;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,6 +21,9 @@ public final class Report {
 
   private static final String CROWD_LEVEL = "CROWD_LEVEL";
   private static final String QUEUE_LENGTH = "QUEUE_LENGTH";
+
+  /** How long after a report other participants are still asked about it. */
+  public static final Duration PROMPT_WINDOW = Duration.ofMinutes(30);
 
   private final UUID id;
   private final UUID eventId;
@@ -136,6 +142,56 @@ public final class Report {
     if (queue) {
       event.checkHasQueuePoint(detail.queuePoint());
     }
+  }
+
+  /**
+   * How many more participants to ask to confirm this report at {@code now}, given the {@code
+   * answers} it has: none unless its category asks for confirmations at {@code event}, the event is
+   * taking place and the report is at most {@link #PROMPT_WINDOW} old.
+   */
+  public int promptsNeeded(Event event, int answers, Instant now) {
+    boolean open =
+        event.getConfirmations().promptsFor(categoryCode)
+            && event.isTakingPlaceAt(now)
+            && !now.isAfter(reportedAt.plus(PROMPT_WINDOW));
+    return open ? event.getConfirmations().rules().promptsToSend(answers) : 0;
+  }
+
+  /**
+   * The answer of {@code userId} about this report, given at {@code location}, which is rounded to
+   * an approximate one, checked and never kept.
+   *
+   * @param asked whether the participant was asked to confirm this report
+   * @param answeredBefore whether they already answered it
+   * @throws NotAllowedException when they sent the report, were not asked or are not near the venue
+   * @throws ConflictException when they already answered, or the event is cancelled or ended
+   * @throws RuleViolationException when the location is missing
+   */
+  public Confirmation confirm(
+      Event event,
+      UUID userId,
+      boolean asked,
+      boolean answeredBefore,
+      ConfirmationAnswer answer,
+      Coordinates location,
+      Instant now) {
+    if (userId.equals(reporterId)) {
+      throw new NotAllowedException("OWN_REPORT", "You cannot confirm your own report.");
+    }
+    if (!asked) {
+      throw new NotAllowedException("NOT_ASKED", "You were not asked to confirm this report.");
+    }
+    if (answeredBefore) {
+      throw new ConflictException("ALREADY_ANSWERED", "You already answered about this report.");
+    }
+    event.checkAcceptsReports();
+    if (location == null) {
+      throw new RuleViolationException(
+          "LOCATION_REQUIRED",
+          "Share your location to answer: it only checks that you are at the event.");
+    }
+    event.checkIsNear(location.approximate());
+    return Confirmation.answeredNearVenue(id, userId, answer, now);
   }
 
   /**

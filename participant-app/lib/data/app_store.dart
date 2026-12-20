@@ -294,6 +294,7 @@ class AppStore extends ChangeNotifier {
     }
     if (session != null && session.role == 'PARTICIPANT') {
       _session = session;
+      if (session.locationConsentGranted == true) locationAllowed = true;
       _startNotifications();
       unawaited(_showSavedEvents(session));
     } else {
@@ -459,14 +460,21 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Location (P10). Consent is asked once; the approximate position is read
-  // once per report or answer and forgotten after it. Core's events check
-  // the device's position; demo events use a toggle.
+  // Location (P10). Consent is asked once and kept in Core, which asks only
+  // participants who gave it to confirm reports; the approximate position is
+  // read once per report or answer and forgotten after it. Core's events
+  // check the device's position; demo events use a toggle.
 
   bool locationAllowed = false;
 
   void allowLocation() {
     locationAllowed = true;
+    final api = reportsApi;
+    // Best effort: without it Core only asks this participant to confirm
+    // nothing, and the next consent tries again.
+    if (api != null && signedIn) {
+      unawaited(api.setLocationConsent(true).catchError((Object _) {}));
+    }
     notifyListeners();
   }
 
@@ -1446,9 +1454,7 @@ class AppStore extends ChangeNotifier {
       );
       id = receipt.id;
       _position = null;
-      // Nobody is asked to confirm a report yet, whatever Core answers, so
-      // the app does not say so.
-      confirmationRequested = false;
+      confirmationRequested = receipt.confirmationRequested;
     }
     final report = ParticipantReport(
       id: id,
@@ -1483,10 +1489,93 @@ class AppStore extends ChangeNotifier {
   ConfirmationRequest? confirmationRequest(String id) =>
       _confirmations.where((c) => c.id == id).firstOrNull;
 
-  void answerConfirmation(
+  /// The request to confirm Core's report [reportId], read from Core the
+  /// first time; null when this participant was not asked about it or Core
+  /// cannot be reached.
+  Future<ConfirmationRequest?> loadConfirmationRequest(String reportId) async {
+    final known = confirmationRequest(reportId);
+    final api = reportsApi;
+    if (known != null || api == null || !_coreId.hasMatch(reportId)) {
+      return known;
+    }
+    final ConfirmationPrompt prompt;
+    try {
+      prompt = await api.confirmation(reportId);
+    } on ReportsException {
+      return null;
+    }
+    final category = ReportCategory.values
+        .where((c) => c.code == prompt.categoryCode)
+        .firstOrNull;
+    if (category == null) return null;
+    final request = ConfirmationRequest(
+      id: prompt.reportId,
+      eventId: prompt.eventId,
+      eventName: prompt.eventName,
+      category: category,
+      title: _confirmationTitle(category, prompt),
+      detail: _confirmationDetail(category, prompt),
+      reportedAt: prompt.reportedAt,
+    );
+    request.answer = switch (prompt.answer) {
+      'YES' => ConfirmationAnswer.yes,
+      'NO' => ConfirmationAnswer.no,
+      _ => null,
+    };
+    _confirmations.add(request);
+    notifyListeners();
+    return request;
+  }
+
+  static String _confirmationTitle(
+    ReportCategory category,
+    ConfirmationPrompt prompt,
+  ) => switch ((category, prompt.queuePoint)) {
+    (ReportCategory.queue, final String point) => 'Fila · $point',
+    _ => category.label,
+  };
+
+  static String _confirmationDetail(
+    ReportCategory category,
+    ConfirmationPrompt prompt,
+  ) {
+    final level = CrowdLevel.values
+        .where((l) => l.name.toUpperCase() == prompt.crowdLevel)
+        .firstOrNull;
+    if (level != null) return 'Lotação ${level.label.toLowerCase()}';
+    final minutes = prompt.waitMinutes;
+    if (minutes != null) {
+      return WaitTime.values
+              .where((w) => w.minutes == minutes)
+              .firstOrNull
+              ?.sentence ??
+          'Espera de cerca de $minutes minutos';
+    }
+    return 'Reportado perto de ti';
+  }
+
+  /// Answers [request]; to Core, from the position read for it, for Core's
+  /// reports. "Não consigo ver daqui" is not sent.
+  ///
+  /// Throws [ReportsException] when Core refuses it or cannot be reached.
+  Future<void> answerConfirmation(
     ConfirmationRequest request,
     ConfirmationAnswer answer,
-  ) {
+  ) async {
+    final api = reportsApi;
+    if (api != null &&
+        _coreId.hasMatch(request.id) &&
+        answer != ConfirmationAnswer.cantSee) {
+      try {
+        await api.answer(
+          request.id,
+          answer == ConfirmationAnswer.yes ? 'YES' : 'NO',
+          _position,
+        );
+      } finally {
+        _position = null;
+      }
+    }
     request.answer = answer;
     _position = null;
     if (answer != ConfirmationAnswer.cantSee) {

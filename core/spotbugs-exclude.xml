@@ -5,6 +5,13 @@
   xmlns="https://github.com/spotbugs/filter/3.0.0"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+  <!-- MapStruct's generated mapper writes a null location consent for a participant who was
+       never asked; the nullable column means exactly that. -->
+  <Match>
+    <Class name="com.crowded.core.user.infrastructure.persistence.mapper.UserPersistenceMapperImpl"/>
+    <Method name="accountLocationConsentGranted"/>
+    <Bug pattern="NP_BOOLEAN_RETURN_NULL"/>
+  </Match>
   <!-- JsonColumnConverter keeps the JsonMapper bean Spring injects, which is meant to
        be shared; storing it is not exposing internal state. -->
   <Match>

@@ -1,7 +1,11 @@
 package com.crowded.core.report.api.mapper;
 
+import com.crowded.core.report.api.dto.AnswerConfirmationRequest;
+import com.crowded.core.report.api.dto.ConfirmationPromptResponse;
 import com.crowded.core.report.api.dto.SubmitReportRequest;
 import com.crowded.core.report.api.dto.SubmittedReportResponse;
+import com.crowded.core.report.application.dto.AnswerConfirmationCommand;
+import com.crowded.core.report.application.dto.ConfirmationPrompt;
 import com.crowded.core.report.application.dto.SubmitReportCommand;
 import com.crowded.core.report.application.dto.SubmittedReport;
 import java.util.UUID;
@@ -18,4 +22,11 @@ public interface ReportApiMapper {
       UUID eventId, UUID userId, SubmitReportRequest request, byte[] photo);
 
   SubmittedReportResponse toResponse(SubmittedReport report);
+
+  @Mapping(target = "latitude", source = "request.location.latitude")
+  @Mapping(target = "longitude", source = "request.location.longitude")
+  AnswerConfirmationCommand toCommand(
+      UUID reportId, UUID userId, AnswerConfirmationRequest request);
+
+  ConfirmationPromptResponse toResponse(ConfirmationPrompt prompt);
 }

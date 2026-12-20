@@ -1,6 +1,7 @@
 package com.crowded.core.connection.domain.repository;
 
 import com.crowded.core.connection.domain.model.EventConnection;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -48,4 +49,10 @@ public interface ConnectionRepository {
    * entry code, and the participant's choices of notifications for the event.
    */
   void remove(EventConnection connection);
+
+  /**
+   * Records that {@code userIds} were asked to confirm a report at {@code eventId} at {@code at},
+   * on each of their connections to it, so they are not asked again too soon.
+   */
+  void markPrompted(UUID eventId, Collection<UUID> userIds, Instant at);
 }

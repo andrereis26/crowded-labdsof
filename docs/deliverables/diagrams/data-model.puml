@@ -31,6 +31,7 @@ entity "User" as User {
   lastSignedInAt : TIMESTAMPTZ [NULL] [PERSONAL]
   createdAt : TIMESTAMPTZ
   locationConsentGranted : BOOLEAN [NULL] [PERSONAL]
+  locationConsentChangedAt : TIMESTAMPTZ [NULL] [PERSONAL]
 }
 
 note right of User
@@ -384,6 +385,18 @@ note right of Confirmation
   the answer as anonymous.
 end note
 
+entity "ConfirmationPrompt" as ConfirmationPrompt {
+  * reportId : UUID <<PK, FK>>
+  * userId : UUID <<PK, FK>> [PERSONAL, PRIVACY-SENSITIVE]
+  --
+  promptedAt : TIMESTAMPTZ
+}
+
+note right of ConfirmationPrompt
+  Who was asked to confirm a report: nobody is
+  asked twice, and only those asked may answer.
+end note
+
 entity "Incident" as Incident {
   * id : UUID <<PK>>
   eventId : UUID <<FK>>
@@ -715,6 +728,8 @@ ReportCategory ||--o{ EventCategorySetting : configured category
 Report ||--o| ReportPhoto : photo
 Report ||--o{ Confirmation : confirmations
 User ||--o{ Confirmation : answers (anonymous)
+Report ||--o{ ConfirmationPrompt : prompts
+User ||--o{ ConfirmationPrompt : asked
 Event ||--o{ Incident : incidents
 Incident |o--|{ Report : groups
 Incident |o--o{ Alert : may trigger

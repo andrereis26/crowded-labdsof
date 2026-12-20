@@ -2,6 +2,7 @@ package com.crowded.core.outbox.application.service;
 
 import com.crowded.core.outbox.domain.model.NotificationRequested;
 import com.crowded.core.outbox.domain.repository.OutboxRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,16 @@ public class NotificationRequester {
   public NotificationRequested request(String type, UUID eventId, UUID causeId) {
     NotificationRequested message =
         new NotificationRequested(UUID.randomUUID(), type, eventId, causeId, List.of());
+    outbox.add(message);
+    return message;
+  }
+
+  /** Asks to notify only {@code userIds}, among those connected to {@code eventId}. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public NotificationRequested requestFor(
+      String type, UUID eventId, UUID causeId, Collection<UUID> userIds) {
+    NotificationRequested message =
+        new NotificationRequested(UUID.randomUUID(), type, eventId, causeId, List.copyOf(userIds));
     outbox.add(message);
     return message;
   }

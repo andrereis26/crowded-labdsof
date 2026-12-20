@@ -1,10 +1,12 @@
 package com.crowded.core.report.infrastructure.persistence.mapper;
 
 import com.crowded.core.report.domain.model.Confidence;
+import com.crowded.core.report.domain.model.Confirmation;
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.model.ReportDescription;
 import com.crowded.core.report.domain.model.ReportDetail;
 import com.crowded.core.report.domain.model.ReportPhoto;
+import com.crowded.core.report.infrastructure.persistence.entity.ConfirmationEntity;
 import com.crowded.core.report.infrastructure.persistence.entity.ReportEntity;
 import com.crowded.core.report.infrastructure.persistence.entity.ReportPhotoEntity;
 import com.crowded.core.shared.domain.model.Image;
@@ -42,6 +44,8 @@ public interface ReportPersistenceMapper {
             entity.getConfidenceLevel(),
             entity.getConfidenceComputedAt()));
   }
+
+  ConfirmationEntity toEntity(Confirmation confirmation);
 
   @Mapping(target = "mediaType", expression = "java(photo.getImage().mediaType())")
   @Mapping(target = "content", expression = "java(photo.getImage().content())")

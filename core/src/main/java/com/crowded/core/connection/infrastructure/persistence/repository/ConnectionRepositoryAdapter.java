@@ -3,6 +3,7 @@ package com.crowded.core.connection.infrastructure.persistence.repository;
 import com.crowded.core.connection.domain.model.EventConnection;
 import com.crowded.core.connection.domain.repository.ConnectionRepository;
 import com.crowded.core.connection.infrastructure.persistence.mapper.ConnectionPersistenceMapper;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -77,5 +78,12 @@ class ConnectionRepositoryAdapter implements ConnectionRepository {
   public void remove(EventConnection connection) {
     connections.deleteById(connection.getId());
     connections.flush();
+  }
+
+  @Override
+  public void markPrompted(UUID eventId, Collection<UUID> userIds, Instant at) {
+    if (!userIds.isEmpty()) {
+      connections.markPrompted(eventId, userIds, at);
+    }
   }
 }

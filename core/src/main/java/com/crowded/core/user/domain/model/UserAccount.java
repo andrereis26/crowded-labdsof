@@ -36,6 +36,7 @@ public final class UserAccount {
   private Instant temporaryPasswordExpiresAt;
   private Instant lastSignedInAt;
   private final Instant createdAt;
+  private LocationConsent locationConsent;
 
   private UserAccount(
       UUID id,
@@ -48,7 +49,8 @@ public final class UserAccount {
       boolean mustChangePassword,
       Instant temporaryPasswordExpiresAt,
       Instant lastSignedInAt,
-      Instant createdAt) {
+      Instant createdAt,
+      LocationConsent locationConsent) {
     this.id = Objects.requireNonNull(id, "id");
     this.role = Objects.requireNonNull(role, "role");
     this.email = Objects.requireNonNull(email, "email");
@@ -69,6 +71,7 @@ public final class UserAccount {
     this.mustChangePassword = mustChangePassword;
     this.temporaryPasswordExpiresAt = temporaryPasswordExpiresAt;
     this.lastSignedInAt = lastSignedInAt;
+    this.locationConsent = locationConsent;
   }
 
   /** A new participant: the only role anyone can register for. */
@@ -84,7 +87,8 @@ public final class UserAccount {
         false,
         null,
         null,
-        now);
+        now,
+        null);
   }
 
   /**
@@ -106,10 +110,15 @@ public final class UserAccount {
         true,
         now.plus(TEMPORARY_PASSWORD_LIFETIME),
         null,
-        now);
+        now,
+        null);
   }
 
-  /** A stored account, as it was saved. */
+  /**
+   * A stored account, as it was saved.
+   *
+   * @param locationConsent null when the participant was never asked
+   */
   public static UserAccount restore(
       UUID id,
       UUID organizationId,
@@ -121,7 +130,8 @@ public final class UserAccount {
       boolean mustChangePassword,
       Instant temporaryPasswordExpiresAt,
       Instant lastSignedInAt,
-      Instant createdAt) {
+      Instant createdAt,
+      LocationConsent locationConsent) {
     return new UserAccount(
         id,
         organizationId,
@@ -133,7 +143,8 @@ public final class UserAccount {
         mustChangePassword,
         temporaryPasswordExpiresAt,
         lastSignedInAt,
-        createdAt);
+        createdAt,
+        locationConsent);
   }
 
   /** The refusal of a sign-in, whatever was wrong, so it does not reveal which accounts exist. */
@@ -238,6 +249,42 @@ public final class UserAccount {
     }
     active = true;
     return true;
+  }
+
+  /**
+   * Records that the participant lets Crowded check their location when they report or answer.
+   *
+   * @throws NotAllowedException when the account is not a participant's
+   */
+  public void grantLocationConsent(Instant now) {
+    checkIsParticipant();
+    locationConsent = new LocationConsent(true, now);
+  }
+
+  /**
+   * Records that the participant no longer lets Crowded check their location.
+   *
+   * @throws NotAllowedException when the account is not a participant's
+   */
+  public void withdrawLocationConsent(Instant now) {
+    checkIsParticipant();
+    locationConsent = new LocationConsent(false, now);
+  }
+
+  private void checkIsParticipant() {
+    if (role != Role.PARTICIPANT) {
+      throw new NotAllowedException("PARTICIPANTS_ONLY", "Only participants share their location.");
+    }
+  }
+
+  /** Whether the participant currently lets Crowded check their location. */
+  public boolean hasLocationConsent() {
+    return locationConsent != null && locationConsent.granted();
+  }
+
+  /** The participant's last answer to the location request; null when never asked. */
+  public LocationConsent getLocationConsent() {
+    return locationConsent;
   }
 
   /** Replaces the password with a temporary one that expires in 7 days. */

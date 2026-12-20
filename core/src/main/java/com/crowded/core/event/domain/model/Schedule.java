@@ -17,6 +17,9 @@ import java.util.TreeSet;
  */
 public record Schedule(Instant start, Instant doorsOpenAt, Instant end) {
 
+  /** How long an event without an announced end is taken to last. */
+  public static final Duration UNANNOUNCED_END = Duration.ofHours(6);
+
   /**
    * @throws RuleViolationException when the start is missing, the doors open after it or the event
    *     ends before it starts
@@ -57,6 +60,16 @@ public record Schedule(Instant start, Instant doorsOpenAt, Instant end) {
         nextStart,
         newDoorsOpenAt == null ? doorsOpenAt : newDoorsOpenAt,
         orShifted(newEnd, end, shift));
+  }
+
+  /**
+   * Whether the event is taking place at {@code now}: from the doors opening, or the start, to the
+   * end, or to {@link #UNANNOUNCED_END} after the start when the end is not announced.
+   */
+  public boolean isTakingPlaceAt(Instant now) {
+    Instant from = doorsOpenAt == null ? start : doorsOpenAt;
+    Instant to = end == null ? start.plus(UNANNOUNCED_END) : end;
+    return !now.isBefore(from) && !now.isAfter(to);
   }
 
   /** Whether the event takes place at some time from {@code from} to {@code to}. */

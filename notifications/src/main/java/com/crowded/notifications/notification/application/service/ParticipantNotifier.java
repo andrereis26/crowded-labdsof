@@ -15,6 +15,7 @@ import com.crowded.notifications.notification.domain.repository.OfficialChangeRe
 import com.crowded.notifications.notification.domain.repository.OperationalAlertRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeliveryRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeviceRepository;
+import com.crowded.notifications.notification.domain.repository.ReportToConfirmRepository;
 import com.crowded.notifications.notification.domain.repository.WeatherWarningRepository;
 import com.crowded.notifications.notification.domain.service.RecipientSelector;
 import java.time.Clock;
@@ -27,8 +28,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Notifies the participants connected to an event of an official change, an operational alert or an
- * IPMA weather warning, once per participant however often the request arrives.
+ * Notifies the participants connected to an event of an official change, an operational alert, an
+ * IPMA weather warning or a report to confirm, once per participant however often the request
+ * arrives.
  */
 @Service
 public class ParticipantNotifier {
@@ -38,6 +40,7 @@ public class ParticipantNotifier {
   private final OfficialChangeRepository changes;
   private final OperationalAlertRepository alerts;
   private final WeatherWarningRepository warnings;
+  private final ReportToConfirmRepository reports;
   private final ConnectionRepository connections;
   private final NotificationRepository notifications;
   private final NotificationAnnouncements announcements;
@@ -49,6 +52,7 @@ public class ParticipantNotifier {
       OfficialChangeRepository changes,
       OperationalAlertRepository alerts,
       WeatherWarningRepository warnings,
+      ReportToConfirmRepository reports,
       ConnectionRepository connections,
       NotificationRepository notifications,
       NotificationAnnouncements announcements,
@@ -58,6 +62,7 @@ public class ParticipantNotifier {
     this.changes = changes;
     this.alerts = alerts;
     this.warnings = warnings;
+    this.reports = reports;
     this.connections = connections;
     this.notifications = notifications;
     this.announcements = announcements;
@@ -74,8 +79,8 @@ public class ParticipantNotifier {
    *
    * @return how many notifications were stored; none for a request already processed
    * @throws UnsupportedNotificationTypeException for a type other than an official change, an
-   *     operational alert or a weather warning
-   * @throws CauseNotFoundException when the event has no such change, alert or warning
+   *     operational alert, a weather warning or a confirmation request
+   * @throws CauseNotFoundException when the event has no such change, alert, warning or report
    */
   @Transactional
   public int notify(NotifyParticipantsCommand command) {
@@ -143,6 +148,15 @@ public class ParticipantNotifier {
                 .orElseThrow(() -> notFound(command))
                 .describe();
         yield recipient -> warning;
+      }
+      case CONFIRMATION_REQUEST -> {
+        NotificationText prompt =
+            reports
+                .findById(command.causeId())
+                .filter(found -> found.isOf(command.eventId()))
+                .orElseThrow(() -> notFound(command))
+                .describe();
+        yield recipient -> prompt;
       }
       default -> throw new UnsupportedNotificationTypeException(command.type());
     };

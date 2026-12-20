@@ -17,6 +17,7 @@ import com.crowded.notifications.notification.domain.model.OfficialChange;
 import com.crowded.notifications.notification.domain.model.OperationalAlert;
 import com.crowded.notifications.notification.domain.model.PushDelivery;
 import com.crowded.notifications.notification.domain.model.PushDevice;
+import com.crowded.notifications.notification.domain.model.ReportToConfirm;
 import com.crowded.notifications.notification.domain.model.WarningLevel;
 import com.crowded.notifications.notification.domain.model.WeatherWarning;
 import java.time.Clock;
@@ -67,6 +68,9 @@ class ParticipantNotifierTest {
           Instant.parse("2026-11-27T23:00:00Z"),
           "Trovoada forte com granizo.",
           ZoneId.of("Europe/Lisbon"));
+  private final ReportToConfirm queue =
+      ReportToConfirm.restore(
+          UUID.randomUUID(), EVENT, "QUEUE_LENGTH", "Fila", null, "Porta C", 30);
   private final List<Connection> connections =
       List.of(
           new Connection(TICKET_HOLDER, true, null, null),
@@ -80,6 +84,7 @@ class ParticipantNotifierTest {
           id -> Optional.ofNullable(Map.of(cancellation.getId(), cancellation).get(id)),
           id -> Optional.ofNullable(Map.of(closure.getId(), closure).get(id)),
           id -> Optional.ofNullable(Map.of(storm.getId(), storm).get(id)),
+          id -> Optional.ofNullable(Map.of(queue.getId(), queue).get(id)),
           (eventId, type) -> eventId.equals(EVENT) ? connections : List.of(),
           notifications,
           announced::add,
@@ -243,6 +248,38 @@ class ParticipantNotifierTest {
     assertThat(announced)
         .as("a redelivered message announces nothing again")
         .containsExactlyElementsOf(notifications.stored.stream().map(Notification::getId).toList());
+  }
+
+  @Test
+  void asksOnlyTheSampledParticipantsToConfirmAReport() {
+    int stored =
+        notifier.notify(
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.CONFIRMATION_REQUEST,
+                EVENT,
+                queue.getId(),
+                List.of(ACCESS_CODE)));
+
+    assertThat(stored).isOne();
+    Notification prompt = notifications.stored.get(0);
+    assertThat(prompt.getUserId()).isEqualTo(ACCESS_CODE);
+    assertThat(prompt.getTitle()).isEqualTo("Confirmas isto?");
+    assertThat(prompt.getBody())
+        .isEqualTo("Fila · Porta C · cerca de 30 min. Responde Sim ou Não.");
+  }
+
+  @Test
+  void failsWhenTheReportToConfirmIsAboutAnotherEvent() {
+    NotifyParticipantsCommand command =
+        new NotifyParticipantsCommand(
+            UUID.randomUUID(),
+            NotificationType.CONFIRMATION_REQUEST,
+            UUID.randomUUID(),
+            queue.getId(),
+            List.of(ACCESS_CODE));
+
+    assertThatThrownBy(() -> notifier.notify(command)).isInstanceOf(CauseNotFoundException.class);
   }
 
   @Test
