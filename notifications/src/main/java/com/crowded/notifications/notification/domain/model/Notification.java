@@ -116,10 +116,7 @@ public final class Notification {
     return type;
   }
 
-  /**
-   * The EventChange, Alert or Incident behind it; null for a type without one, such as a
-   * recognition.
-   */
+  /** The EventChange, Alert, Incident or Recognition behind it; null for a type without one. */
   public UUID getCauseId() {
     return causeId;
   }

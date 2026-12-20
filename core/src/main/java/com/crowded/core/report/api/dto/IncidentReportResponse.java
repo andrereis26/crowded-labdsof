@@ -10,6 +10,8 @@ import java.util.UUID;
  *
  * @param confidenceLevel null when the category is not confirmed by other participants at the event
  * @param hasPhoto whether {@code GET /reports/{reportId}/photo} has a photo of it
+ * @param helpful whether the organization marked it as helpful ({@code POST
+ *     /reports/{reportId}/helpful})
  */
 public record IncidentReportResponse(
     UUID id,
@@ -20,4 +22,5 @@ public record IncidentReportResponse(
     Integer reportedWaitMinutes,
     Instant reportedAt,
     ConfidenceLevel confidenceLevel,
-    boolean hasPhoto) {}
+    boolean hasPhoto,
+    boolean helpful) {}

@@ -16,6 +16,7 @@ import com.crowded.notifications.notification.domain.repository.OfficialChangeRe
 import com.crowded.notifications.notification.domain.repository.OperationalAlertRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeliveryRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeviceRepository;
+import com.crowded.notifications.notification.domain.repository.RecognitionRepository;
 import com.crowded.notifications.notification.domain.repository.ReportToConfirmRepository;
 import com.crowded.notifications.notification.domain.repository.WeatherWarningRepository;
 import com.crowded.notifications.notification.domain.service.RecipientSelector;
@@ -30,8 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Notifies the participants connected to an event of an official change, an operational alert, an
- * IPMA weather warning or a report to confirm, and the reporters of an incident of its new status,
- * once per participant however often the request arrives.
+ * IPMA weather warning or a report to confirm, the reporters of an incident of its new status, and
+ * a reporter that their report was marked as helpful, once per participant however often the
+ * request arrives.
  */
 @Service
 public class ParticipantNotifier {
@@ -43,6 +45,7 @@ public class ParticipantNotifier {
   private final WeatherWarningRepository warnings;
   private final ReportToConfirmRepository reports;
   private final IncidentRepository incidents;
+  private final RecognitionRepository recognitions;
   private final ConnectionRepository connections;
   private final NotificationRepository notifications;
   private final NotificationAnnouncements announcements;
@@ -56,6 +59,7 @@ public class ParticipantNotifier {
       WeatherWarningRepository warnings,
       ReportToConfirmRepository reports,
       IncidentRepository incidents,
+      RecognitionRepository recognitions,
       ConnectionRepository connections,
       NotificationRepository notifications,
       NotificationAnnouncements announcements,
@@ -67,6 +71,7 @@ public class ParticipantNotifier {
     this.warnings = warnings;
     this.reports = reports;
     this.incidents = incidents;
+    this.recognitions = recognitions;
     this.connections = connections;
     this.notifications = notifications;
     this.announcements = announcements;
@@ -83,9 +88,10 @@ public class ParticipantNotifier {
    *
    * @return how many notifications were stored; none for a request already processed
    * @throws UnsupportedNotificationTypeException for a type other than an official change, an
-   *     operational alert, a weather warning, a confirmation request or an incident status
-   * @throws CauseNotFoundException when the event has no such change, alert, warning, report or
-   *     incident
+   *     operational alert, a weather warning, a confirmation request, an incident status or a
+   *     recognition
+   * @throws CauseNotFoundException when the event has no such change, alert, warning, report,
+   *     incident or recognition
    */
   @Transactional
   public int notify(NotifyParticipantsCommand command) {
@@ -125,7 +131,10 @@ public class ParticipantNotifier {
     return stored;
   }
 
-  /** What each recipient reads, from the change, alert, warning, report or incident behind it. */
+  /**
+   * What each recipient reads, from the change, alert, warning, report, incident or recognition
+   * behind it.
+   */
   private Function<Recipient, NotificationText> textOf(NotifyParticipantsCommand command) {
     return switch (command.type()) {
       case OFFICIAL_CHANGE -> {
@@ -171,6 +180,15 @@ public class ParticipantNotifier {
                 .orElseThrow(() -> notFound(command))
                 .describe();
         yield recipient -> incident;
+      }
+      case RECOGNITION -> {
+        NotificationText recognition =
+            recognitions
+                .findById(command.causeId())
+                .filter(found -> found.isOf(command.eventId()))
+                .orElseThrow(() -> notFound(command))
+                .describe();
+        yield recipient -> recognition;
       }
       default -> throw new UnsupportedNotificationTypeException(command.type());
     };

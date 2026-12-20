@@ -3,6 +3,9 @@ package com.crowded.core.report.domain.repository;
 import com.crowded.core.report.domain.model.Confirmation;
 import com.crowded.core.report.domain.model.ConfirmationAnswer;
 import com.crowded.core.report.domain.model.ConfirmationTally;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +25,15 @@ public interface ConfirmationRepository {
 
   /** How many "Yes" and "No" answers {@code reportId} has, and when the latest came. */
   ConfirmationTally tally(UUID reportId);
+
+  /** The answers {@code userId} gave, the newest first; empty when there are none. */
+  List<Confirmation> findByUser(UUID userId);
+
+  /**
+   * How many participants answered yes about each of {@code reportIds}; a report nobody confirmed
+   * is left out.
+   */
+  Map<UUID, Integer> countYesByReports(Collection<UUID> reportIds);
 
   /** How many participants answered about {@code reportId}. */
   int countByReport(UUID reportId);

@@ -3,19 +3,24 @@ package com.crowded.core.report.infrastructure.persistence.mapper;
 import com.crowded.core.report.domain.model.Confidence;
 import com.crowded.core.report.domain.model.Confirmation;
 import com.crowded.core.report.domain.model.Incident;
+import com.crowded.core.report.domain.model.Recognition;
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.model.ReportDescription;
 import com.crowded.core.report.domain.model.ReportDetail;
 import com.crowded.core.report.domain.model.ReportPhoto;
 import com.crowded.core.report.infrastructure.persistence.entity.ConfirmationEntity;
 import com.crowded.core.report.infrastructure.persistence.entity.IncidentEntity;
+import com.crowded.core.report.infrastructure.persistence.entity.RecognitionEntity;
 import com.crowded.core.report.infrastructure.persistence.entity.ReportEntity;
 import com.crowded.core.report.infrastructure.persistence.entity.ReportPhotoEntity;
 import com.crowded.core.shared.domain.model.Image;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-/** Maps {@code report}, {@code report_photo} and {@code incident} rows to the domain and back. */
+/**
+ * Maps {@code report}, {@code report_photo}, {@code confirmation}, {@code incident} and {@code
+ * recognition} rows to the domain and back.
+ */
 @Mapper
 public interface ReportPersistenceMapper {
 
@@ -50,6 +55,27 @@ public interface ReportPersistenceMapper {
 
   ConfirmationEntity toEntity(Confirmation confirmation);
 
+  default Confirmation toDomain(ConfirmationEntity entity) {
+    return Confirmation.restore(
+        entity.getId(),
+        entity.getReportId(),
+        entity.getUserId(),
+        entity.getAnswer(),
+        entity.getAnsweredAt(),
+        entity.isLocationVerified());
+  }
+
+  RecognitionEntity toEntity(Recognition recognition);
+
+  default Recognition toDomain(RecognitionEntity entity) {
+    return Recognition.restore(
+        entity.getId(),
+        entity.getReportId(),
+        entity.getImpact(),
+        entity.getReachedUsers(),
+        entity.getGrantedAt());
+  }
+
   @Mapping(target = "mediaType", expression = "java(photo.getImage().mediaType())")
   @Mapping(target = "content", expression = "java(photo.getImage().content())")
   ReportPhotoEntity toEntity(ReportPhoto photo);
@@ -70,6 +96,7 @@ public interface ReportPersistenceMapper {
         entity.getSummary(),
         entity.getStatus(),
         entity.getGroupingMethod(),
-        entity.getCreatedAt());
+        entity.getCreatedAt(),
+        entity.getResolvedAt());
   }
 }

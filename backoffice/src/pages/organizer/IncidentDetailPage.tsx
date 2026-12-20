@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, CircleCheck, Megaphone, Pencil } from 'lucide-react'
+import { Award, Check, ChevronLeft, CircleCheck, Megaphone, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { eventErrorMessage, EventsApiError } from '../../data/eventsApi'
@@ -37,18 +37,21 @@ export function IncidentDetailPage({
   onRetry,
   now,
   onChange,
+  onMarkHelpful,
 }: {
   incidents?: Incident[]
   failed: boolean
   onRetry: () => void
   now: Date
   onChange: (incident: Incident, status: Exclude<IncidentStatus, 'open'>) => Promise<void>
+  onMarkHelpful: (reportId: string) => Promise<void>
 }) {
   const { id } = useParams()
   const [showAll, setShowAll] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [marking, setMarking] = useState<string>()
   const incident = incidents?.find((i) => i.id === id)
 
   if (failed) {
@@ -96,6 +99,21 @@ export function IncidentDetailPage({
       setError(eventErrorMessage(e instanceof EventsApiError ? e.code : 'UNKNOWN'))
     } finally {
       setBusy(false)
+    }
+  }
+  const markHelpful = async (reportId: string) => {
+    setMarking(reportId)
+    setError('')
+    setMessage('')
+    try {
+      await onMarkHelpful(reportId)
+      setMessage(
+        'Reporte marcado como útil. Quem o enviou vai saber o impacto, se tiver os reconhecimentos ligados.',
+      )
+    } catch (e) {
+      setError(eventErrorMessage(e instanceof EventsApiError ? e.code : 'UNKNOWN'))
+    } finally {
+      setMarking(undefined)
     }
   }
   const queueName = /Porta \w/.exec(i.title)?.[0]
@@ -199,6 +217,24 @@ export function IncidentDetailPage({
                         {r.description && r.detail && ` · ${r.detail}`}
                         {r.confidence && <ConfidenceBadge level={r.confidence} />}
                       </p>
+                      {r.helpful ? (
+                        <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-success">
+                          <Award size={14} aria-hidden />
+                          Marcado como útil
+                        </p>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={Award}
+                          disabled={marking !== undefined}
+                          onClick={() => void markHelpful(r.id)}
+                          aria-label={`Marcar como útil o reporte das ${formatTime(r.at)}`}
+                          className="mt-1.5"
+                        >
+                          Marcar como útil
+                        </Button>
+                      )}
                     </div>
                     {r.photo && (
                       <img

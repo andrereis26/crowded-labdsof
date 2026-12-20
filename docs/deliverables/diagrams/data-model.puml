@@ -405,13 +405,14 @@ entity "Incident" as Incident {
   status : incident_status
   groupingMethod : grouping_method
   createdAt : TIMESTAMPTZ
+  resolvedAt : TIMESTAMPTZ [NULL]
 }
 
 entity "Recognition" as Recognition {
   * id : UUID <<PK>>
   reportId : UUID <<FK, UK>>
   --
-  impact : TEXT
+  impact : TEXT (INCIDENT_RESOLVED, ALERT_SENT, HELPFUL)
   reachedUsers : INTEGER [NULL]
   grantedAt : TIMESTAMPTZ
 }

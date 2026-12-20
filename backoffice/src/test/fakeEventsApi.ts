@@ -123,6 +123,13 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
       check('incidents')
       return incidents.filter((i) => i.eventId === eventId)
     },
+    async markReportHelpful(reportId) {
+      check('markReportHelpful')
+      incidents = incidents.map((i) => ({
+        ...i,
+        reports: i.reports.map((r) => (r.id === reportId ? { ...r, helpful: true } : r)),
+      }))
+    },
     async changeIncidentStatus(incidentId, status) {
       check('changeIncidentStatus')
       incidents = incidents.map((i) => (i.id === incidentId ? { ...i, status } : i))

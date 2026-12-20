@@ -73,6 +73,9 @@ class NotificationRequestedIT extends IntegrationTest {
   // Its acknowledged incident, which Ana and Bruno reported.
   private static final UUID AVENIDA_INCIDENT =
       UUID.fromString("70000000-0000-4000-8000-000000000001");
+  // The recognition of Bruno's crowd report there, after its incident's alert reached 3 people.
+  private static final UUID BRUNO_RECOGNITION =
+      UUID.fromString("a0000000-0000-4000-8000-000000000071");
 
   private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
@@ -308,6 +311,31 @@ class NotificationRequestedIT extends IntegrationTest {
         .containsEntry("body", "A organização viu o que reportaste e está a tratar do assunto.");
     assertThat(count(Notification.deduplicationKey(BRUNO, messageId))).isZero();
     assertThat(count(Notification.deduplicationKey(CARLA, messageId))).isZero();
+  }
+
+  @Test
+  @ResourceLock(SHARED_STATE)
+  void onlyTheReporterIsToldThatTheirReportHelpedAndWhatItLedTo() {
+    UUID messageId = UUID.randomUUID();
+
+    publish(
+        messageId,
+        """
+        {"messageId": "%s", "type": "RECOGNITION", "eventId": "%s", "causeId": "%s",
+         "userIds": ["%s"]}"""
+            .formatted(messageId, AVENIDA, BRUNO_RECOGNITION, BRUNO));
+
+    String bruno = Notification.deduplicationKey(BRUNO, messageId);
+    await(() -> count(bruno) == 1);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT cause_id, title, body FROM notification WHERE deduplication_key = ?",
+                bruno))
+        .containsEntry("cause_id", BRUNO_RECOGNITION)
+        .containsEntry("title", "O teu reporte ajudou")
+        .containsEntry(
+            "body", "A organização marcou o teu reporte como útil e enviou um alerta a 3 pessoas.");
+    assertThat(count(Notification.deduplicationKey(ANA, messageId))).isZero();
   }
 
   @Test

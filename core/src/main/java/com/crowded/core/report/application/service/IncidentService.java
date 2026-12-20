@@ -9,8 +9,10 @@ import com.crowded.core.report.application.dto.IncidentOverview;
 import com.crowded.core.report.application.dto.IncidentReport;
 import com.crowded.core.report.domain.model.Incident;
 import com.crowded.core.report.domain.model.IncidentStatus;
+import com.crowded.core.report.domain.model.Recognition;
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.repository.IncidentRepository;
+import com.crowded.core.report.domain.repository.RecognitionRepository;
 import com.crowded.core.report.domain.repository.ReportPhotoRepository;
 import com.crowded.core.report.domain.repository.ReportRepository;
 import com.crowded.core.shared.domain.exception.ConflictException;
@@ -19,6 +21,7 @@ import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.shared.domain.exception.RuleViolationException;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,9 +50,11 @@ public class IncidentService {
   private final IncidentRepository incidents;
   private final ReportRepository reports;
   private final ReportPhotoRepository photos;
+  private final RecognitionRepository recognitions;
   private final NotificationRequester notifications;
   private final AuditLog audit;
   private final MeterRegistry meters;
+  private final Clock clock;
 
   IncidentService(
       EventRepository events,
@@ -57,17 +62,21 @@ public class IncidentService {
       IncidentRepository incidents,
       ReportRepository reports,
       ReportPhotoRepository photos,
+      RecognitionRepository recognitions,
       NotificationRequester notifications,
       AuditLog audit,
-      MeterRegistry meters) {
+      MeterRegistry meters,
+      Clock clock) {
     this.events = events;
     this.access = access;
     this.incidents = incidents;
     this.reports = reports;
     this.photos = photos;
+    this.recognitions = recognitions;
     this.notifications = notifications;
     this.audit = audit;
     this.meters = meters;
+    this.clock = clock;
   }
 
   /**
@@ -89,14 +98,19 @@ public class IncidentService {
             .filter(incident -> status == null || incident.getStatus() == status)
             .toList();
     List<Report> grouped = reports.findByIncidents(found.stream().map(Incident::getId).toList());
-    Set<UUID> withPhoto = photos.findReportsWithPhoto(grouped.stream().map(Report::getId).toList());
+    List<UUID> reportIds = grouped.stream().map(Report::getId).toList();
+    Set<UUID> withPhoto = photos.findReportsWithPhoto(reportIds);
+    Set<UUID> helpful =
+        recognitions.findByReports(reportIds).stream()
+            .map(Recognition::getReportId)
+            .collect(Collectors.toSet());
     Map<UUID, List<IncidentReport>> byIncident =
         grouped.stream()
             .collect(
                 Collectors.groupingBy(
                     Report::getIncidentId,
                     Collectors.mapping(
-                        report -> toView(report, event, withPhoto), Collectors.toList())));
+                        report -> toView(report, event, withPhoto, helpful), Collectors.toList())));
     return found.stream()
         .map(
             incident ->
@@ -136,7 +150,7 @@ public class IncidentService {
     access.checkManager(userId, event);
 
     IncidentStatus previous = incident.getStatus();
-    incident.moveTo(next);
+    incident.moveTo(next, clock.instant());
     incidents.save(incident);
     List<UUID> reporters =
         reports.findByIncidents(List.of(incidentId)).stream()
@@ -167,7 +181,8 @@ public class IncidentService {
     return incident.getStatus();
   }
 
-  private static IncidentReport toView(Report report, Event event, Set<UUID> withPhoto) {
+  private static IncidentReport toView(
+      Report report, Event event, Set<UUID> withPhoto, Set<UUID> helpful) {
     return new IncidentReport(
         report.getId(),
         report.getCategoryCode(),
@@ -177,6 +192,7 @@ public class IncidentService {
         report.getDetail().waitMinutes(),
         report.getReportedAt(),
         report.confidenceLevelAt(event),
-        withPhoto.contains(report.getId()));
+        withPhoto.contains(report.getId()),
+        helpful.contains(report.getId()));
   }
 }

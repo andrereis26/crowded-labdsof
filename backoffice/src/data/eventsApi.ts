@@ -62,6 +62,8 @@ export interface EventsApi {
   /** The event's incidents, the newest first, with their reports and never
    * who sent them. A photo loads with the session cookie (ADR 0021). */
   incidents(eventId: string): Promise<Incident[]>
+  /** Marks a report as helpful; Core tells its sender, unless they turned recognitions off. */
+  markReportHelpful(reportId: string): Promise<void>
   /** Acknowledges or resolves the incident; Core notifies its reporters. */
   changeIncidentStatus(
     incidentId: string,
@@ -427,6 +429,7 @@ interface IncidentJson {
     reportedAt: string
     confidenceLevel: 'LOW' | 'MEDIUM' | 'HIGH' | null
     hasPhoto: boolean
+    helpful: boolean
   }[]
 }
 
@@ -468,6 +471,7 @@ function incidentOf(
       at: new Date(r.reportedAt),
       confidence: r.confidenceLevel ? (r.confidenceLevel.toLowerCase() as Confidence) : undefined,
       photo: r.hasPhoto ? photoUrl(r.id) : undefined,
+      helpful: r.helpful,
     }
   })
   const confidence = reports
@@ -593,6 +597,9 @@ export function httpEventsApi(
       const json = await call<IncidentJson[]>('GET', `/events/${eventId}/incidents`)
       return json.map((i) => incidentOf(i, eventId, (id) => `${base}/reports/${id}/photo`))
     },
+    async markReportHelpful(reportId) {
+      await call('POST', `/reports/${reportId}/helpful`)
+    },
     async changeIncidentStatus(incidentId, status) {
       const json = await call<{ status: IncidentStatusJson }>('PATCH', `/incidents/${incidentId}`, {
         status: status === 'resolved' ? 'RESOLVED' : 'ACKNOWLEDGED',
@@ -666,6 +673,10 @@ export function eventErrorMessage(code: string): string {
       return 'Este incidente já foi reconhecido ou resolvido. Recarrega a página.'
     case 'INCIDENT_ALREADY_RESOLVED':
       return 'Este incidente já foi resolvido. Recarrega a página.'
+    case 'ALREADY_RECOGNIZED':
+      return 'Este reporte já foi marcado como útil. Recarrega a página.'
+    case 'REPORT_NOT_FOUND':
+      return 'Este reporte já não existe. Recarrega a página.'
     case 'INCIDENT_NOT_FOUND':
       return 'Este incidente já não existe. Recarrega a página.'
     case 'AI_UNAVAILABLE':
