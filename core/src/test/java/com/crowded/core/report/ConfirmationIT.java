@@ -239,6 +239,22 @@ class ConfirmationIT extends IntegrationTest {
     assertThat(estimate.get("reportedWaitMinutes").isNull()).isTrue();
   }
 
+  @Test
+  void limitsHowManyAnswersAParticipantSends() throws Exception {
+    UUID event = event();
+    UUID reporter = participant(event, true);
+    UUID answerer = participant(event, true);
+    UUID report = submit(reporter, event, QUEUE);
+
+    // Refused answers count too, so retrying cannot get around the hourly limit of 30.
+    assertThat(answer(answerer, report, "YES", NEAR).statusCode()).isEqualTo(204);
+    for (int i = 1; i < 30; i++) {
+      refused(answer(answerer, report, "NO", NEAR), 409, "ALREADY_ANSWERED");
+    }
+
+    refused(answer(answerer, report, "NO", NEAR), 429, "RATE_LIMITED");
+  }
+
   private String levelOf(UUID report) {
     return jdbc.queryForObject(
         "SELECT confidence_level::text FROM report WHERE id = ?", String.class, report);
