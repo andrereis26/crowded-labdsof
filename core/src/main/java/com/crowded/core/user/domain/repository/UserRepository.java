@@ -28,6 +28,12 @@ public interface UserRepository {
    */
   void add(UserAccount account);
 
+  /**
+   * Stores the participant's answer to the location request ({@link
+   * UserAccount#grantLocationConsent}), and only that.
+   */
+  void saveLocationConsent(UserAccount account);
+
   /** Stores the new state of an account that exists. */
   void update(UserAccount account);
 

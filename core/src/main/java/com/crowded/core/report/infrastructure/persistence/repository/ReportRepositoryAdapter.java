@@ -3,6 +3,8 @@ package com.crowded.core.report.infrastructure.persistence.repository;
 import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.repository.ReportRepository;
 import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -28,5 +30,10 @@ class ReportRepositoryAdapter implements ReportRepository {
   @Override
   public Optional<Report> findById(UUID id) {
     return reports.findById(id).map(mapper::toDomain);
+  }
+
+  @Override
+  public List<Report> lockReportedSince(Instant since) {
+    return reports.lockReportedSince(since).stream().map(mapper::toDomain).toList();
   }
 }

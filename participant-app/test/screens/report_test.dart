@@ -5,6 +5,7 @@ import 'package:crowded/app.dart';
 import 'package:crowded/data/app_store.dart';
 import 'package:crowded/data/device_location.dart';
 import 'package:crowded/data/events_api.dart';
+import 'package:crowded/data/models.dart';
 import 'package:crowded/data/report_photo.dart';
 import 'package:crowded/data/reports_api.dart';
 import 'package:crowded/ui/ui.dart';
@@ -45,10 +46,39 @@ class _Pages extends PagesApi {
   })!;
 }
 
+/// Ana's queue report at Porta A, which this participant was asked about.
+const _askedReport = '80000000-0000-4000-8000-000000000002';
+
 class _Reports implements ReportsApi {
   final sent = <ReportDraft>[];
   String? failWith;
   bool confirmationRequested = false;
+  final consents = <bool>[];
+  final answers = <(String, String, LatLng?)>[];
+  String? answerFailsWith;
+
+  @override
+  Future<ConfirmationPrompt> confirmation(String reportId) async {
+    if (reportId != _askedReport) throw const ReportsException('HTTP_404');
+    return ConfirmationPrompt(
+      reportId: reportId,
+      eventId: offlineEvent,
+      eventName: 'Concerto no Coliseu',
+      categoryCode: 'QUEUE_LENGTH',
+      queuePoint: 'Porta A',
+      waitMinutes: 30,
+      reportedAt: _now.subtract(const Duration(minutes: 3)),
+    );
+  }
+
+  @override
+  Future<void> answer(String reportId, String answer, LatLng? location) async {
+    if (answerFailsWith != null) throw ReportsException(answerFailsWith!);
+    answers.add((reportId, answer, location));
+  }
+
+  @override
+  Future<void> setLocationConsent(bool granted) async => consents.add(granted);
 
   @override
   Future<ReportReceipt> submit(String eventId, ReportDraft draft) async {
@@ -193,10 +223,94 @@ void main() {
     expect(reports.sent.single.queuePoint, 'Bar principal');
     expect(reports.sent.single.waitMinutes, 15);
     expect(store.lastReport!.title, 'Fila no Bar principal');
-    // Core asks for confirmations, but nobody is asked yet.
-    expect(find.text('Enviado à organização'), findsOneWidget);
-    expect(find.textContaining('A pedir confirmação'), findsNothing);
-    expect(store.contributions.first.status, 'Enviado à organização');
+    // Core asked participants nearby to confirm it.
+    expect(find.textContaining('A pedir confirmação'), findsOneWidget);
+    expect(
+      store.contributions.first.status,
+      'Enviado · a pedir confirmação a quem está perto',
+    );
+    // Allowing the location in P10 is kept in Core.
+    expect(reports.consents, [true]);
+  });
+
+  Future<void> openConfirmation(WidgetTester tester, String reportId) async {
+    tester.view.physicalSize = _mobile;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    store = AppStore(
+      clock: () => _now,
+      notifications: QuietNotifications(),
+      events: _Pages(),
+      session: participant,
+      connectionsApi: ListApi(),
+      reportsApi: reports,
+      deviceLocation: locator,
+    );
+    await store.refreshConnections();
+    await tester.pumpWidget(
+      CrowdedApp(
+        store: store,
+        initialLocation: '/event/$offlineEvent?confirm=$reportId',
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("answers Core's request to confirm a report from the venue", (
+    tester,
+  ) async {
+    await openConfirmation(tester, _askedReport);
+    await tap(tester, find.text('Permitir localização'));
+
+    expect(find.text('Confirmas isto?'), findsOneWidget);
+    expect(find.text('Fila · Porta A'), findsOneWidget);
+    expect(find.text('Espera de 20 a 40 minutos'), findsOneWidget);
+    await tap(tester, find.text('Sim'));
+
+    expect(reports.answers.single, (_askedReport, 'YES', _venue));
+    expect(locator.reads, 1);
+    expect(
+      store.confirmationRequest(_askedReport)!.answer,
+      ConfirmationAnswer.yes,
+    );
+    expect(store.contributions.first.status, 'Respondeste Sim');
+  });
+
+  testWidgets("does not send 'Não consigo ver daqui'", (tester) async {
+    await openConfirmation(tester, _askedReport);
+    await tap(tester, find.text('Permitir localização'));
+    await tap(tester, find.text('Não consigo ver daqui'));
+
+    expect(reports.answers, isEmpty);
+    expect(
+      find.text('Obrigado. Esta resposta não conta para a estimativa.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("says why Core refused the answer and keeps it open", (
+    tester,
+  ) async {
+    reports.answerFailsWith = 'ALREADY_ANSWERED';
+    await openConfirmation(tester, _askedReport);
+    await tap(tester, find.text('Permitir localização'));
+    await tap(tester, find.text('Não'));
+
+    expect(find.text('Já respondeste a este pedido.'), findsOneWidget);
+    expect(store.confirmationRequest(_askedReport)!.answer, isNull);
+    expect(
+      store.contributions.where((c) => c.id == 'confirmation-$_askedReport'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('asks nothing about a report it was not asked to confirm', (
+    tester,
+  ) async {
+    await openConfirmation(tester, '80000000-0000-4000-8000-000000000009');
+
+    expect(find.text('Permitir localização'), findsNothing);
+    expect(find.text('Confirmas isto?'), findsNothing);
   });
 
   testWidgets('can remove the photo before sending', (tester) async {

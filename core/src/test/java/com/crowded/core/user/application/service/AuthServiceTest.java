@@ -364,7 +364,8 @@ class AuthServiceTest {
         mustChangePassword,
         mustChangePassword ? NOW.plus(UserAccount.TEMPORARY_PASSWORD_LIFETIME) : null,
         null,
-        NOW);
+        NOW,
+        null);
   }
 
   /** A member whose temporary password expired a second ago. */
@@ -380,7 +381,8 @@ class AuthServiceTest {
         true,
         NOW.minusSeconds(1),
         null,
-        NOW.minus(UserAccount.TEMPORARY_PASSWORD_LIFETIME));
+        NOW.minus(UserAccount.TEMPORARY_PASSWORD_LIFETIME),
+        null);
   }
 
   private static ChoosePasswordCommand choose(String temporary, String chosen) {

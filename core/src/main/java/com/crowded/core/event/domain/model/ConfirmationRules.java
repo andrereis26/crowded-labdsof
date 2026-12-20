@@ -1,6 +1,7 @@
 package com.crowded.core.event.domain.model;
 
 import com.crowded.core.shared.domain.exception.RuleViolationException;
+import java.time.Duration;
 
 /**
  * How an event asks participants to confirm reports.
@@ -46,6 +47,19 @@ public record ConfirmationRules(
         "MAX_PROMPTS_OUT_OF_RANGE",
         "The confirmations asked per participant and hour",
         "");
+  }
+
+  /**
+   * How many participants to ask when a report has {@code answers}: twice the answers still missing
+   * for high confidence, since many do not answer; none once there are enough.
+   */
+  public int promptsToSend(int answers) {
+    return Math.max(0, 2 * (highConfidenceAnswers - answers));
+  }
+
+  /** How long one participant waits between two prompts, so they get at most the hourly limit. */
+  public Duration promptInterval() {
+    return Duration.ofHours(1).dividedBy(maxPromptsPerHour);
   }
 
   private static void check(int value, int min, int max, String code, String what, String unit) {

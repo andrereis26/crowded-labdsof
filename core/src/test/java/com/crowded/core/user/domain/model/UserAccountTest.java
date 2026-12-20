@@ -29,6 +29,31 @@ class UserAccountTest {
   }
 
   @Test
+  void grantsAndWithdrawsLocationConsentWithWhen() {
+    UserAccount participant = UserAccount.registerParticipant(EMAIL, "hash", NOW);
+    assertThat(participant.hasLocationConsent()).isFalse();
+    assertThat(participant.getLocationConsent()).isNull();
+
+    participant.grantLocationConsent(NOW);
+    assertThat(participant.hasLocationConsent()).isTrue();
+    assertThat(participant.getLocationConsent()).isEqualTo(new LocationConsent(true, NOW));
+
+    participant.withdrawLocationConsent(NOW.plusSeconds(60));
+    assertThat(participant.hasLocationConsent()).isFalse();
+    assertThat(participant.getLocationConsent())
+        .isEqualTo(new LocationConsent(false, NOW.plusSeconds(60)));
+  }
+
+  @Test
+  void onlyAParticipantGivesLocationConsent() {
+    UserAccount member = UserAccount.addMember(ORGANIZATION, "Rita", EMAIL, "hash", NOW);
+
+    assertThatThrownBy(() -> member.grantLocationConsent(NOW))
+        .isInstanceOfSatisfying(
+            NotAllowedException.class, e -> assertThat(e.getCode()).isEqualTo("PARTICIPANTS_ONLY"));
+  }
+
+  @Test
   void addsAMemberWithATemporaryPasswordForSevenDays() {
     UserAccount member = UserAccount.addMember(ORGANIZATION, " Rita ", EMAIL, "hash", NOW);
 
@@ -63,7 +88,8 @@ class UserAccountTest {
                     false,
                     null,
                     null,
-                    NOW))
+                    NOW,
+                    null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () ->
@@ -78,7 +104,8 @@ class UserAccountTest {
                     false,
                     null,
                     null,
-                    NOW))
+                    NOW,
+                    null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -230,7 +257,8 @@ class UserAccountTest {
             false,
             null,
             null,
-            NOW);
+            NOW,
+            null);
 
     assertThat(account)
         .isEqualTo(same)

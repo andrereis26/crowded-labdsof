@@ -19,11 +19,16 @@ class AuthSession {
     required this.email,
     this.accessToken,
     this.refreshToken,
+    this.locationConsentGranted,
   });
 
   final String userId;
   final String role;
   final String email;
+
+  /// The participant's last answer to the location request, kept in Core;
+  /// null when never asked or not known yet.
+  final bool? locationConsentGranted;
   final String? accessToken;
   final String? refreshToken;
 
@@ -34,6 +39,7 @@ class AuthSession {
         email: email,
         accessToken: accessToken,
         refreshToken: refreshToken,
+        locationConsentGranted: locationConsentGranted,
       );
 }
 
@@ -229,6 +235,7 @@ class HttpAuthApi implements AuthApi {
       email: me['email'] as String,
       accessToken: _session?.accessToken,
       refreshToken: _session?.refreshToken,
+      locationConsentGranted: me['locationConsentGranted'] as bool?,
     );
     _session = session;
     return session;

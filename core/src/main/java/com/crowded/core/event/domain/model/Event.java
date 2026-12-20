@@ -208,6 +208,11 @@ public final class Event {
     confirmations = Objects.requireNonNull(settings, "confirmations");
   }
 
+  /** Whether the event is taking place at {@code now}, and was neither cancelled nor ended. */
+  public boolean isTakingPlaceAt(Instant now) {
+    return !CLOSED.contains(state.status()) && state.schedule().isTakingPlaceAt(now);
+  }
+
   /**
    * Checks that participants can still report at this event.
    *

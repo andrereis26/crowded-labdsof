@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_store.dart';
 import '../../data/models.dart';
+import '../../data/reports_api.dart';
 import '../../ui/ui.dart';
 import '../event/location_request_sheet.dart';
 import '../shared/shell.dart';
@@ -73,7 +74,13 @@ Future<void> showConfirmationRequest(
   }
   if (answer == null || !context.mounted) return;
 
-  store.answerConfirmation(request, answer);
+  try {
+    await store.answerConfirmation(request, answer);
+  } on ReportsException catch (e) {
+    if (context.mounted) showMessage(context, _refusal(e.code));
+    return;
+  }
+  if (!context.mounted) return;
   showMessage(
     context,
     answer == ConfirmationAnswer.cantSee
@@ -81,6 +88,19 @@ Future<void> showConfirmationRequest(
         : 'Obrigado! A tua resposta ajuda quem está no recinto.',
   );
 }
+
+/// Core's refusal of an answer, worded for the participant.
+String _refusal(String code) => switch (code) {
+  'NOT_AT_VENUE' => 'Precisas de estar no recinto para responder.',
+  'LOCATION_REQUIRED' =>
+    'Não foi possível obter a tua localização. Tenta de novo.',
+  'ALREADY_ANSWERED' => 'Já respondeste a este pedido.',
+  'EVENT_CLOSED' => 'Este evento já terminou.',
+  'RATE_LIMITED' => 'Já respondeste a muitos pedidos. Tenta mais tarde.',
+  'NOT_CONNECTED' => 'Já não estás ligado a este evento.',
+  'NETWORK' => 'Sem ligação. Tenta de novo.',
+  _ => 'Não foi possível enviar a resposta. Tenta de novo.',
+};
 
 /// "Confirmas isto?" with the report and the Yes/No answers.
 class ConfirmationRequestView extends StatelessWidget {

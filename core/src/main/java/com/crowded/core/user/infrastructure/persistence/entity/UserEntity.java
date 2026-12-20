@@ -53,6 +53,12 @@ public class UserEntity {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  @Column(name = "location_consent_granted")
+  private Boolean locationConsentGranted;
+
+  @Column(name = "location_consent_changed_at")
+  private Instant locationConsentChangedAt;
+
   public UUID getId() {
     return id;
   }
@@ -139,5 +145,21 @@ public class UserEntity {
 
   public void setLastSignedInAt(Instant lastSignedInAt) {
     this.lastSignedInAt = lastSignedInAt;
+  }
+
+  public Boolean getLocationConsentGranted() {
+    return locationConsentGranted;
+  }
+
+  public void setLocationConsentGranted(Boolean locationConsentGranted) {
+    this.locationConsentGranted = locationConsentGranted;
+  }
+
+  public Instant getLocationConsentChangedAt() {
+    return locationConsentChangedAt;
+  }
+
+  public void setLocationConsentChangedAt(Instant locationConsentChangedAt) {
+    this.locationConsentChangedAt = locationConsentChangedAt;
   }
 }

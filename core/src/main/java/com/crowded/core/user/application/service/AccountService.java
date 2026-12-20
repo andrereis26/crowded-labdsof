@@ -2,9 +2,13 @@ package com.crowded.core.user.application.service;
 
 import com.crowded.core.shared.domain.exception.NotAuthenticatedException;
 import com.crowded.core.user.application.dto.AccountOverview;
+import com.crowded.core.user.domain.model.LocationConsent;
 import com.crowded.core.user.domain.model.UserAccount;
 import com.crowded.core.user.domain.repository.UserRepository;
+import java.time.Clock;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,10 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountService {
 
-  private final UserRepository users;
+  private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
-  AccountService(UserRepository users) {
+  private final UserRepository users;
+  private final Clock clock;
+
+  AccountService(UserRepository users, Clock clock) {
     this.users = users;
+    this.clock = clock;
   }
 
   /**
@@ -23,16 +31,41 @@ public class AccountService {
    */
   @Transactional(readOnly = true)
   public AccountOverview current(UUID userId) {
-    UserAccount account =
-        users
-            .findAccountById(userId)
-            .orElseThrow(
-                () -> new NotAuthenticatedException("INVALID_TOKEN", "The token names no user."));
+    UserAccount account = account(userId);
+    LocationConsent consent = account.getLocationConsent();
     return new AccountOverview(
         account.getId(),
         account.getEmail().value(),
         account.getName(),
         account.getRole(),
-        account.getOrganizationId());
+        account.getOrganizationId(),
+        consent == null ? null : consent.granted());
+  }
+
+  /**
+   * Grants or withdraws the participant's location consent, and returns whether it is granted.
+   *
+   * @throws NotAuthenticatedException when the account no longer exists
+   * @throws com.crowded.core.shared.domain.exception.NotAllowedException when it is not a
+   *     participant's
+   */
+  @Transactional
+  public boolean changeLocationConsent(UUID userId, boolean granted) {
+    UserAccount account = account(userId);
+    if (granted) {
+      account.grantLocationConsent(clock.instant());
+    } else {
+      account.withdrawLocationConsent(clock.instant());
+    }
+    users.saveLocationConsent(account);
+    log.info("User {} {} location consent", userId, granted ? "granted" : "withdrew");
+    return account.hasLocationConsent();
+  }
+
+  private UserAccount account(UUID userId) {
+    return users
+        .findAccountById(userId)
+        .orElseThrow(
+            () -> new NotAuthenticatedException("INVALID_TOKEN", "The token names no user."));
   }
 }
