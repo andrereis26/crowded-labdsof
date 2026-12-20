@@ -2,6 +2,7 @@ package com.crowded.core.ticket.infrastructure.config;
 
 import com.crowded.core.shared.infrastructure.config.GroqChat;
 import com.crowded.core.ticket.domain.repository.TicketExtractor;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 
 /**
@@ -24,8 +25,9 @@ final class GroqTicketExtractor implements TicketExtractor {
 
   private final GroqChat chat;
 
-  GroqTicketExtractor(String baseUrl, String apiKey, String model, Duration timeout) {
-    this.chat = new GroqChat(baseUrl, apiKey, model, timeout);
+  GroqTicketExtractor(
+      String baseUrl, String apiKey, String model, Duration timeout, MeterRegistry meters) {
+    this.chat = new GroqChat(baseUrl, apiKey, model, timeout, meters, "ticket_extraction");
   }
 
   @Override

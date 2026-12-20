@@ -12,6 +12,7 @@ import com.crowded.core.event.domain.model.QueuePoint;
 import com.crowded.core.event.domain.model.QueueTime;
 import com.crowded.core.event.domain.repository.AlertDrafter;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -70,7 +71,8 @@ class GroqAlertDrafterTest {
         serve(200, "{\"choices\":[{\"message\":{\"content\":\"{\\\"message\\\":\\\"Ok.\\\"}\"}}]}");
 
     String answer =
-        new GroqAlertDrafter(url, "key", MODEL, TIMEOUT).draft("Porta B fechada", FACTS);
+        new GroqAlertDrafter(url, "key", MODEL, TIMEOUT, new SimpleMeterRegistry())
+            .draft("Porta B fechada", FACTS);
 
     assertThat(answer).isEqualTo("{\"message\":\"Ok.\"}");
     JsonNode sent = JSON.readTree(request.get());
@@ -104,7 +106,8 @@ class GroqAlertDrafterTest {
   void failsWhenTheProviderRefusesTheRequest() throws IOException {
     String url = serve(503, "{}");
 
-    AlertDrafter drafter = new GroqAlertDrafter(url, "key", MODEL, TIMEOUT);
+    AlertDrafter drafter =
+        new GroqAlertDrafter(url, "key", MODEL, TIMEOUT, new SimpleMeterRegistry());
 
     assertThatThrownBy(() -> drafter.draft("Porta B", FACTS)).isInstanceOf(RuntimeException.class);
   }
@@ -113,9 +116,13 @@ class GroqAlertDrafterTest {
   void usesGroqOnlyWhenItsKeyIsConfigured() {
     AlertDrafterConfiguration configuration = new AlertDrafterConfiguration();
 
-    assertThat(configuration.alertDrafter("http://localhost:1", "key", MODEL, TIMEOUT))
+    assertThat(
+            configuration.alertDrafter(
+                "http://localhost:1", "key", MODEL, TIMEOUT, new SimpleMeterRegistry()))
         .isInstanceOf(GroqAlertDrafter.class);
-    AlertDrafter none = configuration.alertDrafter("http://localhost:1", " ", MODEL, TIMEOUT);
+    AlertDrafter none =
+        configuration.alertDrafter(
+            "http://localhost:1", " ", MODEL, TIMEOUT, new SimpleMeterRegistry());
     assertThatThrownBy(() -> none.draft("Porta B", FACTS))
         .isInstanceOf(IllegalStateException.class);
   }

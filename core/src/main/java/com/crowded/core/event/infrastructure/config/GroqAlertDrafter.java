@@ -5,6 +5,7 @@ import com.crowded.core.event.domain.model.CrowdLevel;
 import com.crowded.core.event.domain.model.OpenIncident;
 import com.crowded.core.event.domain.repository.AlertDrafter;
 import com.crowded.core.shared.infrastructure.config.GroqChat;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -48,8 +49,9 @@ final class GroqAlertDrafter implements AlertDrafter {
 
   private final GroqChat chat;
 
-  GroqAlertDrafter(String baseUrl, String apiKey, String model, Duration timeout) {
-    this.chat = new GroqChat(baseUrl, apiKey, model, timeout);
+  GroqAlertDrafter(
+      String baseUrl, String apiKey, String model, Duration timeout, MeterRegistry meters) {
+    this.chat = new GroqChat(baseUrl, apiKey, model, timeout, meters, "alert_draft");
   }
 
   @Override
