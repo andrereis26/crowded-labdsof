@@ -30,4 +30,16 @@ void main() {
     expect((await restored(false)).locationAllowed, isFalse);
     expect((await restored(null)).locationAllowed, isFalse);
   });
+
+  test('signing in reads the consent kept in Core', () async {
+    final store = AppStore(
+      auth: FakeAuth(restored: _session(consent: true)),
+      notifications: QuietNotifications(),
+    );
+
+    await store.signIn(email: 'ana@crowded.test', password: 'crowded-demo');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(store.locationAllowed, isTrue);
+  });
 }

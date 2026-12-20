@@ -214,6 +214,7 @@ class AppStore extends ChangeNotifier {
       _session = session;
       _startNotifications();
       unawaited(_showSavedEvents(session));
+      unawaited(_readLocationConsent());
       notifyListeners();
       return null;
     } on AuthException catch (e) {
@@ -280,6 +281,21 @@ class AppStore extends ChangeNotifier {
   /// organization's account, which signed in to the backoffice.
   String? get organizationNotice =>
       _organizationSession ? _organizationAccount : null;
+
+  /// The location consent kept in Core, which the sign-in answer does not
+  /// carry, so a participant who gave it is not asked again (P10).
+  Future<void> _readLocationConsent() async {
+    final AuthSession? me;
+    try {
+      me = await _auth.restore();
+    } on Exception {
+      return;
+    }
+    if (me?.locationConsentGranted == true && _session != null) {
+      locationAllowed = true;
+      notifyListeners();
+    }
+  }
 
   /// Picks up the session of an earlier visit, from Core's cookies on the
   /// web or the phone's secure storage.
@@ -475,6 +491,17 @@ class AppStore extends ChangeNotifier {
     if (api != null && signedIn) {
       unawaited(api.setLocationConsent(true).catchError((Object _) {}));
     }
+    notifyListeners();
+  }
+
+  /// Gives or withdraws the location consent from the account (Conta ·
+  /// Localização), kept in Core first so a withdrawal is never only local.
+  ///
+  /// Throws [ReportsException] when Core cannot store it.
+  Future<void> changeLocationConsent(bool granted) async {
+    final api = reportsApi;
+    if (api != null && signedIn) await api.setLocationConsent(granted);
+    locationAllowed = granted;
     notifyListeners();
   }
 

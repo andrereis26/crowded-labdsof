@@ -2109,6 +2109,7 @@ void main() {
         '/event/feira-medieval',
         '/event/nao-existe',
         '/account/notifications',
+        '/account/location',
         '/account/delete',
         '/event/festival-margens/report',
         '/event/festival-margens/report-result?status=sent',

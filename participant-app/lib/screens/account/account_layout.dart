@@ -18,7 +18,12 @@ enum AccountSection {
     '/account/notifications',
     'Alterações, alertas e avisos',
   ),
-  location('Localização', Icons.my_location, null, 'Permissão de localização'),
+  location(
+    'Localização',
+    Icons.my_location,
+    '/account/location',
+    'Permissão de localização',
+  ),
   contributions(
     'Contribuições',
     Icons.flag_outlined,
