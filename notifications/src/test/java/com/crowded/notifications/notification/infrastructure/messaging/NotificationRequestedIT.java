@@ -70,6 +70,9 @@ class NotificationRequestedIT extends IntegrationTest {
       UUID.fromString("80000000-0000-4000-8000-000000000002");
   // Its wind warning, in the demo data.
   private static final UUID AVENIDA_WIND = UUID.fromString("a0000000-0000-4000-8000-000000000044");
+  // Its acknowledged incident, which Ana and Bruno reported.
+  private static final UUID AVENIDA_INCIDENT =
+      UUID.fromString("70000000-0000-4000-8000-000000000001");
 
   private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
@@ -285,6 +288,30 @@ class NotificationRequestedIT extends IntegrationTest {
 
   @Test
   @ResourceLock(SHARED_STATE)
+  void onlyTheReportersNamedAreToldThatTheOrganizationIsHandlingTheirIncident() {
+    UUID messageId = UUID.randomUUID();
+
+    publish(
+        messageId,
+        """
+        {"messageId": "%s", "type": "INCIDENT_STATUS", "eventId": "%s", "causeId": "%s",
+         "userIds": ["%s"]}"""
+            .formatted(messageId, AVENIDA, AVENIDA_INCIDENT, ANA));
+
+    String ana = Notification.deduplicationKey(ANA, messageId);
+    await(() -> count(ana) == 1);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT cause_id, title, body FROM notification WHERE deduplication_key = ?", ana))
+        .containsEntry("cause_id", AVENIDA_INCIDENT)
+        .containsEntry("title", "Reporte em análise")
+        .containsEntry("body", "A organização viu o que reportaste e está a tratar do assunto.");
+    assertThat(count(Notification.deduplicationKey(BRUNO, messageId))).isZero();
+    assertThat(count(Notification.deduplicationKey(CARLA, messageId))).isZero();
+  }
+
+  @Test
+  @ResourceLock(SHARED_STATE)
   void aMessageThatKeepsFailingEndsInTheDeadLetterQueue() {
     UUID messageId = UUID.randomUUID();
 
@@ -297,19 +324,19 @@ class NotificationRequestedIT extends IntegrationTest {
   @Test
   @ResourceLock(SHARED_STATE)
   void aTypeWithoutTextAndInvalidJsonGoToTheDeadLetterQueue(CapturedOutput output) {
-    UUID incident = UUID.randomUUID();
+    UUID recognition = UUID.randomUUID();
     UUID invalid = UUID.randomUUID();
     String traceId = traceId();
 
-    publish(incident, json(incident, "INCIDENT_STATUS", ROCK, UUID.randomUUID()), traceId);
+    publish(recognition, json(recognition, "RECOGNITION", ROCK, UUID.randomUUID()), traceId);
     publish(invalid, "{\"messageId\": ");
 
-    assertThat(deadLettered(incident)).isTrue();
+    assertThat(deadLettered(recognition)).isTrue();
     assertThat(deadLettered(invalid)).isTrue();
     // Reported as an error, under the trace of the request behind it.
     assertThat(output.getOut().lines())
         .filteredOn(
-            line -> line.contains("Message " + incident + " moved to the dead-letter queue"))
+            line -> line.contains("Message " + recognition + " moved to the dead-letter queue"))
         .singleElement()
         .satisfies(line -> assertThat(line).contains("ERROR").contains(traceId));
   }

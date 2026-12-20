@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Row of {@code report}. The incident a report belongs to is not mapped yet. */
+/** Row of {@code report}. */
 @Entity
 @Table(name = "report")
 public class ReportEntity {
@@ -58,6 +58,9 @@ public class ReportEntity {
 
   @Column(name = "confidence_computed_at", nullable = false)
   private Instant confidenceComputedAt;
+
+  @Column(name = "incident_id")
+  private UUID incidentId;
 
   public UUID getId() {
     return id;
@@ -161,5 +164,13 @@ public class ReportEntity {
 
   public void setConfidenceComputedAt(Instant confidenceComputedAt) {
     this.confidenceComputedAt = confidenceComputedAt;
+  }
+
+  public UUID getIncidentId() {
+    return incidentId;
+  }
+
+  public void setIncidentId(UUID incidentId) {
+    this.incidentId = incidentId;
   }
 }

@@ -4,6 +4,7 @@ import com.crowded.core.report.domain.model.Report;
 import com.crowded.core.report.domain.repository.ReportRepository;
 import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,5 +36,15 @@ class ReportRepositoryAdapter implements ReportRepository {
   @Override
   public List<Report> lockReportedSince(Instant since) {
     return reports.lockReportedSince(since).stream().map(mapper::toDomain).toList();
+  }
+
+  @Override
+  public List<Report> findByIncidents(Collection<UUID> incidentIds) {
+    if (incidentIds.isEmpty()) {
+      return List.of();
+    }
+    return reports.findByIncidentIdInOrderByReportedAt(incidentIds).stream()
+        .map(mapper::toDomain)
+        .toList();
   }
 }

@@ -4,11 +4,11 @@ import type { EventsApi, QueueWait } from './data/eventsApi'
 import type { CrowdLevel } from './ui/styles'
 import type { Geocoder } from './data/geocoding'
 import {
-  demoIncidents,
   demoLive,
   type AlertType,
   type EventChange,
   type Incident,
+  type IncidentStatus,
   type LiveState,
   type OrgEvent,
 } from './data/organizer'
@@ -34,12 +34,12 @@ const titles: [string, string][] = [
   ['/organization/more', 'Mais'],
 ]
 
-/** The demo event whose live state and incidents stand in for any event
- * until those pages read Core. */
+/** The demo event whose live state stands in for any event until that page
+ * reads Core. */
 const DEMO_EVENT = 'festival-margens-2026'
 
-/** Organizer area: the member's events and their alerts come from Core; the
- * live operations and incidents of O5–O12 are still demo state. */
+/** Organizer area: the member's events, their alerts and incidents come from
+ * Core; the live operations of O5–O12 are still demo state. */
 export function OrganizerApp({
   now,
   api,
@@ -54,7 +54,12 @@ export function OrganizerApp({
   const [loaded, setLoaded] = useState<OrgEvent[]>()
   const [loadError, setLoadError] = useState(false)
   const [live, setLive] = useState<Record<string, LiveState>>(() => demoLive(now))
-  const [incidents, setIncidents] = useState<Incident[]>(() => demoIncidents(now))
+  /** The current event's incidents; `list` is undefined while they load. */
+  const [incidents, setIncidents] = useState<{
+    eventId?: string
+    list?: Incident[]
+    failed?: boolean
+  }>({})
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -93,6 +98,21 @@ export function OrganizerApp({
     setSeenRouteId(routeEventId)
     if (isEvent(routeEventId)) setCurrentId(routeEventId)
   }
+  const currentEventId = (loaded?.find((e) => e.id === currentId) ?? loaded?.[0])?.id
+
+  const [incidentsAttempt, setIncidentsAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!currentEventId) return
+    let current = true
+    api.incidents(currentEventId).then(
+      (list) => current && setIncidents({ eventId: currentEventId, list }),
+      () => current && setIncidents({ eventId: currentEventId, failed: true }),
+    )
+    return () => {
+      current = false
+    }
+  }, [api, currentEventId, incidentsAttempt])
 
   if (!loaded) {
     return (
@@ -117,8 +137,10 @@ export function OrganizerApp({
 
   const events = loaded.map((e) => (e.imageUpdatedAt ? { ...e, image: api.imageUrl(e) } : e))
   const current = events.find((e) => e.id === currentId) ?? events[0]
-  const eventIncidents = current ? incidents.filter((i) => i.eventId === current.id) : []
-  const openIncidents = eventIncidents.filter((i) => i.status !== 'resolved').length
+  const ownIncidents = incidents.eventId === current?.id ? incidents : {}
+  const eventIncidents = ownIncidents.list
+  const incidentsFailed = !!ownIncidents.failed
+  const openIncidents = (eventIncidents ?? []).filter((i) => i.status !== 'resolved').length
   const currentLive = current ? (live[current.id] ?? live[DEMO_EVENT]) : undefined
 
   const path = location.pathname
@@ -206,8 +228,15 @@ export function OrganizerApp({
     return recipients
   }
 
-  const updateIncident = (updated: Incident) =>
-    setIncidents((all) => all.map((i) => (i.id === updated.id ? updated : i)))
+  /** Acknowledges or resolves the incident in Core and keeps its new status. */
+  const changeIncident = async (incident: Incident, next: Exclude<IncidentStatus, 'open'>) => {
+    const status = await api.changeIncidentStatus(incident.id, next)
+    setIncidents((all) => ({
+      ...all,
+      list: all.list?.map((i) => (i.id === incident.id ? { ...i, status } : i)),
+    }))
+  }
+  const retryIncidents = () => setIncidentsAttempt((n) => n + 1)
 
   /** Pages about the current event need one: without events, O2 explains how
    * to create the first. */
@@ -270,7 +299,7 @@ export function OrganizerApp({
         <Route
           path="live"
           element={forEvent((event, state) => (
-            <LivePage event={event} live={state} incidents={eventIncidents} now={now} />
+            <LivePage event={event} live={state} incidents={eventIncidents ?? []} now={now} />
           ))}
         />
         <Route
@@ -287,10 +316,28 @@ export function OrganizerApp({
             />
           ))}
         />
-        <Route path="incidents" element={<IncidentsPage incidents={eventIncidents} now={now} />} />
+        <Route
+          path="incidents"
+          element={
+            <IncidentsPage
+              incidents={eventIncidents}
+              failed={incidentsFailed}
+              onRetry={retryIncidents}
+              now={now}
+            />
+          }
+        />
         <Route
           path="incidents/:id"
-          element={<IncidentDetailPage incidents={incidents} now={now} onChange={updateIncident} />}
+          element={
+            <IncidentDetailPage
+              incidents={eventIncidents}
+              failed={incidentsFailed}
+              onRetry={retryIncidents}
+              now={now}
+              onChange={changeIncident}
+            />
+          }
         />
         <Route
           path="alerts"

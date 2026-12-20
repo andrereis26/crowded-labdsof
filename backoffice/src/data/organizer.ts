@@ -1,6 +1,6 @@
-/** Organizer area (O2–O12). The events and their alerts come from Core
- * (`eventsApi.ts`); the live operations and incidents are still demo data,
- * whose times are built from `now` so the demo always reads "há 3 min". */
+/** Organizer area (O2–O12). The events, their alerts and incidents come from
+ * Core (`eventsApi.ts`); the live operations are still demo data, whose times
+ * are built from `now` so the demo always reads "há 3 min". */
 
 import type { Confidence } from '../ui/components'
 import type { CrowdLevel } from '../ui/styles'
@@ -546,33 +546,35 @@ export function demoLive(now: Date): Record<string, LiveState> {
 export type IncidentCategory = 'crowd' | 'queue' | 'accessibility' | 'venue' | 'lost'
 export type IncidentStatus = 'open' | 'in-progress' | 'resolved'
 
+/** A participant's report inside an incident. Who sent it is never shown. */
 export interface Report {
   id: string
-  text: string
+  category: IncidentCategory
+  /** What the participant wrote, if anything. */
+  description?: string
+  /** What they chose, e.g. "Porta C · 20 min" or "Lotação: Elevada". */
+  detail?: string
   at: Date
-  /** Wait estimate given by the participant, e.g. "20–40 min". */
-  estimate?: string
-  /** The photo the participant attached, shown only to the organization. */
+  /** Only for categories that other participants confirm at the event. */
+  confidence?: Confidence
+  /** Where the photo loads, shown only to the organization. */
   photo?: string
 }
 
 export interface Incident {
   id: string
   eventId: string
+  /** Core's summary of the incident. */
   title: string
+  /** Whether the AI grouped the reports and wrote the title. */
+  aiSummary: boolean
+  /** The category of its first report. */
   category: IncidentCategory
-  /** Overrides the category icon, e.g. water for a venue problem. */
-  icon?: 'water'
   status: IncidentStatus
-  urgent: boolean
-  confidence: Confidence
-  summary: string
+  /** The highest confidence among its reports that have one. */
+  confidence?: Confidence
   reports: Report[]
-  confirmations: { yes: number; no: number }
-  assignee?: string
   createdAt: Date
-  resolvedAt?: Date
-  history: { at: Date; text: string }[]
 }
 
 /** Report categories, with their code in Core (`report_category`). */
@@ -600,12 +602,6 @@ export const categories: Record<
   },
 }
 
-export const team = [
-  { name: 'Ana Ramos', initials: 'AR', team: 'Equipa de portas' },
-  { name: 'Miguel Sousa', initials: 'MS', team: 'Coordenação' },
-  { name: 'Rui Matos', initials: 'RM', team: 'Equipa do recinto' },
-]
-
 export const incidentStatusTag: Record<
   IncidentStatus,
   { label: string; tone: 'neutral' | 'info' | 'success' }
@@ -615,139 +611,113 @@ export const incidentStatusTag: Record<
   resolved: { label: 'Resolvido', tone: 'success' },
 }
 
-/** Urgent open incidents show "Urgente" instead of their status. */
-export function incidentTag(i: Incident): {
-  label: string
-  tone: 'danger' | 'neutral' | 'info' | 'success'
-} {
-  if (i.urgent && i.status !== 'resolved') return { label: 'Urgente', tone: 'danger' }
-  return incidentStatusTag[i.status]
-}
-
 export function reportsLabel(n: number): string {
   return `${n} ${n === 1 ? 'reporte' : 'reportes'}`
 }
 
+/** Stand-in incidents of the demo event, for the pages' tests. */
 export function demoIncidents(now: Date): Incident[] {
   const minAgo = (m: number) => new Date(now.getTime() - m * 60000)
-  const queueTexts: [string, string][] = [
-    ['A fila está a crescer muito depressa.', '20–40 min'],
-    ['Estamos parados há 25 minutos.', '20–40 min'],
-    ['Só uma pessoa a ler bilhetes.', '> 40 min'],
-    ['Porta B fechada, toda a gente veio para aqui.', '20–40 min'],
-    ['Não há ninguém a organizar a fila.', '20–40 min'],
-    ['A fila já chega à rotunda.', '> 40 min'],
-    ['Muito tempo de espera na Porta C.', '20–40 min'],
-    ['Os leitores de bilhetes estão lentos.', '20–40 min'],
-    ['Vale a pena abrir outra porta.', '20–40 min'],
+  const queueTexts = [
+    'A fila está a crescer muito depressa.',
+    'Estamos parados há 25 minutos.',
+    'Só uma pessoa a ler bilhetes.',
+    'Porta B fechada, toda a gente veio para aqui.',
+    'Não há ninguém a organizar a fila.',
   ]
   return [
     {
       id: 'fila-porta-c',
       eventId: 'festival-margens-2026',
       title: 'Fila longa na Porta C',
+      aiSummary: true,
       category: 'queue',
       status: 'open',
-      urgent: true,
       confidence: 'high',
-      summary:
-        'Vários participantes relatam espera superior a 20 minutos na Porta C, a aumentar desde as 22:30, provavelmente por causa do fecho da Porta B.',
-      reports: queueTexts.map(([text, estimate], i) => ({
+      reports: queueTexts.map((description, i) => ({
         id: `r${i + 1}`,
-        text,
-        estimate,
+        category: 'queue',
+        description,
+        detail: 'Porta C · 30 min',
         at: minAgo(13 - i),
-        // Stands in for a participant's photo until the reports come from Core.
+        confidence: 'high',
         photo: i === 0 ? festivalImage : undefined,
       })),
-      confirmations: { yes: 12, no: 2 },
-      assignee: 'Ana Ramos',
       createdAt: minAgo(11),
-      history: [
-        { at: minAgo(11), text: 'Criado a partir de 3 reportes' },
-        { at: minAgo(6), text: 'Atribuído a Ana Ramos' },
-        { at: minAgo(2), text: '6 reportes adicionados ao grupo' },
-      ],
     },
     {
       id: 'rampa-norte',
       eventId: 'festival-margens-2026',
       title: 'Rampa da entrada Norte bloqueada',
+      aiSummary: true,
       category: 'accessibility',
       status: 'open',
-      urgent: false,
       confidence: 'medium',
-      summary:
-        'Três participantes indicam que a rampa da entrada Norte está ocupada por grades, o que impede a passagem de cadeiras de rodas.',
       reports: [
-        { id: 'r1', text: 'Há grades em cima da rampa.', at: minAgo(15) },
-        { id: 'r2', text: 'Não consigo passar com a cadeira de rodas.', at: minAgo(13) },
-        { id: 'r3', text: 'A rampa da entrada Norte está bloqueada.', at: minAgo(12) },
+        {
+          id: 'r6',
+          category: 'accessibility',
+          description: 'Há grades em cima da rampa.',
+          at: minAgo(15),
+          confidence: 'medium',
+        },
+        {
+          id: 'r7',
+          category: 'accessibility',
+          description: 'Não consigo passar com a cadeira de rodas.',
+          at: minAgo(13),
+          confidence: 'low',
+        },
       ],
-      confirmations: { yes: 4, no: 1 },
       createdAt: minAgo(15),
-      history: [{ at: minAgo(15), text: 'Criado a partir de 3 reportes' }],
     },
     {
       id: 'lotacao-palco',
       eventId: 'festival-margens-2026',
       title: 'Lotação elevada junto ao palco',
+      aiSummary: false,
       category: 'crowd',
       status: 'in-progress',
-      urgent: false,
       confidence: 'medium',
-      summary:
-        'Participantes relatam muita gente e dificuldade em sair da zona em frente ao palco principal.',
       reports: [
-        { id: 'r1', text: 'Muito apertado junto às grades.', at: minAgo(18) },
-        { id: 'r2', text: 'Difícil sair da frente do palco.', at: minAgo(17) },
-        { id: 'r3', text: 'Está demasiado cheio aqui.', at: minAgo(16) },
-        { id: 'r4', text: 'Pessoas a empurrar.', at: minAgo(15) },
-        { id: 'r5', text: 'Falta espaço à frente.', at: minAgo(14) },
+        {
+          id: 'r8',
+          category: 'crowd',
+          detail: 'Lotação: Elevada',
+          at: minAgo(18),
+          confidence: 'medium',
+        },
       ],
-      confirmations: { yes: 7, no: 3 },
-      assignee: 'Ana Ramos',
       createdAt: minAgo(18),
-      history: [
-        { at: minAgo(18), text: 'Criado a partir de 5 reportes' },
-        { at: minAgo(14), text: 'Atribuído a Ana Ramos' },
-      ],
     },
     {
       id: 'carteira-castanha',
       eventId: 'festival-margens-2026',
       title: 'Carteira castanha perdida',
+      aiSummary: false,
       category: 'lost',
       status: 'open',
-      urgent: false,
-      confidence: 'low',
-      summary: 'Um participante perdeu uma carteira castanha perto do bar principal.',
-      reports: [{ id: 'r1', text: 'Perdi uma carteira castanha perto do bar.', at: minAgo(30) }],
-      confirmations: { yes: 0, no: 0 },
+      reports: [
+        {
+          id: 'r9',
+          category: 'lost',
+          description: 'Perdi uma carteira castanha perto do bar.',
+          at: minAgo(30),
+        },
+      ],
       createdAt: minAgo(30),
-      history: [{ at: minAgo(30), text: 'Reporte privado recebido' }],
     },
     {
       id: 'agua-bar',
       eventId: 'festival-margens-2026',
       title: 'Falta de água no bar principal',
+      aiSummary: true,
       category: 'venue',
-      icon: 'water',
       status: 'resolved',
-      urgent: false,
-      confidence: 'medium',
-      summary: 'O bar principal ficou sem garrafas de água durante cerca de 20 minutos.',
       reports: [
-        { id: 'r1', text: 'Não há água no bar.', at: minAgo(50) },
-        { id: 'r2', text: 'O bar principal não tem água.', at: minAgo(48) },
+        { id: 'r10', category: 'venue', description: 'Não há água no bar.', at: minAgo(50) },
       ],
-      confirmations: { yes: 5, no: 0 },
       createdAt: minAgo(50),
-      resolvedAt: minAgo(25),
-      history: [
-        { at: minAgo(50), text: 'Criado a partir de 2 reportes' },
-        { at: minAgo(25), text: 'Resolvido por Miguel Sousa' },
-      ],
     },
   ]
 }

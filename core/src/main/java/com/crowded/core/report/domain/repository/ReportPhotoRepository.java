@@ -1,7 +1,9 @@
 package com.crowded.core.report.domain.repository;
 
 import com.crowded.core.report.domain.model.ReportPhoto;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** The photos of reports. */
@@ -12,4 +14,7 @@ public interface ReportPhotoRepository {
 
   /** The photo of the report {@code reportId}; empty when it has none. */
   Optional<ReportPhoto> findByReportId(UUID reportId);
+
+  /** Which of {@code reportIds} have a photo, without reading the photos. */
+  Set<UUID> findReportsWithPhoto(Collection<UUID> reportIds);
 }

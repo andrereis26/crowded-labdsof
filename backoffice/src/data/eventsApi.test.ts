@@ -456,6 +456,137 @@ describe('events in Core', () => {
     )
   })
 
+  it('reads the incidents without their reporters and with each report as the member sees it', async () => {
+    const listed = recording(200, [
+      {
+        id: 'i-1',
+        summary: 'Fila longa na Porta C',
+        status: 'ACKNOWLEDGED',
+        groupingMethod: 'AI_SIMILARITY',
+        createdAt: '2026-11-14T20:50:00Z',
+        reports: [
+          {
+            id: 'r-1',
+            categoryCode: 'QUEUE_LENGTH',
+            description: null,
+            reportedCrowdLevel: null,
+            reportedQueuePoint: 'Porta C',
+            reportedWaitMinutes: 30,
+            reportedAt: '2026-11-14T20:49:00Z',
+            confidenceLevel: 'MEDIUM',
+            hasPhoto: true,
+          },
+          {
+            id: 'r-2',
+            categoryCode: 'CROWD_LEVEL',
+            description: 'Muita gente.',
+            reportedCrowdLevel: 'FULL',
+            reportedQueuePoint: null,
+            reportedWaitMinutes: null,
+            reportedAt: '2026-11-14T20:51:00Z',
+            confidenceLevel: 'HIGH',
+            hasPhoto: false,
+          },
+          {
+            id: 'r-3',
+            categoryCode: 'CUSTOM_CATEGORY',
+            description: 'Outra coisa.',
+            reportedCrowdLevel: null,
+            reportedQueuePoint: null,
+            reportedWaitMinutes: null,
+            reportedAt: '2026-11-14T20:52:00Z',
+            confidenceLevel: null,
+            hasPhoto: false,
+          },
+        ],
+      },
+      {
+        id: 'i-2',
+        summary: 'Carteira perdida',
+        status: 'OPEN',
+        groupingMethod: 'CATEGORY_TIME_WINDOW',
+        createdAt: '2026-11-14T20:40:00Z',
+        reports: [],
+      },
+    ])
+
+    const [queue, empty] = await httpEventsApi(listed.fetchImpl, '/api').incidents('e-1')
+
+    expect(listed.calls[0].url).toBe('/api/events/e-1/incidents')
+    expect(queue).toEqual({
+      id: 'i-1',
+      eventId: 'e-1',
+      title: 'Fila longa na Porta C',
+      aiSummary: true,
+      category: 'queue',
+      status: 'in-progress',
+      confidence: 'high',
+      createdAt: new Date('2026-11-14T20:50:00Z'),
+      reports: [
+        {
+          id: 'r-1',
+          category: 'queue',
+          description: undefined,
+          detail: 'Porta C · 30 min',
+          at: new Date('2026-11-14T20:49:00Z'),
+          confidence: 'medium',
+          photo: '/api/reports/r-1/photo',
+        },
+        {
+          id: 'r-2',
+          category: 'crowd',
+          description: 'Muita gente.',
+          detail: 'Lotação: Lotado',
+          at: new Date('2026-11-14T20:51:00Z'),
+          confidence: 'high',
+          photo: undefined,
+        },
+        {
+          id: 'r-3',
+          category: 'venue',
+          description: 'Outra coisa.',
+          detail: undefined,
+          at: new Date('2026-11-14T20:52:00Z'),
+          confidence: undefined,
+          photo: undefined,
+        },
+      ],
+    })
+    expect(empty).toMatchObject({ aiSummary: false, category: 'venue', status: 'open' })
+    expect(empty.confidence).toBeUndefined()
+  })
+
+  it('acknowledges and resolves an incident, and explains a refusal', async () => {
+    const acknowledged = recording(200, { status: 'ACKNOWLEDGED' })
+    expect(
+      await httpEventsApi(acknowledged.fetchImpl, '/api').changeIncidentStatus(
+        'i-1',
+        'in-progress',
+      ),
+    ).toBe('in-progress')
+    expect(acknowledged.calls[0].url).toBe('/api/incidents/i-1')
+    expect(acknowledged.calls[0].init?.method).toBe('PATCH')
+    expect(JSON.parse(String(acknowledged.calls[0].init?.body))).toEqual({
+      status: 'ACKNOWLEDGED',
+    })
+
+    const resolved = recording(200, { status: 'RESOLVED' })
+    expect(await httpEventsApi(resolved.fetchImpl).changeIncidentStatus('i-1', 'resolved')).toBe(
+      'resolved',
+    )
+    expect(JSON.parse(String(resolved.calls[0].init?.body))).toEqual({ status: 'RESOLVED' })
+
+    const again = recording(409, { code: 'INCIDENT_ALREADY_RESOLVED' })
+    await expect(
+      httpEventsApi(again.fetchImpl).changeIncidentStatus('i-1', 'resolved'),
+    ).rejects.toMatchObject({ code: 'INCIDENT_ALREADY_RESOLVED' })
+    expect(eventErrorMessage('INCIDENT_ALREADY_RESOLVED')).toBe(
+      'Este incidente já foi resolvido. Recarrega a página.',
+    )
+    expect(eventErrorMessage('INCIDENT_NOT_OPEN')).toMatch(/já foi reconhecido/)
+    expect(eventErrorMessage('INCIDENT_NOT_FOUND')).toMatch(/já não existe/)
+  })
+
   it('gives each upload of the event image its own address, and uploads and removes it', async () => {
     const api = httpEventsApi(fetch, '/api')
     expect(api.imageUrl({ id: 'e-1', imageUpdatedAt: '2026-11-19T10:00:00Z' })).toBe(
