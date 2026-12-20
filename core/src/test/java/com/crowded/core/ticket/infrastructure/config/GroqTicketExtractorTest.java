@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.crowded.core.ticket.domain.repository.TicketExtractor;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -55,7 +56,9 @@ class GroqTicketExtractorTest {
             200,
             "{\"choices\":[{\"message\":{\"content\":\"{\\\"eventCode\\\":\\\"MARG-2026\\\"}\"}}]}");
 
-    String answer = new GroqTicketExtractor(url, "key", MODEL, TIMEOUT).extract("Porta: A");
+    String answer =
+        new GroqTicketExtractor(url, "key", MODEL, TIMEOUT, new SimpleMeterRegistry())
+            .extract("Porta: A");
 
     assertThat(answer).isEqualTo("{\"eventCode\":\"MARG-2026\"}");
     assertThat(authorization.get()).isEqualTo("Bearer key");
@@ -73,7 +76,8 @@ class GroqTicketExtractorTest {
   void failsWhenTheProviderAnswersWithoutContent() throws IOException {
     String url = serve(200, "{\"choices\":[]}");
 
-    TicketExtractor extractor = new GroqTicketExtractor(url, "key", MODEL, TIMEOUT);
+    TicketExtractor extractor =
+        new GroqTicketExtractor(url, "key", MODEL, TIMEOUT, new SimpleMeterRegistry());
 
     assertThatThrownBy(() -> extractor.extract("Porta: A"))
         .isInstanceOf(IllegalStateException.class);
@@ -83,7 +87,8 @@ class GroqTicketExtractorTest {
   void failsWhenTheProviderRefusesTheRequest() throws IOException {
     String url = serve(401, "{}");
 
-    TicketExtractor extractor = new GroqTicketExtractor(url, "wrong", MODEL, TIMEOUT);
+    TicketExtractor extractor =
+        new GroqTicketExtractor(url, "wrong", MODEL, TIMEOUT, new SimpleMeterRegistry());
 
     assertThatThrownBy(() -> extractor.extract("Porta: A")).isInstanceOf(RuntimeException.class);
   }
@@ -92,9 +97,13 @@ class GroqTicketExtractorTest {
   void usesGroqOnlyWhenItsKeyIsConfigured() {
     TicketExtractorConfiguration configuration = new TicketExtractorConfiguration();
 
-    assertThat(configuration.ticketExtractor("http://localhost:1", "key", MODEL, TIMEOUT))
+    assertThat(
+            configuration.ticketExtractor(
+                "http://localhost:1", "key", MODEL, TIMEOUT, new SimpleMeterRegistry()))
         .isInstanceOf(GroqTicketExtractor.class);
-    TicketExtractor none = configuration.ticketExtractor("http://localhost:1", " ", MODEL, TIMEOUT);
+    TicketExtractor none =
+        configuration.ticketExtractor(
+            "http://localhost:1", " ", MODEL, TIMEOUT, new SimpleMeterRegistry());
     assertThatThrownBy(() -> none.extract("Porta: A")).isInstanceOf(IllegalStateException.class);
   }
 }

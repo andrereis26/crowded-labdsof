@@ -8,8 +8,31 @@ The observability stack ([ADR 0009](../../docs/deliverables/adr/0009-observabili
 | `loki/loki.yml` | One Loki process on the local disk; logs are kept 14 days |
 | `alloy/config.alloy` | Every container of the stack to Loki, labelled `service` and `stream`, and `level` for the services' JSON lines |
 | `grafana/datasources.yml` | Prometheus and Loki; a `traceId` in a log line links to every line of that trace |
+| `grafana/dashboards.yml` and `grafana/*-dashboard.json` | The dashboards below |
 
-Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` and `GRAFANA_ADMIN_PASSWORD` (from Doppler, or `.env` locally). Prometheus keeps 15 days of metrics, at most 4 GB. Dashboards are JSON provisioned from `grafana/` and read-only in Grafana: *Notifications* shows the notification latency next to the push attempts by outcome.
+Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` and `GRAFANA_ADMIN_PASSWORD` (from Doppler, or `.env` locally). Prometheus keeps 15 days of metrics, at most 4 GB. Dashboards are JSON provisioned from `grafana/` and read-only in Grafana:
+
+- *Service levels*, the operational dashboard: the current value of each service-level indicator against its target, then each over time.
+
+  | Indicator | From | Target |
+  |---|---|---|
+  | Notification latency (p95) | `crowded_notification_latency_seconds` | 1 minute |
+  | Weather-warning detection lag | `crowded_weather_warnings_age_seconds`, the least of the Jobs replicas | 10 minutes |
+  | Failed jobs | `rabbitmq_detailed_queue_messages` of the `*.dlq` queues | 0 |
+  | AI latency (p95) and error rate | `crowded_ai_requests_seconds`, by `use` | |
+
+  Below them, the push attempts by outcome and whether Prometheus reaches each service and RabbitMQ (`up`).
+- *Notifications* shows the notification latency next to the push attempts by outcome.
+
+A stopped dependency shows on *Service levels*:
+
+| Stopped | What changes |
+|---|---|
+| FCM, or push off | Push attempts `retrying`, then `abandoned` |
+| IPMA | The detection lag climbs past 5 minutes, then past 10 |
+| Groq | The AI error rate, on the next alert draft or ticket import |
+| RabbitMQ | It shows `down`; nothing reaches Notifications, and the notification latency jumps once it is back |
+| A service | It shows `down` |
 
 ## What the services give
 
@@ -25,6 +48,8 @@ Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` an
   | `crowded_push_attempts_total` | Notifications: push attempts by `outcome` (`sent`, `retrying`, `abandoned`, `device_removed`); `retrying` and `abandoned` rise while FCM is down or push is off |
   | `crowded_outbox_lag_seconds` | Core: from the change's commit until RabbitMQ confirmed its message |
   | `crowded_outbox_waiting_seconds` | Core: how long the oldest unconfirmed message has waited, such as while RabbitMQ is down |
+  | `crowded_ai_requests_seconds` | Core: requests to the AI provider (histogram), by `use` (`alert_draft`, `ticket_extraction`) and `outcome` (`success`, `error`); none while no provider is configured |
+  | `crowded_weather_warnings_age_seconds` | Jobs: how long ago IPMA's warnings were last checked, or a run found no district to watch; a warning published since then is not detected yet |
   | `rabbitmq_detailed_queue_messages` | RabbitMQ: messages per queue, `notifications.dlq` included |
 
 ## Trying it locally
@@ -33,4 +58,4 @@ Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` an
 scripts/local/stack-up.sh --with-observability
 ```
 
-Then open `http://localhost:8080/grafana/`, *Explore*, and pick Loki (`{service="core"}`) or Prometheus (`crowded_notification_latency_seconds_count`). `scripts/local/stack-down.sh` removes it with its data.
+Then open `http://localhost:8080/grafana/`: *Dashboards* lists *Service levels* and *Notifications*. In *Explore*, pick Loki (`{service="core"}`) or Prometheus (`crowded_notification_latency_seconds_count`). `scripts/local/stack-down.sh` removes it with its data.

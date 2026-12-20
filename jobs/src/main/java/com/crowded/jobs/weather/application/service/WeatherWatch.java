@@ -8,6 +8,7 @@ import com.crowded.jobs.weather.domain.repository.WeatherSnapshotRepository;
 import com.crowded.jobs.weather.domain.repository.WeatherSource;
 import com.crowded.jobs.weather.domain.repository.WeatherUpdates;
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -48,6 +49,12 @@ public class WeatherWatch {
   /** When each district's forecast was last fetched; empty after a restart, so all are fetched. */
   private final Map<String, Instant> forecastFetchedAt = new ConcurrentHashMap<>();
 
+  /**
+   * When the warnings were last known to be up to date: a warning IPMA published since then is not
+   * detected yet. It starts at startup, so a watch that never reaches IPMA still shows its lag.
+   */
+  private volatile Instant warningsCheckedAt;
+
   WeatherWatch(
       EventDistricts districts,
       WeatherSource ipma,
@@ -63,16 +70,29 @@ public class WeatherWatch {
     this.clock = clock;
     this.meters = meters;
     this.forecastInterval = forecastInterval;
+    this.warningsCheckedAt = clock.instant();
+    Gauge.builder("crowded.weather.warnings.age", this, WeatherWatch::warningsAgeSeconds)
+        .description("How long ago IPMA's warnings were last checked: the detection lag bound")
+        .baseUnit("seconds")
+        .register(meters);
   }
 
   /** One run: fetches what is due, then publishes every snapshot not confirmed yet. */
   public void check() {
     Instant now = clock.instant();
     Set<String> watched = districts.withEventsBetween(now, now.plus(HORIZON));
-    if (!watched.isEmpty() && checkWarnings(watched, now)) {
+    if (watched.isEmpty()) {
+      // No district to watch means no warning left undetected.
+      warningsCheckedAt = now;
+    } else if (checkWarnings(watched, now)) {
+      warningsCheckedAt = now;
       checkForecasts(watched, now);
     }
     publishWaiting();
+  }
+
+  private double warningsAgeSeconds() {
+    return Duration.between(warningsCheckedAt, clock.instant()).toMillis() / 1000.0;
   }
 
   /** Whether IPMA answered; when it did not, its forecasts are not asked for in this run either. */

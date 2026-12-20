@@ -51,6 +51,7 @@ class WeatherWatchTest {
   private final FakeIpma ipma = new FakeIpma();
   private final InMemorySnapshots snapshots = new InMemorySnapshots();
   private final FakeUpdates updates = new FakeUpdates();
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private Instant now = NOW;
   private Instant watchedUntil;
 
@@ -64,7 +65,7 @@ class WeatherWatchTest {
           snapshots,
           updates,
           new TickingClock(),
-          new SimpleMeterRegistry(),
+          meters,
           Duration.ofHours(1));
 
   @Test
@@ -187,6 +188,46 @@ class WeatherWatchTest {
     assertThat(snapshots.stored.getFirst().getPublishedAt()).isNotNull();
     assertThat(updates.published)
         .containsExactly(new WeatherUpdated("Porto", snapshots.stored.getFirst().getId()));
+  }
+
+  @Test
+  void showsHowLongAgoTheWarningsWereLastChecked() {
+    watch.check();
+    now = NOW.plusSeconds(300);
+
+    assertThat(warningsAge()).isEqualTo(300);
+  }
+
+  @Test
+  void keepsCountingTheWarningsAgeWhileIpmaIsUnavailable() {
+    watch.check();
+
+    ipma.unavailable = true;
+    now = NOW.plusSeconds(300);
+    watch.check();
+    now = NOW.plusSeconds(600);
+
+    assertThat(warningsAge()).isEqualTo(600);
+  }
+
+  @Test
+  void countsARunWithoutUpcomingEventsAsUpToDate() {
+    districts.clear();
+    now = NOW.plusSeconds(300);
+    watch.check();
+
+    assertThat(warningsAge()).isZero();
+  }
+
+  @Test
+  void countsTheWarningsAgeFromTheStartBeforeTheFirstRun() {
+    now = NOW.plusSeconds(60);
+
+    assertThat(warningsAge()).isEqualTo(60);
+  }
+
+  private double warningsAge() {
+    return meters.get("crowded.weather.warnings.age").gauge().value();
   }
 
   /** A clock that reads the test's {@code now}. */
