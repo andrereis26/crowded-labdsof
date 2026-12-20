@@ -23,6 +23,12 @@ interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID> {
 
   @Modifying
   @Query(
+      "update UserEntity u set u.locationConsentGranted = :granted,"
+          + " u.locationConsentChangedAt = :at where u.id = :id")
+  void updateLocationConsent(UUID id, boolean granted, Instant at);
+
+  @Modifying
+  @Query(
       "update UserEntity u set u.passwordHash = :passwordHash, u.mustChangePassword = false,"
           + " u.temporaryPasswordExpiresAt = null, u.lastSignedInAt = :at where u.id = :id")
   void updateChosenPassword(UUID id, String passwordHash, Instant at);

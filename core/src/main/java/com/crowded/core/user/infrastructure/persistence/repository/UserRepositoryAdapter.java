@@ -2,6 +2,7 @@ package com.crowded.core.user.infrastructure.persistence.repository;
 
 import com.crowded.core.shared.domain.exception.ConflictException;
 import com.crowded.core.user.domain.model.Email;
+import com.crowded.core.user.domain.model.LocationConsent;
 import com.crowded.core.user.domain.model.Role;
 import com.crowded.core.user.domain.model.User;
 import com.crowded.core.user.domain.model.UserAccount;
@@ -66,6 +67,12 @@ class UserRepositoryAdapter implements UserRepository {
   @Override
   public void saveSignIn(UserAccount account) {
     users.updateLastSignedInAt(account.getId(), account.getLastSignedInAt());
+  }
+
+  @Override
+  public void saveLocationConsent(UserAccount account) {
+    LocationConsent consent = account.getLocationConsent();
+    users.updateLocationConsent(account.getId(), consent.granted(), consent.changedAt());
   }
 
   @Override

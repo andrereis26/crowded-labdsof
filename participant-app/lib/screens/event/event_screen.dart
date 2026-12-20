@@ -71,10 +71,12 @@ class _EventScreenState extends State<EventScreen>
 
   void _askToConfirm(String? id) {
     if (id == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final request = AppStore.read(context).confirmationRequest(id);
-      if (request != null) showConfirmationRequest(context, request);
+      final request = await AppStore.read(context).loadConfirmationRequest(id);
+      if (request != null && mounted) {
+        await showConfirmationRequest(context, request);
+      }
     });
   }
 

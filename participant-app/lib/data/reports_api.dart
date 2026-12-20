@@ -67,9 +67,48 @@ class ReportReceipt {
   final bool confirmationRequested;
 }
 
+/// Another participant's report that this participant was asked to confirm,
+/// as `GET /reports/{reportId}/confirmation` gives it.
+class ConfirmationPrompt {
+  const ConfirmationPrompt({
+    required this.reportId,
+    required this.eventId,
+    required this.eventName,
+    required this.categoryCode,
+    required this.reportedAt,
+    this.crowdLevel,
+    this.queuePoint,
+    this.waitMinutes,
+    this.answer,
+  });
+
+  final String reportId;
+  final String eventId;
+  final String eventName;
+  final String categoryCode;
+  final DateTime reportedAt;
+
+  /// `LOW`, `MODERATE`, `HIGH` or `FULL`, for a crowd report.
+  final String? crowdLevel;
+  final String? queuePoint;
+  final int? waitMinutes;
+
+  /// `YES` or `NO` once answered.
+  final String? answer;
+}
+
 /// The participant's reports in Core (API Outline, "Report and confirm").
 abstract interface class ReportsApi {
   Future<ReportReceipt> submit(String eventId, ReportDraft draft);
+
+  /// The report [reportId] the participant was asked to confirm.
+  Future<ConfirmationPrompt> confirmation(String reportId);
+
+  /// Answers `YES` or `NO` about [reportId], from [location].
+  Future<void> answer(String reportId, String answer, LatLng? location);
+
+  /// Grants or withdraws the participant's location consent.
+  Future<void> setLocationConsent(bool granted);
 }
 
 /// [ReportsApi] over HTTP, with the session's client ([AuthApi.client]).
@@ -100,6 +139,84 @@ class HttpReportsApi implements ReportsApi {
         id: body['reportId'] as String,
         confirmationRequested: body['confirmationRequested'] == true,
       );
+    }
+    final code = body is Map<String, dynamic> ? body['code'] : null;
+    throw ReportsException(
+      code is String ? code : 'HTTP_${response.statusCode}',
+    );
+  }
+
+  @override
+  Future<ConfirmationPrompt> confirmation(String reportId) async {
+    final body = await _json(
+      () => _client.get(_confirmationUri(reportId)),
+      expected: 200,
+    );
+    return ConfirmationPrompt(
+      reportId: body['reportId'] as String,
+      eventId: body['eventId'] as String,
+      eventName: body['eventName'] as String,
+      categoryCode: body['categoryCode'] as String,
+      reportedAt: DateTime.parse(body['reportedAt'] as String).toLocal(),
+      crowdLevel: body['reportedCrowdLevel'] as String?,
+      queuePoint: body['reportedQueuePoint'] as String?,
+      waitMinutes: (body['reportedWaitMinutes'] as num?)?.toInt(),
+      answer: body['answer'] as String?,
+    );
+  }
+
+  @override
+  Future<void> answer(String reportId, String answer, LatLng? location) =>
+      _json(
+        () => _client.put(
+          _confirmationUri(reportId),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'answer': answer,
+            if (location != null)
+              'location': {
+                'latitude': location.latitude,
+                'longitude': location.longitude,
+              },
+          }),
+        ),
+        expected: 204,
+      );
+
+  @override
+  Future<void> setLocationConsent(bool granted) => _json(
+    () => _client.put(
+      _base.resolve('me/location-consent'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'granted': granted}),
+    ),
+    expected: 200,
+  );
+
+  Uri _confirmationUri(String reportId) =>
+      _base.resolve('reports/${Uri.encodeComponent(reportId)}/confirmation');
+
+  /// The JSON object Core answered with [expected]; empty without a body.
+  Future<Map<String, dynamic>> _json(
+    Future<http.Response> Function() send, {
+    required int expected,
+  }) async {
+    final http.Response response;
+    try {
+      response = await send();
+    } on Exception {
+      throw const ReportsException('NETWORK');
+    }
+    Object? body;
+    try {
+      body = response.body.isEmpty
+          ? null
+          : jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      body = null;
+    }
+    if (response.statusCode == expected) {
+      return body is Map<String, dynamic> ? body : const {};
     }
     final code = body is Map<String, dynamic> ? body['code'] : null;
     throw ReportsException(

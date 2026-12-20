@@ -65,6 +65,9 @@ class NotificationRequestedIT extends IntegrationTest {
   private static final UUID AVENIDA = UUID.fromString("30000000-0000-4000-8000-000000000002");
   private static final UUID AVENIDA_CLOSURE =
       UUID.fromString("60000000-0000-4000-8000-000000000001");
+  // Ana's queue report at its south entrance, in the demo data.
+  private static final UUID AVENIDA_QUEUE_REPORT =
+      UUID.fromString("80000000-0000-4000-8000-000000000002");
   // Its wind warning, in the demo data.
   private static final UUID AVENIDA_WIND = UUID.fromString("a0000000-0000-4000-8000-000000000044");
 
@@ -208,6 +211,28 @@ class NotificationRequestedIT extends IntegrationTest {
     } finally {
       jdbc.update("DELETE FROM user_notification_setting WHERE id = ?", setting);
     }
+  }
+
+  @Test
+  @ResourceLock(SHARED_STATE)
+  void onlyTheSampledParticipantIsAskedToConfirmAReportWithWhatWasReported() {
+    UUID messageId = UUID.randomUUID();
+
+    publish(
+        messageId,
+        """
+        {"messageId": "%s", "type": "CONFIRMATION_REQUEST", "eventId": "%s", "causeId": "%s",
+         "userIds": ["%s"]}"""
+            .formatted(messageId, AVENIDA, AVENIDA_QUEUE_REPORT, CARLA));
+
+    String carla = Notification.deduplicationKey(CARLA, messageId);
+    await(() -> count(carla) == 1);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT title, body FROM notification WHERE deduplication_key = ?", carla))
+        .containsEntry("title", "Confirmas isto?")
+        .containsEntry("body", "Fila · Entrada Sul · cerca de 20 min. Responde Sim ou Não.");
+    assertThat(count(Notification.deduplicationKey(BRUNO, messageId))).isZero();
   }
 
   @Test

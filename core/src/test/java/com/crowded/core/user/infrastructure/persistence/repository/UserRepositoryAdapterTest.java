@@ -62,7 +62,8 @@ class UserRepositoryAdapterTest {
             true,
             NOW.plusSeconds(3600),
             NOW.minusSeconds(60),
-            NOW.minusSeconds(3600));
+            NOW.minusSeconds(3600),
+            null);
     assertThat(adapter.findAccountById(row.getId()))
         .get()
         .usingRecursiveComparison()

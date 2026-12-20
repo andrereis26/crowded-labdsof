@@ -109,4 +109,78 @@ void main() {
     final large = Uint8List(maxPhotoBytes + 1)..setAll(0, _jpeg);
     expect(ReportPhoto(large, 'foto').refusal, contains('5 MB'));
   });
+
+  test('reads the report this participant was asked to confirm', () async {
+    late http.Request sent;
+    final api = _api((request) async {
+      sent = request;
+      return http.Response(
+        jsonEncode({
+          'reportId': 'r-1',
+          'eventId': 'e-1',
+          'eventName': 'Festival',
+          'categoryCode': 'CROWD_LEVEL',
+          'reportedCrowdLevel': 'HIGH',
+          'reportedQueuePoint': null,
+          'reportedWaitMinutes': null,
+          'reportedAt': '2026-12-20T21:00:00Z',
+          'answer': 'NO',
+        }),
+        200,
+      );
+    });
+
+    final prompt = await api.confirmation('r-1');
+
+    expect(sent.method, 'GET');
+    expect(
+      sent.url.toString(),
+      'http://core.test/api/reports/r-1/confirmation',
+    );
+    expect(prompt.crowdLevel, 'HIGH');
+    expect(prompt.answer, 'NO');
+    expect(prompt.reportedAt.toUtc(), DateTime.utc(2026, 12, 20, 21));
+  });
+
+  test('answers with the position and grants the location consent', () async {
+    final sent = <http.Request>[];
+    final api = _api((request) async {
+      sent.add(request);
+      return request.url.path.endsWith('confirmation')
+          ? http.Response('', 204)
+          : http.Response('{"granted":true}', 200);
+    });
+
+    await api.answer('r-1', 'YES', const LatLng(41.17, -8.68));
+    await api.setLocationConsent(true);
+
+    expect(sent[0].method, 'PUT');
+    expect(jsonDecode(sent[0].body), {
+      'answer': 'YES',
+      'location': {'latitude': 41.17, 'longitude': -8.68},
+    });
+    expect(sent[1].url.path, '/api/me/location-consent');
+    expect(jsonDecode(sent[1].body), {'granted': true});
+  });
+
+  test("gives Core's refusal of an answer, or NETWORK", () async {
+    Future<String> refusal(MockClientHandler handler) async {
+      try {
+        await _api(handler).answer('r-1', 'NO', null);
+      } on ReportsException catch (e) {
+        return e.code;
+      }
+      return 'accepted';
+    }
+
+    expect(
+      await refusal((_) async => http.Response('{"code":"NOT_AT_VENUE"}', 400)),
+      'NOT_AT_VENUE',
+    );
+    expect(await refusal((_) async => http.Response('', 502)), 'HTTP_502');
+    expect(
+      await refusal((_) async => throw http.ClientException('offline')),
+      'NETWORK',
+    );
+  });
 }

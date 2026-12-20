@@ -25,6 +25,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,7 @@ public class ReportService {
   private final ReportRepository reports;
   private final ReportPhotoRepository photos;
   private final ReportAnnouncer announcer;
+  private final ConfirmationSampler sampler;
   private final RateLimiter limiter;
   private final int reportsPerHour;
   private final Clock clock;
@@ -63,6 +65,7 @@ public class ReportService {
       ReportRepository reports,
       ReportPhotoRepository photos,
       ReportAnnouncer announcer,
+      ConfirmationSampler sampler,
       RateLimiter limiter,
       @Value("${crowded.rate-limits.reports-per-user:10}") int reportsPerHour,
       Clock clock,
@@ -74,6 +77,7 @@ public class ReportService {
     this.reports = reports;
     this.photos = photos;
     this.announcer = announcer;
+    this.sampler = sampler;
     this.limiter = limiter;
     this.reportsPerHour = reportsPerHour;
     this.clock = clock;
@@ -81,7 +85,8 @@ public class ReportService {
   }
 
   /**
-   * Stores the report, with its photo, and hands it to the organization.
+   * Stores the report, with its photo, hands it to the organization and asks other participants to
+   * confirm it when its category asks for that.
    *
    * @throws NotFoundException when the event or the category does not exist
    * @throws NotAllowedException when the user is not a participant connected to the event, or is
@@ -121,6 +126,7 @@ public class ReportService {
                 () ->
                     new NotFoundException(
                         "REPORT_CATEGORY_UNKNOWN", "There is no such report category."));
+    Instant now = clock.instant();
     Report report =
         Report.submit(
             event,
@@ -132,7 +138,7 @@ public class ReportService {
                 command.reportedWaitMinutes()),
             ReportDescription.ofNullable(command.description()),
             Coordinates.ofNullable(command.latitude(), command.longitude()),
-            clock.instant());
+            now);
     ReportPhoto photo =
         command.photo() == null ? null : ReportPhoto.attach(report, command.photo());
     reports.add(report);
@@ -140,6 +146,7 @@ public class ReportService {
       photos.add(photo);
     }
     announcer.submitted(event.getId(), report.getId());
+    sampler.sample(report, event, now);
     boolean prompts = event.getConfirmations().promptsFor(category.code());
     count("crowded.reports.submitted", "category", category.code());
     log.info(

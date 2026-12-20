@@ -26,6 +26,7 @@ import com.crowded.core.shared.domain.exception.NotAllowedException;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.user.domain.model.Role;
 import com.crowded.core.user.domain.model.User;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -64,6 +65,53 @@ class ReportTest {
     assertThatThrownBy(() -> submit(event(EventStatus.ONGOING), PROBLEM, NOTHING, edge))
         .isInstanceOfSatisfying(
             NotAllowedException.class, e -> assertThat(e.getCode()).isEqualTo("NOT_AT_VENUE"));
+  }
+
+  @Test
+  void asksForConfirmationsOnlyWhileTheyAreNeeded() {
+    Event event = event(EventStatus.ONGOING);
+    Report queue = submit(event, QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+
+    assertThat(queue.promptsNeeded(event, 0, NOW)).isEqualTo(16);
+    assertThat(queue.promptsNeeded(event, 7, NOW)).isEqualTo(2);
+    assertThat(queue.promptsNeeded(event, 8, NOW)).isZero();
+    assertThat(queue.promptsNeeded(event, 0, NOW.plus(Duration.ofMinutes(31)))).isZero();
+    assertThat(queue.promptsNeeded(event(EventStatus.CANCELLED), 0, NOW)).isZero();
+    assertThat(submit(event, PROBLEM, NOTHING, NEAR).promptsNeeded(event, 0, NOW)).isZero();
+    assertThat(submit(event, LOST, NOTHING, null).promptsNeeded(event, 0, NOW)).isZero();
+  }
+
+  @Test
+  void recordsTheAnswerOfAParticipantAskedAtTheVenue() {
+    Event event = event(EventStatus.ONGOING);
+    Report queue = submit(event, QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+    UUID other = UUID.randomUUID();
+
+    Confirmation confirmation =
+        queue.confirm(event, other, true, false, ConfirmationAnswer.NO, NEAR, NOW);
+
+    assertThat(confirmation.getReportId()).isEqualTo(queue.getId());
+    assertThat(confirmation.getUserId()).isEqualTo(other);
+    assertThat(confirmation.getAnswer()).isEqualTo(ConfirmationAnswer.NO);
+    assertThat(confirmation.getAnsweredAt()).isEqualTo(NOW);
+    assertThat(confirmation.isLocationVerified()).isTrue();
+  }
+
+  @Test
+  void refusesAnAnswerThatCannotCount() {
+    Event event = event(EventStatus.ONGOING);
+    Report queue = submit(event, QUEUE, new ReportDetail(null, "Porta C", 15), NEAR);
+    UUID other = UUID.randomUUID();
+    ConfirmationAnswer yes = ConfirmationAnswer.YES;
+
+    refused(() -> queue.confirm(event, REPORTER, true, false, yes, NEAR, NOW), "OWN_REPORT");
+    refused(() -> queue.confirm(event, other, false, false, yes, NEAR, NOW), "NOT_ASKED");
+    refused(() -> queue.confirm(event, other, true, true, yes, NEAR, NOW), "ALREADY_ANSWERED");
+    refused(() -> queue.confirm(event, other, true, false, yes, null, NOW), "LOCATION_REQUIRED");
+    refused(() -> queue.confirm(event, other, true, false, yes, FAR, NOW), "NOT_AT_VENUE");
+    refused(
+        () -> queue.confirm(event(EventStatus.ENDED), other, true, false, yes, NEAR, NOW),
+        "EVENT_CLOSED");
   }
 
   @Test

@@ -226,7 +226,8 @@ class MemberAdministrationServiceTest {
                     false,
                     null,
                     null,
-                    NOW)));
+                    NOW,
+                    null)));
 
     assertRefused(
         () -> service.change(new ChangeMemberCommand(ADMIN, participant, false, false)),
@@ -286,7 +287,8 @@ class MemberAdministrationServiceTest {
             mustChangePassword,
             mustChangePassword ? NOW.plus(Duration.ofDays(1)) : null,
             null,
-            NOW.minus(Duration.ofDays(30)));
+            NOW.minus(Duration.ofDays(30)),
+            null);
     when(users.findAccountById(member.getId())).thenReturn(Optional.of(member));
     return member;
   }

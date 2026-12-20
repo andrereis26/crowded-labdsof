@@ -15,6 +15,24 @@ class ScheduleTest {
   private static final Schedule SCHEDULE = new Schedule(START, DOORS, END);
 
   @Test
+  void takesPlaceFromTheDoorsToTheEnd() {
+    assertThat(SCHEDULE.isTakingPlaceAt(DOORS)).isTrue();
+    assertThat(SCHEDULE.isTakingPlaceAt(END)).isTrue();
+    assertThat(SCHEDULE.isTakingPlaceAt(DOORS.minusSeconds(1))).isFalse();
+    assertThat(SCHEDULE.isTakingPlaceAt(END.plusSeconds(1))).isFalse();
+  }
+
+  @Test
+  void withoutAnEndTakesPlaceForSixHoursFromTheStart() {
+    Schedule open = new Schedule(START, null, null);
+
+    assertThat(open.isTakingPlaceAt(START)).isTrue();
+    assertThat(open.isTakingPlaceAt(START.plusSeconds(6 * 3600))).isTrue();
+    assertThat(open.isTakingPlaceAt(START.plusSeconds(6 * 3600 + 1))).isFalse();
+    assertThat(open.isTakingPlaceAt(START.minusSeconds(1))).isFalse();
+  }
+
+  @Test
   void cannotOpenTheDoorsAfterTheStartOrEndBeforeIt() {
     assertRefused(() -> new Schedule(START, START.plusSeconds(1), null), "DOORS_AFTER_START");
     assertRefused(() -> new Schedule(START, null, START.minusSeconds(1)), "END_BEFORE_START");
