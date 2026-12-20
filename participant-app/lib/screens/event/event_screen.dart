@@ -272,9 +272,8 @@ class _EventPageData {
           WarningLevel.orange => AlertBannerKind.weatherOrange,
           WarningLevel.red => AlertBannerKind.weatherRed,
         },
-        message: warning.detail == null
-            ? warning.title
-            : '${warning.title} · ${warning.detail}',
+        message: warning.title,
+        detail: warning.detail,
         origin: warningOrigin(warning),
       ),
   ];

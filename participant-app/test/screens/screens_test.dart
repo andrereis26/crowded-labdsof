@@ -1092,10 +1092,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('AVISO AMARELO · IPMA'), findsOneWidget);
-      expect(
-        find.textContaining('Vento · Rajadas até 90 km/h.'),
-        findsOneWidget,
-      );
+      expect(find.text('Vento'), findsOneWidget);
+      expect(find.text('Rajadas até 90 km/h.'), findsOneWidget);
 
       events
         ..weather = {
