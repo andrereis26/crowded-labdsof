@@ -11,6 +11,7 @@ import com.crowded.notifications.notification.domain.model.ChangeType;
 import com.crowded.notifications.notification.domain.model.Connection;
 import com.crowded.notifications.notification.domain.model.DevicePlatform;
 import com.crowded.notifications.notification.domain.model.DeviceToken;
+import com.crowded.notifications.notification.domain.model.Incident;
 import com.crowded.notifications.notification.domain.model.Notification;
 import com.crowded.notifications.notification.domain.model.NotificationType;
 import com.crowded.notifications.notification.domain.model.OfficialChange;
@@ -71,6 +72,7 @@ class ParticipantNotifierTest {
   private final ReportToConfirm queue =
       ReportToConfirm.restore(
           UUID.randomUUID(), EVENT, "QUEUE_LENGTH", "Fila", null, "Porta C", 30);
+  private final Incident resolvedIncident = Incident.restore(UUID.randomUUID(), EVENT, true);
   private final List<Connection> connections =
       List.of(
           new Connection(TICKET_HOLDER, true, null, null),
@@ -85,6 +87,7 @@ class ParticipantNotifierTest {
           id -> Optional.ofNullable(Map.of(closure.getId(), closure).get(id)),
           id -> Optional.ofNullable(Map.of(storm.getId(), storm).get(id)),
           id -> Optional.ofNullable(Map.of(queue.getId(), queue).get(id)),
+          id -> Optional.ofNullable(Map.of(resolvedIncident.getId(), resolvedIncident).get(id)),
           (eventId, type) -> eventId.equals(EVENT) ? connections : List.of(),
           notifications,
           announced::add,
@@ -293,9 +296,37 @@ class ParticipantNotifierTest {
   }
 
   @Test
+  void tellsOnlyTheReportersWhoWantIncidentUpdatesThatTheirIncidentWasResolved() {
+    int stored =
+        notifier.notify(
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.INCIDENT_STATUS,
+                EVENT,
+                resolvedIncident.getId(),
+                List.of(ACCESS_CODE, TURNED_OFF)));
+
+    assertThat(stored).isOne();
+    Notification notification = notifications.stored.get(0);
+    assertThat(notification.getUserId()).isEqualTo(ACCESS_CODE);
+    assertThat(notification.getCauseId()).isEqualTo(resolvedIncident.getId());
+    assertThat(notification.getTitle()).isEqualTo("Reporte resolvido");
+    assertThatThrownBy(
+            () ->
+                notifier.notify(
+                    new NotifyParticipantsCommand(
+                        UUID.randomUUID(),
+                        NotificationType.INCIDENT_STATUS,
+                        UUID.randomUUID(),
+                        resolvedIncident.getId(),
+                        List.of(ACCESS_CODE))))
+        .isInstanceOf(CauseNotFoundException.class);
+  }
+
+  @Test
   void refusesATypeItHasNoTextFor() {
     NotifyParticipantsCommand command =
-        command(UUID.randomUUID(), NotificationType.INCIDENT_STATUS, List.of());
+        command(UUID.randomUUID(), NotificationType.RECOGNITION, List.of());
 
     assertThatThrownBy(() -> notifier.notify(command))
         .isInstanceOf(UnsupportedNotificationTypeException.class)

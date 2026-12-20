@@ -221,6 +221,17 @@ class ReportTest {
     refused(() -> ReportPhoto.attach(report, new byte[] {1, 2}), "IMAGE_TYPE_NOT_ACCEPTED");
   }
 
+  @Test
+  void showsTheConfidenceOnlyWhenTheCategoryIsConfirmedAtTheEvent() {
+    Event event = event(EventStatus.ONGOING);
+    ReportDetail queue = new ReportDetail(null, "Porta C", 20);
+
+    assertThat(submit(event, QUEUE, queue, NEAR).confidenceLevelAt(event))
+        .isEqualTo(ConfidenceLevel.LOW);
+    assertThat(submit(event, PROBLEM, NOTHING, NEAR).confidenceLevelAt(event)).isNull();
+    assertThat(submit(event, LOST, NOTHING, null).confidenceLevelAt(event)).isNull();
+  }
+
   private static void refused(Runnable action, String code) {
     assertThatThrownBy(action::run)
         .isInstanceOfSatisfying(

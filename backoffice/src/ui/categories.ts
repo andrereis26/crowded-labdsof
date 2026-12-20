@@ -1,4 +1,4 @@
-import { Clock, Droplet, PersonStanding, ShoppingBag, Users, Wrench } from 'lucide-react'
+import { Clock, PersonStanding, ShoppingBag, Users, Wrench } from 'lucide-react'
 import type { IncidentCategory } from '../data/organizer'
 import type { Icon } from './components'
 
@@ -18,8 +18,4 @@ export const categoryTile: Record<IncidentCategory, string> = {
   accessibility: 'bg-primary-soft text-primary',
   venue: 'bg-primary-soft text-primary',
   lost: 'bg-background text-ink',
-}
-
-export function incidentIcon(i: { category: IncidentCategory; icon?: 'water' }): Icon {
-  return i.icon === 'water' ? Droplet : categoryIcon[i.category]
 }

@@ -13,7 +13,7 @@ import {
   ago,
   connected,
   formatNumber,
-  incidentTag,
+  incidentStatusTag,
   isStale,
   reportsLabel,
   type Incident,
@@ -36,7 +36,7 @@ import {
   TextLink,
 } from '../../ui/components'
 import { crowdLevels } from '../../ui/styles'
-import { categoryTile, incidentIcon } from '../../ui/categories'
+import { categoryIcon, categoryTile } from '../../ui/categories'
 
 /** Wait time that fills a queue bar. */
 const FULL_QUEUE_MINUTES = 40
@@ -77,7 +77,7 @@ export function LivePage({
   }
 
   const open = incidents.filter((i) => i.status !== 'resolved')
-  const urgent = open.filter((i) => i.urgent).length
+  const unacknowledged = open.filter((i) => i.status === 'open').length
   const openQueues = live.queues.filter((q) => q.open && q.minutes > 0)
   const longest = openQueues.reduce<QueuePoint | undefined>(
     (max, q) => (!max || q.minutes > max.minutes ? q : max),
@@ -121,8 +121,8 @@ export function LivePage({
           iconClassName="text-danger"
           label="Incidentes abertos"
           value={open.length}
-          note={urgent ? `${urgent} urgente${urgent > 1 ? 's' : ''}` : 'Nenhum urgente'}
-          noteClassName={urgent ? 'font-medium text-danger' : 'text-ink-secondary'}
+          note={unacknowledged ? `${unacknowledged} por reconhecer` : 'Todos reconhecidos'}
+          noteClassName={unacknowledged ? 'font-medium text-danger' : 'text-ink-secondary'}
         />
         <StatCard
           icon={Bell}
@@ -252,23 +252,19 @@ export function IncidentRow({
   now: Date
   note?: string
 }) {
-  const tag = incidentTag(i)
-  const when =
-    i.status === 'resolved' && i.resolvedAt
-      ? `resolvido ${ago(i.resolvedAt, now)}`
-      : ago(i.createdAt, now)
+  const tag = incidentStatusTag[i.status]
   return (
     <li className="border-b border-border last:border-b-0">
       <Link
         to={`/organization/incidents/${i.id}`}
         className="flex items-center gap-3 py-3 hover:opacity-80"
       >
-        <IconTile icon={incidentIcon(i)} className={categoryTile[i.category]} />
+        <IconTile icon={categoryIcon[i.category]} className={categoryTile[i.category]} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{i.title}</p>
           <div className="mt-[3px] flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
-            {note ?? `${reportsLabel(i.reports.length)} · ${when}`}
-            <ConfidenceBadge level={i.confidence} />
+            {note ?? `${reportsLabel(i.reports.length)} · ${ago(i.createdAt, now)}`}
+            {i.confidence && <ConfidenceBadge level={i.confidence} />}
           </div>
         </div>
         <Tag tone={tag.tone}>{tag.label}</Tag>

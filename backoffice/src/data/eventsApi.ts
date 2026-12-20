@@ -1,4 +1,5 @@
-import type { CrowdLevel } from '../ui/styles'
+import type { Confidence } from '../ui/components'
+import { crowdLevels, type CrowdLevel } from '../ui/styles'
 import { apiBaseUrl } from './auth'
 import {
   categories,
@@ -8,7 +9,9 @@ import {
   type ConfirmationSettings,
   type EventChange,
   type EventStatus,
+  type Incident,
   type IncidentCategory,
+  type IncidentStatus,
   type OrgEvent,
   type PublishedCrowd,
   type PublishedQueue,
@@ -56,6 +59,14 @@ export interface EventsApi {
   uploadImage(eventId: string, file: Blob): Promise<void>
   /** Removes the event's image. */
   removeImage(eventId: string): Promise<void>
+  /** The event's incidents, the newest first, with their reports and never
+   * who sent them. A photo loads with the session cookie (ADR 0021). */
+  incidents(eventId: string): Promise<Incident[]>
+  /** Acknowledges or resolves the incident; Core notifies its reporters. */
+  changeIncidentStatus(
+    incidentId: string,
+    status: Exclude<IncidentStatus, 'open'>,
+  ): Promise<IncidentStatus>
 }
 
 /** A refusal from Core, with its error code (API Outline). */
@@ -398,6 +409,83 @@ export function toChangeBody(e: OrgEvent, change: EventChange) {
   }
 }
 
+type IncidentStatusJson = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
+
+interface IncidentJson {
+  id: string
+  summary: string
+  status: IncidentStatusJson
+  groupingMethod: 'AI_SIMILARITY' | 'CATEGORY_TIME_WINDOW' | 'MANUAL_SPLIT'
+  createdAt: string
+  reports: {
+    id: string
+    categoryCode: string
+    description: string | null
+    reportedCrowdLevel: 'LOW' | 'MODERATE' | 'HIGH' | 'FULL' | null
+    reportedQueuePoint: string | null
+    reportedWaitMinutes: number | null
+    reportedAt: string
+    confidenceLevel: 'LOW' | 'MEDIUM' | 'HIGH' | null
+    hasPhoto: boolean
+  }[]
+}
+
+const incidentStatuses: Record<IncidentStatusJson, IncidentStatus> = {
+  OPEN: 'open',
+  ACKNOWLEDGED: 'in-progress',
+  RESOLVED: 'resolved',
+}
+
+const confidenceRank: Confidence[] = ['low', 'medium', 'high']
+
+/** The page's category of a code; one it does not know shows as a venue problem. */
+function categoryOf(code: string): IncidentCategory {
+  const found = (Object.keys(categories) as IncidentCategory[]).find(
+    (c) => categories[c].code === code,
+  )
+  return found ?? 'venue'
+}
+
+function incidentOf(
+  json: IncidentJson,
+  eventId: string,
+  photoUrl: (reportId: string) => string,
+): Incident {
+  const reports = json.reports.map((r) => {
+    const queue = r.reportedQueuePoint
+      ? [r.reportedQueuePoint, r.reportedWaitMinutes != null && `${r.reportedWaitMinutes} min`]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined
+    const crowd = r.reportedCrowdLevel
+      ? `Lotação: ${crowdLevels[r.reportedCrowdLevel.toLowerCase() as CrowdLevel].label}`
+      : undefined
+    return {
+      id: r.id,
+      category: categoryOf(r.categoryCode),
+      description: r.description ?? undefined,
+      detail: queue ?? crowd,
+      at: new Date(r.reportedAt),
+      confidence: r.confidenceLevel ? (r.confidenceLevel.toLowerCase() as Confidence) : undefined,
+      photo: r.hasPhoto ? photoUrl(r.id) : undefined,
+    }
+  })
+  const confidence = reports
+    .flatMap((r) => (r.confidence ? [r.confidence] : []))
+    .sort((a, b) => confidenceRank.indexOf(b) - confidenceRank.indexOf(a))[0]
+  return {
+    id: json.id,
+    eventId,
+    title: json.summary,
+    aiSummary: json.groupingMethod === 'AI_SIMILARITY',
+    category: reports[0]?.category ?? 'venue',
+    status: incidentStatuses[json.status],
+    confidence,
+    reports,
+    createdAt: new Date(json.createdAt),
+  }
+}
+
 /** {@link EventsApi} over HTTP, with the member's session (its cookies). */
 export function httpEventsApi(
   fetchImpl: typeof fetch = fetch,
@@ -501,6 +589,16 @@ export function httpEventsApi(
     async removeImage(eventId) {
       await send('DELETE', `/events/${eventId}/image`)
     },
+    async incidents(eventId) {
+      const json = await call<IncidentJson[]>('GET', `/events/${eventId}/incidents`)
+      return json.map((i) => incidentOf(i, eventId, (id) => `${base}/reports/${id}/photo`))
+    },
+    async changeIncidentStatus(incidentId, status) {
+      const json = await call<{ status: IncidentStatusJson }>('PATCH', `/incidents/${incidentId}`, {
+        status: status === 'resolved' ? 'RESOLVED' : 'ACKNOWLEDGED',
+      })
+      return incidentStatuses[json.status]
+    },
   }
 }
 
@@ -564,6 +662,12 @@ export function eventErrorMessage(code: string): string {
       return 'Escolhe uma imagem JPEG, PNG ou WebP.'
     case 'IMAGE_INVALID':
       return 'Não foi possível ler esta imagem. Escolhe outra.'
+    case 'INCIDENT_NOT_OPEN':
+      return 'Este incidente já foi reconhecido ou resolvido. Recarrega a página.'
+    case 'INCIDENT_ALREADY_RESOLVED':
+      return 'Este incidente já foi resolvido. Recarrega a página.'
+    case 'INCIDENT_NOT_FOUND':
+      return 'Este incidente já não existe. Recarrega a página.'
     case 'AI_UNAVAILABLE':
       return 'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.'
     case 'RATE_LIMITED':

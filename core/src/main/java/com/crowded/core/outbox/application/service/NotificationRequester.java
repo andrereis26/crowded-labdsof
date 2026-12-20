@@ -31,13 +31,16 @@ public class NotificationRequester {
     return message;
   }
 
-  /** Asks to notify only {@code userIds}, among those connected to {@code eventId}. */
+  /**
+   * Asks to notify only {@code userIds}, among those connected to {@code eventId}, of {@code
+   * causeId}. Nothing is asked when there is nobody, since an empty list would reach everyone.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
-  public NotificationRequested requestFor(
-      String type, UUID eventId, UUID causeId, Collection<UUID> userIds) {
-    NotificationRequested message =
-        new NotificationRequested(UUID.randomUUID(), type, eventId, causeId, List.copyOf(userIds));
-    outbox.add(message);
-    return message;
+  public void requestFor(String type, UUID eventId, UUID causeId, Collection<UUID> userIds) {
+    if (!userIds.isEmpty()) {
+      outbox.add(
+          new NotificationRequested(
+              UUID.randomUUID(), type, eventId, causeId, List.copyOf(userIds)));
+    }
   }
 }

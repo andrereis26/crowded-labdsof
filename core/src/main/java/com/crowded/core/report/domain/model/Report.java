@@ -34,6 +34,7 @@ public final class Report {
   private final Instant reportedAt;
   private final boolean locationVerified;
   private final Confidence confidence;
+  private final UUID incidentId;
 
   private Report(
       UUID id,
@@ -44,7 +45,8 @@ public final class Report {
       ReportDescription description,
       Instant reportedAt,
       boolean locationVerified,
-      Confidence confidence) {
+      Confidence confidence,
+      UUID incidentId) {
     this.id = Objects.requireNonNull(id, "id");
     this.eventId = Objects.requireNonNull(eventId, "eventId");
     this.reporterId = Objects.requireNonNull(reporterId, "reporterId");
@@ -54,6 +56,7 @@ public final class Report {
     this.reportedAt = Objects.requireNonNull(reportedAt, "reportedAt");
     this.locationVerified = locationVerified;
     this.confidence = Objects.requireNonNull(confidence, "confidence");
+    this.incidentId = incidentId;
   }
 
   /**
@@ -99,10 +102,15 @@ public final class Report {
         description,
         now,
         nearVenue,
-        Confidence.unconfirmed(now));
+        Confidence.unconfirmed(now),
+        null);
   }
 
-  /** A stored report, as it was saved. */
+  /**
+   * A stored report, as it was saved.
+   *
+   * @param incidentId the incident it was grouped into; null while it is in none
+   */
   public static Report restore(
       UUID id,
       UUID eventId,
@@ -112,7 +120,8 @@ public final class Report {
       ReportDescription description,
       Instant reportedAt,
       boolean locationVerified,
-      Confidence confidence) {
+      Confidence confidence,
+      UUID incidentId) {
     return new Report(
         id,
         eventId,
@@ -122,7 +131,8 @@ public final class Report {
         description,
         reportedAt,
         locationVerified,
-        confidence);
+        confidence,
+        incidentId);
   }
 
   private static void checkDetail(Event event, String category, ReportDetail detail) {
@@ -208,6 +218,16 @@ public final class Report {
     }
   }
 
+  /**
+   * The confidence the organization sees: only when the report's category asks other participants
+   * of {@code event} to confirm it, so a report nobody was asked about shows none.
+   *
+   * @return null when the category is not confirmed at the event
+   */
+  public ConfidenceLevel confidenceLevelAt(Event event) {
+    return event.getConfirmations().promptsFor(categoryCode) ? confidence.level() : null;
+  }
+
   public UUID getId() {
     return id;
   }
@@ -244,6 +264,11 @@ public final class Report {
 
   public Confidence getConfidence() {
     return confidence;
+  }
+
+  /** Null while the report is in no incident. */
+  public UUID getIncidentId() {
+    return incidentId;
   }
 
   @Override

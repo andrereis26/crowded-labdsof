@@ -756,36 +756,73 @@ describe('O5–O7 live operations', () => {
   it('shows the live dashboard from the shared state', async () => {
     await renderAt('/organization/live')
     expect(screen.getByText('Porta C · 25 min')).toBeInTheDocument()
-    expect(screen.getByText('1 urgente')).toBeInTheDocument()
+    expect(await screen.findByText('3 por reconhecer')).toBeInTheDocument()
   })
 })
 
 describe('O8–O9 incidents and per-event confirmations', () => {
-  it('resolves an incident and updates the open count', async () => {
+  it('acknowledges and resolves an incident in Core and updates the open count', async () => {
     const user = userEvent.setup()
-    await renderAt('/organization/incidents/fila-porta-c')
+    const { events } = await renderAt('/organization/incidents/fila-porta-c')
     const nav = screen.getByRole('navigation', { name: 'Organização' })
-    expect(within(nav).getByLabelText('4 pendentes')).toBeInTheDocument()
+    expect(await within(nav).findByLabelText('4 pendentes')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Participante anónimo · Fila · /)).toHaveLength(4)
 
     await user.click(screen.getByRole('button', { name: 'Reconhecer' }))
-    expect(screen.getByRole('button', { name: 'Reconhecido' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Reconhecido' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Incidente reconhecido.')
     await user.click(screen.getByRole('button', { name: 'Resolver' }))
 
-    expect(screen.getByRole('status')).toHaveTextContent('Resolvido por Miguel Sousa')
+    expect(await screen.findByText(/Incidente resolvido\./)).toBeInTheDocument()
     expect(within(nav).getByLabelText('3 pendentes')).toBeInTheDocument()
+    expect(events.incidents.find((i) => i.id === 'fila-porta-c')?.status).toBe('resolved')
+    expect(screen.queryByRole('button', { name: 'Resolver' })).not.toBeInTheDocument()
+  })
+
+  it('explains why Core refused a change and keeps the status', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/incidents/rampa-norte')
+    await screen.findByRole('heading', { name: 'Rampa da entrada Norte bloqueada' })
+
+    events.refuse = 'INCIDENT_ALREADY_RESOLVED'
+    await user.click(screen.getByRole('button', { name: 'Resolver' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este incidente já foi resolvido.')
+    expect(screen.getByRole('button', { name: 'Reconhecer' })).toBeEnabled()
+  })
+
+  it('offers to try again when the incidents do not load', async () => {
+    const user = userEvent.setup()
+    const events = fakeEventsApi()
+    const incidents = events.api.incidents
+    events.api.incidents = () => Promise.reject(new EventsApiError('NETWORK'))
+    await renderAt('/organization/incidents', events)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os incidentes.',
+    )
+    events.api.incidents = incidents
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByRole('list', { name: 'Grupos de reportes' })).toHaveTextContent(
+      'Fila longa na Porta C',
+    )
   })
 
   it('shows the photo a participant attached to a report', async () => {
     await renderAt('/organization/incidents/fila-porta-c')
 
-    expect(screen.getAllByRole('img', { name: /^Foto anexada ao reporte das / })).toHaveLength(1)
+    expect(
+      await screen.findAllByRole('img', { name: /^Foto anexada ao reporte das / }),
+    ).toHaveLength(1)
   })
 
   it('filters incident groups and previews the selected one', async () => {
     const user = userEvent.setup()
     await renderAt('/organization/incidents')
 
-    await user.click(screen.getByRole('button', { name: /Rampa da entrada Norte bloqueada/ }))
+    await user.click(
+      await screen.findByRole('button', { name: /Rampa da entrada Norte bloqueada/ }),
+    )
     expect(
       screen.getByRole('heading', { name: 'Rampa da entrada Norte bloqueada' }),
     ).toBeInTheDocument()

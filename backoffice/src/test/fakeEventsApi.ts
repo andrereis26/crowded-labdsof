@@ -1,11 +1,19 @@
 import { EventsApiError, type EventsApi } from '../data/eventsApi'
 import type { Geocoder } from '../data/geocoding'
-import { alertTypes, applyChange, demoEvents, slug, type OrgEvent } from '../data/organizer'
+import {
+  alertTypes,
+  applyChange,
+  demoEvents,
+  demoIncidents,
+  slug,
+  type OrgEvent,
+} from '../data/organizer'
 
 /** {@link EventsApi} in memory, seeded with the demo events, for the pages'
  * tests. `refuse` makes the next call fail with that code, as Core would. */
 export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
   let stored = events
+  let incidents = demoIncidents(new Date())
   const images = new Map<string, Blob>()
   const fake = {
     refuse: undefined as string | undefined,
@@ -15,6 +23,9 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
     },
     get images() {
       return images
+    },
+    get incidents() {
+      return incidents
     },
   }
   const check = (call: string) => {
@@ -107,6 +118,15 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
       check('removeImage')
       images.delete(eventId)
       stored = stored.map((e) => (e.id === eventId ? { ...e, imageUpdatedAt: undefined } : e))
+    },
+    async incidents(eventId) {
+      check('incidents')
+      return incidents.filter((i) => i.eventId === eventId)
+    },
+    async changeIncidentStatus(incidentId, status) {
+      check('changeIncidentStatus')
+      incidents = incidents.map((i) => (i.id === incidentId ? { ...i, status } : i))
+      return status
     },
   }
   return Object.assign(fake, { api })
