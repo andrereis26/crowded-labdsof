@@ -1966,6 +1966,23 @@ void main() {
     expect(store.contributions.first.kind, ContributionKind.confirmation);
   });
 
+  testWidgets('P13 is refused away from the venue', (tester) async {
+    final store = await _pump(
+      tester,
+      location: '/event/festival-margens?confirm=c-porta-c',
+    );
+    store.setAwayFromVenue(true);
+    await tester.tap(find.text('Permitir localização'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirmas isto?'), findsNothing);
+    expect(
+      find.text('Precisas de estar no recinto para responder.'),
+      findsOneWidget,
+    );
+    expect(store.confirmationRequest('c-porta-c')!.answer, isNull);
+  });
+
   testWidgets('P14 lists confirmed estimates', (tester) async {
     await _pump(tester, location: '/event/festival-margens/estimates');
 

@@ -52,7 +52,8 @@ public final class Report {
 
   /**
    * A report of {@code category} at {@code event}. A category that is not personal is accepted only
-   * from near the venue; the location is checked here and never kept.
+   * from near the venue; the location is rounded to an approximate one, checked here and never
+   * kept.
    *
    * @param location where the participant is; null when they did not share it, ignored for a
    *     personal category
@@ -80,7 +81,7 @@ public final class Report {
             "LOCATION_REQUIRED",
             "Share your location to report this: it only checks that you are at the event.");
       }
-      event.checkIsNear(location);
+      event.checkIsNear(location.approximate());
       nearVenue = true;
     }
     return new Report(

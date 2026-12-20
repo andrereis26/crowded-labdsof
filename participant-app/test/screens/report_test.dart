@@ -63,12 +63,13 @@ class _Reports implements ReportsApi {
 
 class _Locator implements DeviceLocation {
   LatLng? position = _venue;
+  int reads = 0;
 
   @override
-  Future<LatLng?> approximate() async => position;
-
-  @override
-  Future<LatLng?> precise() async => position;
+  Future<LatLng?> approximate() async {
+    reads++;
+    return position;
+  }
 }
 
 class _Photos implements PhotoPicker {
@@ -159,6 +160,24 @@ void main() {
     expect(find.text('Reporte enviado'), findsOneWidget);
     expect(find.textContaining('A pedir confirmação'), findsNothing);
     expect(store.lastReport!.title, 'Lotação');
+  });
+
+  testWidgets('reads the position once for each report', (tester) async {
+    await openReport(tester);
+    await tap(tester, find.text('Acessibilidade'));
+    await tap(tester, send);
+
+    expect(locator.reads, 1);
+    expect(reports.sent.single.location, _venue);
+
+    // The position is not kept: the next report reads it again.
+    await tap(tester, find.text('Voltar ao evento'));
+    await tester.tap(find.byType(AppReportButton));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Acessibilidade'));
+    await tap(tester, send);
+
+    expect(locator.reads, 2);
   });
 
   testWidgets("reports a queue at one of the event's points", (tester) async {
