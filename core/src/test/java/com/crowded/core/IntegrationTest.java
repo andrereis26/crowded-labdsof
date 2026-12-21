@@ -116,6 +116,8 @@ public abstract class IntegrationTest {
     registry.add("crowded.tickets.entry-code-key", () -> ENTRY_CODE_KEY);
     registry.add("crowded.ai.groq.url", () -> "http://localhost:" + FAKE_AI.getAddress().getPort());
     registry.add("crowded.ai.groq.api-key", () -> "test-key");
+    // A test lowers confidence itself: the schedule would change reports other tests read.
+    registry.add("crowded.confidence.decay-interval", () -> "PT24H");
     // The same number of retries as in production, without waiting 50 s for them.
     registry.add("spring.rabbitmq.listener.simple.retry.initial-interval", () -> "50ms");
     registry.add("spring.rabbitmq.listener.simple.retry.max-interval", () -> "200ms");
