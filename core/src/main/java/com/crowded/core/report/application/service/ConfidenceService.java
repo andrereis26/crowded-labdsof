@@ -46,11 +46,12 @@ public class ConfidenceService {
 
   /**
    * Works out {@code report}'s confidence again after an answer, stores it and announces the
-   * event's page, which shows the answers.
+   * event's page, which shows the answers. The report is locked first, so the answers of others
+   * committed meanwhile are counted too.
    */
   @Transactional
   public void answered(Report report, Event event) {
-    rescore(report, event);
+    rescore(reports.lockById(report.getId()).orElse(report), event);
     updates.announce(event.getId());
   }
 

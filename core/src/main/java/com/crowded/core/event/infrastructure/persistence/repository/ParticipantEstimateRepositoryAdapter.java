@@ -47,13 +47,12 @@ class ParticipantEstimateRepositoryAdapter implements ParticipantEstimateReposit
 
   private static ParticipantEstimate estimate(ResultSet rows) throws SQLException {
     String crowd = rows.getString("reported_crowd_level");
-    int wait = rows.getInt("reported_wait_minutes");
     OffsetDateTime lastConfirmed = rows.getObject("last_confirmed_at", OffsetDateTime.class);
     return new ParticipantEstimate(
         rows.getString("report_category_code"),
         crowd == null ? null : CrowdLevel.valueOf(crowd),
         rows.getString("reported_queue_point"),
-        rows.wasNull() ? null : wait,
+        rows.getObject("reported_wait_minutes", Integer.class),
         rows.getObject("reported_at", OffsetDateTime.class).toInstant(),
         rows.getInt("yes"),
         rows.getInt("no"),

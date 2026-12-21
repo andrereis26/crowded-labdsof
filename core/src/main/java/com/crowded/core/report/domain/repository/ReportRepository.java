@@ -22,6 +22,12 @@ public interface ReportRepository {
    */
   List<Report> lockReportedSince(Instant since);
 
+  /**
+   * The report, locked until the caller's transaction ends, so answers that arrive together are
+   * counted one after the other; empty when there is none.
+   */
+  Optional<Report> lockById(UUID id);
+
   /** Stores the confidence the report has now, in the caller's transaction. */
   void updateConfidence(Report report);
 

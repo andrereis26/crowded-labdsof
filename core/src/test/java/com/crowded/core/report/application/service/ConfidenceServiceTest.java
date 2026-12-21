@@ -79,6 +79,19 @@ class ConfidenceServiceTest {
   }
 
   @Test
+  void countsTheAnswersOnTheLockedReportSoAnswersThatArriveTogetherAreAllCounted() {
+    Report answered = report(ConfidenceLevel.LOW, NOW.minusSeconds(300));
+    Report locked = report(ConfidenceLevel.LOW, NOW.minusSeconds(300));
+    when(reports.lockById(answered.getId())).thenReturn(Optional.of(locked));
+    when(confirmations.tally(locked.getId())).thenReturn(new ConfirmationTally(6, 0, NOW));
+
+    service.answered(answered, event);
+
+    assertThat(locked.getConfidence().level()).isEqualTo(ConfidenceLevel.HIGH);
+    verify(reports).updateConfidence(locked);
+  }
+
+  @Test
   void lowersTheLevelOfReportsAsTimePassesAndAnnouncesOnlyThePagesThatChanged() {
     Report faded = report(ConfidenceLevel.HIGH, NOW.minusSeconds(3600));
     when(confirmations.tally(faded.getId()))

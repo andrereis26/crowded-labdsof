@@ -44,6 +44,11 @@ class ReportRepositoryAdapter implements ReportRepository {
   }
 
   @Override
+  public Optional<Report> lockById(UUID id) {
+    return reports.lockById(id).map(mapper::toDomain);
+  }
+
+  @Override
   public List<Report> lockConfident() {
     return reports.lockConfident().stream().map(mapper::toDomain).toList();
   }

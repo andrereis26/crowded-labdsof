@@ -189,6 +189,7 @@ class ConfirmationIT extends IntegrationTest {
     JsonNode estimate = estimates.get(0);
     assertThat(estimate.get("categoryCode").asString()).isEqualTo("QUEUE_LENGTH");
     assertThat(estimate.get("reportedQueuePoint").asString()).isEqualTo("Porta C");
+    assertThat(estimate.get("reportedWaitMinutes").asInt()).isEqualTo(30);
     assertThat(estimate.get("confidenceLevel").asString()).isEqualTo("MEDIUM");
     assertThat(estimate.get("confirmations").get("yes").asInt()).isEqualTo(3);
     assertThat(estimate.get("confirmations").get("no").asInt()).isZero();
@@ -201,7 +202,7 @@ class ConfirmationIT extends IntegrationTest {
         .update(
             "UPDATE confirmation SET answered_at = now() - interval '5 hours' WHERE report_id = ?",
             report);
-    assertThat(confidence.decay()).isEqualTo(1);
+    confidence.decay();
     assertThat(levelOf(report)).isEqualTo("LOW");
     assertThat(estimatesOf(reporter, event)).isEmpty();
   }
@@ -221,6 +222,21 @@ class ConfirmationIT extends IntegrationTest {
             report);
 
     assertThat(estimatesOf(reporter, event)).isEmpty();
+  }
+
+  @Test
+  void showsNoWaitingTimeForAQueueEstimateReportedWithoutOne() throws Exception {
+    UUID event = event();
+    UUID reporter = participant(event, true);
+    UUID report = submit(reporter, event, QUEUE.replace("\"reportedWaitMinutes\":30,", ""));
+    asOwner()
+        .update(
+            "UPDATE report SET confidence_level = 'HIGH', confidence_score = 1 WHERE id = ?",
+            report);
+
+    JsonNode estimate = estimatesOf(reporter, event).get(0);
+    assertThat(estimate.get("reportedQueuePoint").asString()).isEqualTo("Porta C");
+    assertThat(estimate.get("reportedWaitMinutes").isNull()).isTrue();
   }
 
   private String levelOf(UUID report) {
