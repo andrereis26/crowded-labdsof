@@ -205,7 +205,7 @@
   - The services connect as their own database users (`crowded_core`, ...), which
     cannot change the schema and write only their own tables (ADR 0012). A new table
     needs its writer in `database/migrations/R__grants.sql`.
-  - Stack: Java 25, the latest stable Spring Boot (4.1.2) and Maven (ADR 0006).
+  - Stack: Java 25, Spring Boot 4.1.4 and Maven (ADR 0006).
     Maven must run on JDK 25 (`JAVA_HOME`); the enforcer plugin stops the build
     otherwise, and google-java-format 1.36.1 needs JVM 21 or later. The services do
     not start without PostgreSQL, RabbitMQ and Redis (`deployment/` runs them).

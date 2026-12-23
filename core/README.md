@@ -33,7 +33,7 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 
 Same for `core/`, `jobs/` and `notifications/` ([ADR 0006](../docs/deliverables/adr/0006-technology-stack.md)):
 
-- Java 25 (JDK 25, LTS) and Spring Boot 4.1.2, the latest stable release when the project was created.
+- Java 25 (JDK 25, LTS) and Spring Boot 4.1.4.
 - Maven 3.10.0 through the committed wrapper (`./mvnw`, or `mvnw.cmd` on Windows). Maven must run on JDK 25: set `JAVA_HOME` to a JDK 25 installation, or the build stops with a message saying so.
 - groupId `com.crowded`, base package `com.crowded.core`.
 - Formatting: Spotless with google-java-format. Lint: the compiler with `-Xlint:all` and `failOnWarning`, so any warning fails the build.
