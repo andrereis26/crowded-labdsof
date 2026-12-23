@@ -882,23 +882,173 @@ describe('O8–O9 incidents and per-event confirmations', () => {
 })
 
 describe('O12 requests', () => {
-  it('previews and publishes an urgent request', async () => {
+  it('previews and publishes an urgent confirmation', async () => {
     const user = userEvent.setup()
-    await renderAt('/organization/requests')
+    const { events } = await renderAt('/organization/requests')
+    expect(
+      await screen.findByText('Ainda não publicaste pedidos neste evento.'),
+    ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('radio', { name: /Escolha múltipla/ }))
-    expect(screen.getByRole('option', { name: 'Várias respostas' })).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: /Confirmação/ }))
     await user.type(screen.getByLabelText('Pergunta'), 'Vais usar o autocarro especial das 23:30?')
+    await user.selectOptions(screen.getByLabelText('Respostas'), 'Sim / Não / Talvez')
     await user.click(screen.getByRole('switch', { name: 'Marcar como urgente' }))
     const preview = screen.getByRole('complementary', { name: 'Pré-visualização' })
     expect(within(preview).getByText('URGENTE')).toBeInTheDocument()
     expect(
       within(preview).getByText('Vais usar o autocarro especial das 23:30?'),
     ).toBeInTheDocument()
+    expect(within(preview).getByText('Talvez')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Publicar pedido' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Pedido publicado e notificação enviada.')
-    expect(screen.getByText(/Pedidos ativos: 3/)).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Pedido publicado e notificação enviada.',
+    )
+    expect(events.surveys[0]).toMatchObject({
+      eventId: 'festival-margens-2026',
+      type: 'confirmation',
+      text: 'Vais usar o autocarro especial das 23:30?',
+      options: ['Sim', 'Não', 'Talvez'],
+      urgent: true,
+      closesAt: undefined,
+    })
+    expect(screen.getByLabelText('Pergunta')).toHaveValue('')
+    expect(screen.getByText(/Pedidos ativos: 1/)).toBeInTheDocument()
+    const published = screen.getByRole('list', { name: 'Pedidos publicados' })
+    expect(within(published).getByText('Vais usar o autocarro especial das 23:30?')).toBeVisible()
+    expect(within(published).getByText('0 respostas')).toBeInTheDocument()
+  })
+
+  it('publishes a multiple choice request that closes later today', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/requests')
+
+    await user.click(screen.getByRole('radio', { name: /Escolha múltipla/ }))
+    await user.type(screen.getByLabelText('Pergunta'), 'Onde queres um novo bar?')
+    await user.type(screen.getByLabelText('Opção 1'), 'Junto ao palco')
+    await user.type(screen.getByLabelText('Opção 2'), 'Entrada Norte')
+    await user.click(screen.getByRole('button', { name: 'Adicionar opção' }))
+    await user.type(screen.getByLabelText('Opção 3'), 'Rio')
+    await user.click(screen.getByRole('button', { name: 'Remover a opção 3' }))
+    for (let n = 3; n <= 6; n++) {
+      await user.click(screen.getByRole('button', { name: 'Adicionar opção' }))
+    }
+    expect(screen.queryByRole('button', { name: 'Adicionar opção' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Prazo/), { target: { value: '23:30' } })
+
+    await user.click(screen.getByRole('button', { name: 'Publicar pedido' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Pedido publicado na página do evento.',
+    )
+    expect(events.surveys[0]).toMatchObject({
+      type: 'choice',
+      options: ['Junto ao palco', 'Entrada Norte'],
+      urgent: false,
+      closesAt: new Date(2026, 9, 17, 23, 30),
+    })
+    expect(screen.getByText(/Até às 23:30/)).toBeInTheDocument()
+  })
+
+  it('says what is missing before publishing, and where Core refuses it', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/requests')
+
+    await user.click(screen.getByRole('radio', { name: /Escolha múltipla/ }))
+    await user.type(screen.getByLabelText('Opção 1'), 'Só uma')
+    fireEvent.change(screen.getByLabelText(/Prazo/), { target: { value: '21:00' } })
+    await user.click(screen.getByRole('button', { name: 'Publicar pedido' }))
+    expect(screen.getByText('Escreve a pergunta.')).toBeInTheDocument()
+    expect(screen.getByText('Escreve pelo menos 2 opções.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Esta hora já passou. Escolhe uma hora mais tarde, ou nenhuma.'),
+    ).toBeInTheDocument()
+    expect(events.calls).not.toContain('publishSurvey')
+
+    await user.type(screen.getByLabelText('Pergunta'), 'Onde queres um novo bar?')
+    await user.type(screen.getByLabelText('Opção 2'), 'só uma')
+    await user.clear(screen.getByLabelText(/Prazo/))
+    events.refuse = 'SURVEY_OPTION_REPEATED'
+    await user.click(screen.getByRole('button', { name: 'Publicar pedido' }))
+    expect(await screen.findByText('Cada opção tem um texto diferente.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Opção 1')).toHaveValue('Só uma')
+
+    events.refuse = 'EVENT_CLOSED'
+    await user.click(screen.getByRole('button', { name: 'Publicar pedido' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este evento já foi cancelado ou terminou.',
+    )
+  })
+
+  it('shows the answers to each request without who gave them', async () => {
+    const events = fakeEventsApi()
+    const results = (responses: number, counts: number[], ideas: string[] = []) => ({
+      responses,
+      counts,
+      ideas,
+    })
+    events.surveys = [
+      {
+        eventId: 'festival-margens-2026',
+        id: 'bar',
+        type: 'choice',
+        text: 'Qual o melhor sítio para um novo bar?',
+        options: ['Junto ao palco', 'Junto à Entrada Norte'],
+        urgent: false,
+        publishedAt: new Date(2026, 9, 17, 22, 17),
+        open: true,
+        results: results(4, [1, 3]),
+      },
+      {
+        eventId: 'festival-margens-2026',
+        id: 'artista',
+        type: 'idea',
+        text: 'Que artista gostavas de ver?',
+        options: [],
+        urgent: true,
+        publishedAt: new Date(2026, 9, 17, 20, 0),
+        closesAt: new Date(2026, 9, 17, 21, 0),
+        open: false,
+        results: results(2, [], ['Capitão Fausto', 'Rosalía']),
+      },
+      {
+        eventId: 'festival-margens-2026',
+        id: 'vazio',
+        type: 'idea',
+        text: 'Que comida falta?',
+        options: [],
+        urgent: false,
+        publishedAt: new Date(2026, 9, 17, 22, 40),
+        open: true,
+        results: results(0, []),
+      },
+    ]
+    await renderAt('/organization/requests', events)
+
+    const published = await screen.findByRole('list', { name: 'Pedidos publicados' })
+    const bar = within(published).getByText('Qual o melhor sítio para um novo bar?').closest('li')!
+    expect(bar).toHaveTextContent('Aberto · publicado há 30 min')
+    expect(bar).toHaveTextContent('4 respostas')
+    expect(bar).toHaveTextContent('Junto ao palco1 · 25%')
+    expect(bar).toHaveTextContent('Junto à Entrada Norte3 · 75%')
+    const idea = within(published).getByText('Que artista gostavas de ver?').closest('li')!
+    expect(idea).toHaveTextContent('URGENTE')
+    expect(idea).toHaveTextContent('Terminado')
+    expect(within(idea).getByText('Rosalía')).toBeInTheDocument()
+    expect(within(published).getByText('Ainda sem ideias.')).toBeInTheDocument()
+    expect(screen.getByText('Pedidos ativos: 2 · Ideias recebidas: 2')).toBeInTheDocument()
+  })
+
+  it('offers to try again when the requests do not load', async () => {
+    const user = userEvent.setup()
+    const events = fakeEventsApi()
+    const surveys = events.api.surveys
+    events.api.surveys = () => Promise.reject(new EventsApiError('NETWORK'))
+    await renderAt('/organization/requests', events)
+
+    expect(await screen.findByText('Não foi possível carregar os pedidos.')).toBeInTheDocument()
+    events.api.surveys = surveys
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(
+      await screen.findByText('Ainda não publicaste pedidos neste evento.'),
+    ).toBeInTheDocument()
   })
 })

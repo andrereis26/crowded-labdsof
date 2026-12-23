@@ -123,8 +123,7 @@ class _EventPageData {
   List<ParticipantEstimate> get visibleEstimates =>
       isEventDay && !offline ? event.estimatesShownAt(now) : const [];
 
-  int get requestCount =>
-      store.yesNoRequestsFor(event.id).length + store.ideasFor(event.id).length;
+  int get requestCount => store.surveysFor(event.id).length;
 
   /// "Reportar": this event when it takes place today, otherwise the event
   /// in progress; disabled offline or with no event today.

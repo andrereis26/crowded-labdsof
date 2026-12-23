@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.crowded.notifications.notification.application.dto.NotifyParticipantsCommand;
 import com.crowded.notifications.notification.domain.exception.CauseNotFoundException;
-import com.crowded.notifications.notification.domain.exception.UnsupportedNotificationTypeException;
 import com.crowded.notifications.notification.domain.model.AlertType;
 import com.crowded.notifications.notification.domain.model.ChangeType;
 import com.crowded.notifications.notification.domain.model.Connection;
@@ -16,6 +15,7 @@ import com.crowded.notifications.notification.domain.model.Notification;
 import com.crowded.notifications.notification.domain.model.NotificationType;
 import com.crowded.notifications.notification.domain.model.OfficialChange;
 import com.crowded.notifications.notification.domain.model.OperationalAlert;
+import com.crowded.notifications.notification.domain.model.OrganizationSurvey;
 import com.crowded.notifications.notification.domain.model.PushDelivery;
 import com.crowded.notifications.notification.domain.model.PushDevice;
 import com.crowded.notifications.notification.domain.model.Recognition;
@@ -60,6 +60,8 @@ class ParticipantNotifierTest {
           EVENT,
           AlertType.ENTRANCE_CLOSURE,
           "Usem a Porta B, na Rua do Almada.");
+  private final OrganizationSurvey gateSurvey =
+      OrganizationSurvey.restore(UUID.randomUUID(), EVENT, " A Porta B continua fechada? ");
   private final WeatherWarning storm =
       WeatherWarning.restore(
           UUID.randomUUID(),
@@ -88,6 +90,7 @@ class ParticipantNotifierTest {
       new ParticipantNotifier(
           id -> Optional.ofNullable(Map.of(cancellation.getId(), cancellation).get(id)),
           id -> Optional.ofNullable(Map.of(closure.getId(), closure).get(id)),
+          id -> Optional.ofNullable(Map.of(gateSurvey.getId(), gateSurvey).get(id)),
           id -> Optional.ofNullable(Map.of(storm.getId(), storm).get(id)),
           id -> Optional.ofNullable(Map.of(queue.getId(), queue).get(id)),
           id -> Optional.ofNullable(Map.of(resolvedIncident.getId(), resolvedIncident).get(id)),
@@ -177,6 +180,49 @@ class ParticipantNotifierTest {
               assertThat(notification.getBody()).isEqualTo("Usem a Porta B, na Rua do Almada.");
             });
     assertThat(announced).hasSize(2);
+  }
+
+  @Test
+  void notifiesEveryConnectedParticipantWhoWantsOrganizationSurveysOfTheQuestion() {
+    int stored =
+        notifier.notify(
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.ORGANIZATION_SURVEY,
+                EVENT,
+                gateSurvey.getId(),
+                List.of()));
+
+    assertThat(stored).isEqualTo(2);
+    assertThat(notifications.stored)
+        .allSatisfy(
+            notification -> {
+              assertThat(notification.getType()).isEqualTo(NotificationType.ORGANIZATION_SURVEY);
+              assertThat(notification.getCauseId()).isEqualTo(gateSurvey.getId());
+              assertThat(notification.getTitle()).isEqualTo("Pedido urgente da organização");
+              assertThat(notification.getBody()).isEqualTo("A Porta B continua fechada?");
+            });
+  }
+
+  @Test
+  void failsWhenTheSurveyIsMissingOrAboutAnotherEvent() {
+    for (NotifyParticipantsCommand command :
+        List.of(
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.ORGANIZATION_SURVEY,
+                EVENT,
+                UUID.randomUUID(),
+                List.of()),
+            new NotifyParticipantsCommand(
+                UUID.randomUUID(),
+                NotificationType.ORGANIZATION_SURVEY,
+                UUID.randomUUID(),
+                gateSurvey.getId(),
+                List.of()))) {
+      assertThatThrownBy(() -> notifier.notify(command)).isInstanceOf(CauseNotFoundException.class);
+    }
+    assertThat(notifications.stored).isEmpty();
   }
 
   @Test
@@ -354,18 +400,6 @@ class ParticipantNotifierTest {
                         recognition.getId(),
                         List.of(ACCESS_CODE))))
         .isInstanceOf(CauseNotFoundException.class);
-  }
-
-  @Test
-  void refusesATypeItHasNoTextFor() {
-    NotifyParticipantsCommand command =
-        command(UUID.randomUUID(), NotificationType.ORGANIZATION_SURVEY, List.of());
-
-    assertThatThrownBy(() -> notifier.notify(command))
-        .isInstanceOf(UnsupportedNotificationTypeException.class)
-        .hasFieldOrPropertyWithValue("code", "UNSUPPORTED_NOTIFICATION_TYPE");
-    assertThat(notifications.stored).isEmpty();
-    assertThat(announced).isEmpty();
   }
 
   @Test

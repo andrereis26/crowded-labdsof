@@ -7,6 +7,7 @@ import {
   demoIncidents,
   slug,
   type OrgEvent,
+  type Survey,
 } from '../data/organizer'
 
 /** {@link EventsApi} in memory, seeded with the demo events, for the pages'
@@ -14,6 +15,7 @@ import {
 export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
   let stored = events
   let incidents = demoIncidents(new Date())
+  let surveys: (Survey & { eventId: string })[] = []
   const images = new Map<string, Blob>()
   const fake = {
     refuse: undefined as string | undefined,
@@ -26,6 +28,12 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
     },
     get incidents() {
       return incidents
+    },
+    get surveys() {
+      return surveys
+    },
+    set surveys(list) {
+      surveys = list
     },
   }
   const check = (call: string) => {
@@ -103,6 +111,23 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
         message: `Rascunho: ${brief}`,
         facts: { crowd: event?.crowd, queues: event?.queues ?? [], openIncidents: [] },
       }
+    },
+    async surveys(eventId) {
+      check('surveys')
+      return surveys.filter((s) => s.eventId === eventId)
+    },
+    async publishSurvey(eventId, survey) {
+      check('publishSurvey')
+      const published = {
+        ...survey,
+        eventId,
+        id: `pedido-${fake.calls.length}`,
+        publishedAt: new Date(),
+        open: true,
+        results: { responses: 0, counts: survey.options.map(() => 0), ideas: [] },
+      }
+      surveys = [published, ...surveys]
+      return published
     },
     imageUrl(event) {
       return `/api/events/${event.id}/image?v=${event.imageUpdatedAt ?? ''}`

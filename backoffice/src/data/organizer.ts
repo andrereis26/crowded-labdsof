@@ -810,8 +810,34 @@ export const requestTypes: Record<RequestType, { label: string; hint: string }> 
   idea: { label: 'Ideia', hint: 'Resposta livre' },
 }
 
-export const responseOptions: Record<RequestType, string[]> = {
-  confirmation: ['Sim / Não', 'Sim / Não / Talvez'],
-  choice: ['Uma resposta', 'Várias respostas'],
-  idea: [],
+/** The answers a confirmation offers, as the member picks them. */
+export const confirmationAnswers = ['Sim / Não', 'Sim / Não / Talvez']
+
+/** How many options a multiple choice request has, as Core accepts them. */
+export const MIN_OPTIONS = 2
+export const MAX_OPTIONS = 6
+
+/** A request the organization published on the event page, with the answers
+ * as Core counts them and never who gave them. */
+export interface Survey {
+  id: string
+  type: RequestType
+  text: string
+  /** The answers offered; empty for an idea. */
+  options: string[]
+  urgent: boolean
+  publishedAt: Date
+  /** Absent while it stays open. */
+  closesAt?: Date
+  open: boolean
+  results: {
+    responses: number
+    /** How many chose each option, in the options' order. */
+    counts: number[]
+    /** The ideas written, the newest first. */
+    ideas: string[]
+  }
 }
+
+/** A request the member is about to publish. */
+export type NewSurvey = Pick<Survey, 'type' | 'text' | 'options' | 'urgent' | 'closesAt'>

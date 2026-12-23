@@ -311,22 +311,33 @@ class DemoData {
     mercadoOutono.id: _ago(const Duration(days: 5)),
   };
 
-  /// Yes/no requests of the organization (P17). The notification center
-  /// lists the participant's real notifications from Notifications.
-  List<AppNotification> get yesNoRequests => [
-    AppNotification(
-      id: 'n-request',
-      kind: NotificationKind.request,
+  /// The organization's requests on the demo events (P17); Core's events
+  /// load their own.
+  List<Survey> get surveys => [
+    Survey(
+      id: 'p-autocarro',
       eventId: festivalMargens.id,
-      eventName: festivalMargens.name,
-      typeLabel: 'Pedido urgente',
-      title: 'Vais usar o autocarro especial das 23:30?',
-      body: 'Responde até às 21h.',
-      source: 'Organização Margens',
-      receivedAt: _ago(const Duration(hours: 1)),
-      route: '/event/${festivalMargens.id}/requests',
+      type: SurveyType.confirmation,
+      text: 'Vais usar o autocarro especial das 23:30?',
+      options: const ['Sim', 'Não'],
       urgent: true,
-      responses: 412,
+      publishedAt: _ago(const Duration(hours: 1)),
+      closesAt: now.add(const Duration(hours: 1)),
+    ),
+    Survey(
+      id: 'p-bar',
+      eventId: festivalMargens.id,
+      type: SurveyType.choice,
+      text: 'Qual o melhor sítio para um novo bar?',
+      options: const ['Junto ao palco', 'Junto à Entrada Norte'],
+      publishedAt: _ago(const Duration(hours: 3)),
+    ),
+    Survey(
+      id: 'i-proxima-edicao',
+      eventId: festivalMargens.id,
+      type: SurveyType.idea,
+      text: 'O que melhorarias na próxima edição?',
+      publishedAt: _ago(const Duration(days: 2)),
     ),
   ];
 
@@ -354,16 +365,6 @@ class DemoData {
       resolution: 'Água reposta no bar principal',
       alertReach: 1240,
       alertMessage: 'Água disponível de novo no bar principal',
-    ),
-  ];
-
-  List<IdeaPrompt> get ideaPrompts => [
-    IdeaPrompt(
-      id: 'i-proxima-edicao',
-      eventId: festivalMargens.id,
-      question: 'O que melhorarias na próxima edição?',
-      sentAt: _ago(const Duration(days: 2)),
-      ideasShared: 23,
     ),
   ];
 

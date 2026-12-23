@@ -2,7 +2,6 @@ package com.crowded.notifications.notification.application.service;
 
 import com.crowded.notifications.notification.application.dto.NotifyParticipantsCommand;
 import com.crowded.notifications.notification.domain.exception.CauseNotFoundException;
-import com.crowded.notifications.notification.domain.exception.UnsupportedNotificationTypeException;
 import com.crowded.notifications.notification.domain.model.Notification;
 import com.crowded.notifications.notification.domain.model.NotificationText;
 import com.crowded.notifications.notification.domain.model.OfficialChange;
@@ -14,6 +13,7 @@ import com.crowded.notifications.notification.domain.repository.NotificationAnno
 import com.crowded.notifications.notification.domain.repository.NotificationRepository;
 import com.crowded.notifications.notification.domain.repository.OfficialChangeRepository;
 import com.crowded.notifications.notification.domain.repository.OperationalAlertRepository;
+import com.crowded.notifications.notification.domain.repository.OrganizationSurveyRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeliveryRepository;
 import com.crowded.notifications.notification.domain.repository.PushDeviceRepository;
 import com.crowded.notifications.notification.domain.repository.RecognitionRepository;
@@ -31,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Notifies the participants connected to an event of an official change, an operational alert, an
- * IPMA weather warning or a report to confirm, the reporters of an incident of its new status, and
- * a reporter that their report was marked as helpful, once per participant however often the
- * request arrives.
+ * urgent organization survey, an IPMA weather warning or a report to confirm, the reporters of an
+ * incident of its new status, and a reporter that their report was marked as helpful, once per
+ * participant however often the request arrives.
  */
 @Service
 public class ParticipantNotifier {
@@ -42,6 +42,7 @@ public class ParticipantNotifier {
 
   private final OfficialChangeRepository changes;
   private final OperationalAlertRepository alerts;
+  private final OrganizationSurveyRepository surveys;
   private final WeatherWarningRepository warnings;
   private final ReportToConfirmRepository reports;
   private final IncidentRepository incidents;
@@ -56,6 +57,7 @@ public class ParticipantNotifier {
   ParticipantNotifier(
       OfficialChangeRepository changes,
       OperationalAlertRepository alerts,
+      OrganizationSurveyRepository surveys,
       WeatherWarningRepository warnings,
       ReportToConfirmRepository reports,
       IncidentRepository incidents,
@@ -68,6 +70,7 @@ public class ParticipantNotifier {
       Clock clock) {
     this.changes = changes;
     this.alerts = alerts;
+    this.surveys = surveys;
     this.warnings = warnings;
     this.reports = reports;
     this.incidents = incidents;
@@ -87,11 +90,8 @@ public class ParticipantNotifier {
    * shows no second banner.
    *
    * @return how many notifications were stored; none for a request already processed
-   * @throws UnsupportedNotificationTypeException for a type other than an official change, an
-   *     operational alert, a weather warning, a confirmation request, an incident status or a
-   *     recognition
-   * @throws CauseNotFoundException when the event has no such change, alert, warning, report,
-   *     incident or recognition
+   * @throws CauseNotFoundException when the event has no such change, alert, survey, warning,
+   *     report, incident or recognition
    */
   @Transactional
   public int notify(NotifyParticipantsCommand command) {
@@ -132,8 +132,8 @@ public class ParticipantNotifier {
   }
 
   /**
-   * What each recipient reads, from the change, alert, warning, report, incident or recognition
-   * behind it.
+   * What each recipient reads, from the change, alert, survey, warning, report, incident or
+   * recognition behind it.
    */
   private Function<Recipient, NotificationText> textOf(NotifyParticipantsCommand command) {
     return switch (command.type()) {
@@ -153,6 +153,15 @@ public class ParticipantNotifier {
                 .orElseThrow(() -> notFound(command))
                 .describe();
         yield recipient -> alert;
+      }
+      case ORGANIZATION_SURVEY -> {
+        NotificationText survey =
+            surveys
+                .findById(command.causeId())
+                .filter(found -> found.isOf(command.eventId()))
+                .orElseThrow(() -> notFound(command))
+                .describe();
+        yield recipient -> survey;
       }
       case WEATHER_WARNING -> {
         NotificationText warning =
@@ -190,7 +199,6 @@ public class ParticipantNotifier {
                 .describe();
         yield recipient -> recognition;
       }
-      default -> throw new UnsupportedNotificationTypeException(command.type());
     };
   }
 

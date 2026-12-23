@@ -258,6 +258,13 @@ class _FakeEventsApi implements EventsApi {
   String? failWith;
   int pages = 0;
 
+  /// Core's requests of the event, as it sends them.
+  List<Map<String, Object?>> surveyJson = [];
+
+  /// The answers sent, by request; [refuseAnswer] makes the next one fail.
+  final Map<String, String> answers = {};
+  String? refuseAnswer;
+
   /// While set, [page] answers only once it completes.
   Completer<void>? gate;
 
@@ -299,6 +306,20 @@ class _FakeEventsApi implements EventsApi {
     final bytes = imageBytes;
     if (bytes == null) throw const EventsException('EVENT_IMAGE_NOT_FOUND');
     return bytes;
+  }
+
+  @override
+  Future<List<Survey>> surveys(String eventId) async {
+    if (failWith != null) throw EventsException(failWith!);
+    return [for (final json in surveyJson) surveyFromJson(json, eventId)!];
+  }
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async {
+    final refusal = refuseAnswer;
+    refuseAnswer = null;
+    if (refusal != null) throw EventsException(refusal);
+    return answers[surveyId] = answer.trim();
   }
 
   /// Like Core, sends the page as soon as the stream opens.
@@ -712,6 +733,75 @@ void main() {
         findsNothing,
       );
       expect(events.images, 0);
+    });
+
+    testWidgets('P17 answers the requests of the organization in Core', (
+      tester,
+    ) async {
+      Map<String, Object?> survey(
+        String n,
+        String type,
+        String text, {
+        List<String> options = const [],
+        bool urgent = false,
+        bool open = true,
+        String? myAnswer,
+      }) => {
+        'id': 'a0000000-0000-4000-8000-00000000009$n',
+        'type': type,
+        'text': text,
+        'options': options,
+        'urgent': urgent,
+        'publishedAt': '2026-11-13T20:00:00Z',
+        'closesAt': open ? null : '2026-11-13T21:00:00Z',
+        'open': open,
+        'myAnswer': myAnswer,
+        'results': null,
+      };
+      final events = _FakeEventsApi()
+        ..surveyJson = [
+          survey(
+            '1',
+            'CHOICE',
+            'Qual o melhor sítio para um novo bar?',
+            options: ['Junto ao palco', 'Junto à Entrada Norte'],
+            urgent: true,
+          ),
+          survey('2', 'IDEA', 'Que artista gostavas de ver?', open: false),
+          survey(
+            '3',
+            'CONFIRMATION',
+            'Vais usar o autocarro?',
+            options: ['Sim', 'Não', 'Talvez'],
+            myAnswer: 'Talvez',
+          ),
+        ];
+      await _pump(tester, location: page, events: events);
+      await tester.ensureVisible(find.text('3 pedidos'));
+      await tester.tap(find.text('3 pedidos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 pedidos da organização · 1 urgente'), findsOneWidget);
+      expect(find.text('Pedido terminado'), findsOneWidget);
+      expect(find.text('Respondeste: Talvez'), findsOneWidget);
+      expect(find.text('Ribeira Live'), findsNWidgets(3));
+
+      final respond = find.widgetWithText(AppButton, 'Responder');
+      events.refuseAnswer = 'SURVEY_CLOSED';
+      await tester.tap(find.text('Junto ao palco'));
+      await tester.pumpAndSettle();
+      await tester.tap(respond);
+      await tester.pumpAndSettle();
+      expect(find.text('Este pedido já terminou.'), findsOneWidget);
+      expect(events.answers, isEmpty);
+
+      await tester.tap(respond);
+      await tester.pumpAndSettle();
+      expect(events.answers, {
+        'a0000000-0000-4000-8000-000000000091': 'Junto ao palco',
+      });
+      expect(find.text('Respondeste: Junto ao palco'), findsOneWidget);
+      expect(find.text('3 pedidos da organização'), findsOneWidget);
     });
 
     testWidgets('says when no change has been recorded', (tester) async {
@@ -1997,16 +2087,27 @@ void main() {
     expect(find.text('Alerta enviado a 1 240 pessoas'), findsOneWidget);
   });
 
-  testWidgets('P17 answers a request and shares an idea', (tester) async {
+  testWidgets('P17 answers the demo requests on the device', (tester) async {
     final store = await _pump(
       tester,
       location: '/event/festival-margens/requests',
     );
-    expect(find.text('2 pedidos da organização · 1 urgente'), findsOneWidget);
+    expect(find.text('3 pedidos da organização · 1 urgente'), findsOneWidget);
+    expect(find.textContaining('Responde até às'), findsOneWidget);
 
     await tester.tap(find.text('Sim'));
     await tester.pumpAndSettle();
     expect(find.text('Respondeste: Sim'), findsOneWidget);
+    expect(find.text('3 pedidos da organização'), findsOneWidget);
+
+    final respond = find.widgetWithText(AppButton, 'Responder');
+    await tester.ensureVisible(respond);
+    expect(tester.widget<AppButton>(respond).onPressed, isNull);
+    await tester.tap(find.text('Junto à Entrada Norte'));
+    await tester.pumpAndSettle();
+    await tester.tap(respond);
+    await tester.pumpAndSettle();
+    expect(find.text('Respondeste: Junto à Entrada Norte'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Mais casas de banho');
     await tester.pumpAndSettle();
@@ -2014,8 +2115,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Partilhar ideia'));
     await tester.pumpAndSettle();
-    expect(store.ideasFor('festival-margens').single.ideasShared, 24);
     expect(find.text('Partilhaste a tua ideia. Obrigado!'), findsOneWidget);
+    expect(store.surveysFor('festival-margens').map((s) => s.myAnswer), [
+      'Sim',
+      'Junto à Entrada Norte',
+      'Mais casas de banho',
+    ]);
   });
 
   testWidgets('P18 shows the venue and says live data is unavailable for an '

@@ -608,11 +608,8 @@ class AppNotification {
     required this.title,
     required this.receivedAt,
     this.body,
-    this.source,
     this.changeId,
     this.route,
-    this.urgent = false,
-    this.responses,
     this.read = false,
   });
 
@@ -626,25 +623,16 @@ class AppNotification {
   final String typeLabel;
   final String title;
   final String? body;
-
-  /// "Organização Margens", "Fonte: IPMA". Shown on request cards (P17), not
-  /// in the notification centre.
-  final String? source;
   final DateTime receivedAt;
   final String? changeId;
 
   /// Screen opened on tap, when it is not the event page or a change.
   final String? route;
 
-  /// Urgent requests are highlighted in P17.
-  final bool urgent;
-
-  /// How many people answered a request so far.
-  final int? responses;
   bool read;
 
-  /// Answer to a request ("Sim" / "Não"), once given.
-  bool? answer;
+  /// Only urgent requests of the organization are notified.
+  bool get urgent => kind == NotificationKind.request;
 
   /// Where opening it goes: its screen, the official change, or the event.
   String get target =>
@@ -936,22 +924,62 @@ class Recognition {
       resolvedAfter != null || (alertReach != null && alertReach! > 0);
 }
 
-/// Open question from the organizer (P17).
-class IdeaPrompt {
-  IdeaPrompt({
+enum SurveyType {
+  confirmation('Confirmação'),
+  choice('Escolha múltipla'),
+  idea('Ideia');
+
+  const SurveyType(this.label);
+
+  final String label;
+}
+
+/// A request of the organization on the event page (P17), with the
+/// participant's own answer and never the others'.
+class Survey {
+  const Survey({
     required this.id,
     required this.eventId,
-    required this.question,
-    required this.sentAt,
-    required this.ideasShared,
+    required this.type,
+    required this.text,
+    this.options = const [],
+    this.urgent = false,
+    required this.publishedAt,
+    this.closesAt,
+    this.open = true,
+    this.myAnswer,
   });
 
   final String id;
   final String eventId;
-  final String question;
-  final DateTime sentAt;
-  int ideasShared;
-  bool shared = false;
+  final SurveyType type;
+  final String text;
+
+  /// The answers offered, in the organization's order; empty for an idea.
+  final List<String> options;
+  final bool urgent;
+  final DateTime publishedAt;
+
+  /// When it stops taking answers; null while it stays open.
+  final DateTime? closesAt;
+  final bool open;
+
+  /// The option the participant chose, or their idea; null before they
+  /// answer.
+  final String? myAnswer;
+
+  Survey answered(String answer) => Survey(
+    id: id,
+    eventId: eventId,
+    type: type,
+    text: text,
+    options: options,
+    urgent: urgent,
+    publishedAt: publishedAt,
+    closesAt: closesAt,
+    open: open,
+    myAnswer: answer,
+  );
 }
 
 enum ContributionKind {

@@ -1,6 +1,5 @@
 package com.crowded.notifications.notification.infrastructure.messaging;
 
-import com.crowded.notifications.notification.domain.exception.UnsupportedNotificationTypeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Binding;
@@ -94,11 +93,10 @@ class MessagingConfiguration {
     return settings -> settings.setExceptionPredicate(MessagingConfiguration::isRetryable);
   }
 
-  /** Whether retrying can help: not for invalid JSON or a type not supported yet. */
+  /** Whether retrying can help: not for invalid JSON or an unknown type. */
   static boolean isRetryable(Throwable failure) {
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-      if (cause instanceof MessageConversionException
-          || cause instanceof UnsupportedNotificationTypeException) {
+      if (cause instanceof MessageConversionException) {
         return false;
       }
     }
