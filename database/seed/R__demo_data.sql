@@ -288,9 +288,9 @@ INSERT INTO event_survey (id, event_id, type, text, urgent, published_at, closes
    'Qual o melhor sítio para um novo bar?', false, now() - interval '40 minutes', now() + interval '2 hours')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO survey_option (id, event_survey_id, label) VALUES
-  ('a0000000-0000-4000-8000-000000000092', 'a0000000-0000-4000-8000-000000000091', 'Junto ao palco'),
-  ('a0000000-0000-4000-8000-000000000093', 'a0000000-0000-4000-8000-000000000091', 'Junto à Entrada Norte')
+INSERT INTO survey_option (id, event_survey_id, label, position) VALUES
+  ('a0000000-0000-4000-8000-000000000092', 'a0000000-0000-4000-8000-000000000091', 'Junto ao palco', 0),
+  ('a0000000-0000-4000-8000-000000000093', 'a0000000-0000-4000-8000-000000000091', 'Junto à Entrada Norte', 1)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO survey_response (id, event_survey_id, user_id, answer, responded_at) VALUES

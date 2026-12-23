@@ -46,6 +46,14 @@ abstract interface class EventsApi {
   /// `GET /events/{eventId}/image`: the event's image, fetched in the session,
   /// which an image widget cannot send on Android and iOS.
   Future<Uint8List> image(String eventId);
+
+  /// `GET /events/{eventId}/surveys`: the organization's requests, newest
+  /// first, with the participant's own answers.
+  Future<List<Survey>> surveys(String eventId);
+
+  /// `PUT /surveys/{surveyId}/response`: answers a request, or changes the
+  /// answer; returns the answer as Core saved it.
+  Future<String> answerSurvey(String surveyId, String answer);
 }
 
 /// What `GET /events/{eventId}` says about an event.
@@ -175,7 +183,7 @@ class HttpEventsApi implements EventsApi {
 
   @override
   Future<EventPage> page(String eventId) async {
-    final body = await _get('events/${Uri.encodeComponent(eventId)}');
+    final body = await _call('events/${Uri.encodeComponent(eventId)}');
     final page = body is Map<String, dynamic> ? eventPageFromJson(body) : null;
     if (page == null) throw const EventsException('INVALID_RESPONSE');
     return page;
@@ -183,7 +191,7 @@ class HttpEventsApi implements EventsApi {
 
   @override
   Future<List<CoreChange>> changes(String eventId) async {
-    final body = await _get('events/${Uri.encodeComponent(eventId)}/changes');
+    final body = await _call('events/${Uri.encodeComponent(eventId)}/changes');
     if (body is! List) throw const EventsException('INVALID_RESPONSE');
     return [
       for (final item in body.whereType<Map<String, dynamic>>())
@@ -210,6 +218,28 @@ class HttpEventsApi implements EventsApi {
     } finally {
       client.close();
     }
+  }
+
+  @override
+  Future<List<Survey>> surveys(String eventId) async {
+    final body = await _call('events/${Uri.encodeComponent(eventId)}/surveys');
+    if (body is! List) throw const EventsException('INVALID_RESPONSE');
+    return [
+      for (final item in body.whereType<Map<String, dynamic>>())
+        ?surveyFromJson(item, eventId),
+    ];
+  }
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async {
+    final body = await _call(
+      'surveys/${Uri.encodeComponent(surveyId)}/response',
+      method: 'PUT',
+      json: {'answer': answer},
+    );
+    final saved = body is Map<String, dynamic> ? body['answer'] : null;
+    if (saved is! String) throw const EventsException('INVALID_RESPONSE');
+    return saved;
   }
 
   @override
@@ -268,13 +298,21 @@ class HttpEventsApi implements EventsApi {
     }
   }
 
-  Future<Object?> _get(String path) async {
+  /// Calls Core and reads its JSON answer; [json] is sent as the body.
+  Future<Object?> _call(
+    String path, {
+    String method = 'GET',
+    Map<String, Object?>? json,
+  }) async {
     final client = _client();
     try {
-      final response = await _send(
-        client,
-        http.Request('GET', _base.resolve(path)),
-      );
+      final request = http.Request(method, _base.resolve(path));
+      if (json != null) {
+        request
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(json);
+      }
+      final response = await _send(client, request);
       final String text;
       try {
         text = await response.stream.bytesToString();
@@ -664,6 +702,36 @@ EventStatus eventStatusFromCore(Object? status) => switch (status) {
   'RELOCATED' => EventStatus.relocated,
   _ => EventStatus.scheduled,
 };
+
+/// A request of the organization as Core sends it, or null when it lacks
+/// what the screen needs.
+Survey? surveyFromJson(Map<String, dynamic> json, String eventId) {
+  final id = json['id'];
+  final text = _text(json['text']);
+  final publishedAt = _instant(json['publishedAt']);
+  final type = switch (json['type']) {
+    'CONFIRMATION' => SurveyType.confirmation,
+    'CHOICE' => SurveyType.choice,
+    'IDEA' => SurveyType.idea,
+    _ => null,
+  };
+  if (id is! String || text == null || publishedAt == null || type == null) {
+    return null;
+  }
+  final options = json['options'];
+  return Survey(
+    id: id,
+    eventId: eventId,
+    type: type,
+    text: text,
+    options: options is List ? options.whereType<String>().toList() : const [],
+    urgent: json['urgent'] == true,
+    publishedAt: publishedAt,
+    closesAt: _instant(json['closesAt']),
+    open: json['open'] != false,
+    myAnswer: stringFromJson(json['myAnswer']),
+  );
+}
 
 DateTime? _instant(Object? value) =>
     value is String ? DateTime.tryParse(value)?.toLocal() : null;

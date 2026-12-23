@@ -75,7 +75,9 @@ class AppStore extends ChangeNotifier {
     _tickets = connectionsApi == null ? demo.tickets : [];
     _public = connectionsApi == null ? demo.publicIds : {};
     _left = demo.leftEvents;
-    _requests = demo.yesNoRequests;
+    for (final survey in demo.surveys) {
+      (_surveys[survey.eventId] ??= []).add(survey);
+    }
     _settings = connectionsApi == null
         ? NotificationSettings(
             perEvent: {
@@ -88,7 +90,6 @@ class AppStore extends ChangeNotifier {
         : NotificationSettings();
     _confirmations = demo.confirmationRequests;
     _recognitions = demo.recognitions;
-    _ideas = demo.ideaPrompts;
     _contributions = demo.contributions;
     if (_session != null) _startNotifications();
   }
@@ -157,11 +158,12 @@ class AppStore extends ChangeNotifier {
   late List<Ticket> _tickets;
   late Set<String> _public;
   late Map<String, DateTime> _left;
-  late List<AppNotification> _requests;
   late NotificationSettings _settings;
   late List<ConfirmationRequest> _confirmations;
   late List<Recognition> _recognitions;
-  late List<IdeaPrompt> _ideas;
+
+  /// The organization's requests by event, newest first (P17).
+  final Map<String, List<Survey>> _surveys = {};
   late List<Contribution> _contributions;
 
   /// The signed-in participant, as the entry code's holder (P19).
@@ -362,7 +364,7 @@ class AppStore extends ChangeNotifier {
     _left = {};
     _stopNotifications();
     _forgetCoreEvents();
-    _requests = [];
+    _surveys.clear();
     _confirmations = [];
     _recognitions = [];
     _contributions = [];
@@ -621,8 +623,9 @@ class AppStore extends ChangeNotifier {
   DateTime? savedAtFor(String eventId) =>
       offline ? savedAt : _syncs[eventId]?.syncedAt;
 
-  /// Loads [eventId]'s page and history from Core, unless it is a demo
-  /// event or a load is already on its way.
+  /// Loads [eventId]'s page, history and requests from Core, unless it is a
+  /// demo event or a load is already on its way. Requests that fail to load
+  /// keep the ones shown, without failing the page.
   Future<void> refreshEvent(String eventId) async {
     final session = _session;
     final previous = _syncs[eventId];
@@ -638,11 +641,16 @@ class AppStore extends ChangeNotifier {
       failure: previous?.failure,
     );
     notifyListeners();
+    final surveys = _eventsApi
+        .surveys(eventId)
+        .then<List<Survey>?>((found) => found, onError: (Object _) => null);
     try {
       final page = await _eventsApi.page(eventId);
       final history = await _eventsApi.changes(eventId);
+      final found = await surveys;
       if (!identical(_session, session)) return;
       _keep(eventId, page, history);
+      if (found != null) _surveys[eventId] = found;
     } on EventsException catch (e) {
       if (!identical(_session, session)) return;
       _failed(eventId, e.code, noLongerVisible: e.noLongerVisible);
@@ -779,6 +787,7 @@ class AppStore extends ChangeNotifier {
     }
     _follows.clear();
     _fromCore.clear();
+    _surveys.removeWhere((eventId, _) => _coreId.hasMatch(eventId));
     _transport.clear();
     directionsLocationAllowed = false;
     _connected.clear();
@@ -1157,6 +1166,7 @@ class AppStore extends ChangeNotifier {
     _follows[eventId]?.close();
     _fromCore.remove(eventId);
     _histories.remove(eventId);
+    _surveys.remove(eventId);
     _connected.remove(eventId);
     _connectionIds.remove(eventId);
     _coreOrder.remove(eventId);
@@ -1417,14 +1427,6 @@ class AppStore extends ChangeNotifier {
         .markRead(notification.id)
         .catchError((Object _) {})
         .whenComplete(() => _readPending.remove(notification.id));
-  }
-
-  /// Answers a yes/no request of the organization (P17).
-  void answerRequest(AppNotification notification, bool answer) {
-    notification
-      ..answer = answer
-      ..read = true;
-    notifyListeners();
   }
 
   @override
@@ -1753,18 +1755,22 @@ class AppStore extends ChangeNotifier {
 
   // Organizer requests (P17).
 
-  /// Yes/no requests sent to the participants of [eventId].
-  List<AppNotification> yesNoRequestsFor(String eventId) =>
-      _requests.where((n) => n.eventId == eventId).toList();
+  /// The organization's requests to the participants of [eventId], newest
+  /// first.
+  List<Survey> surveysFor(String eventId) => _surveys[eventId] ?? const [];
 
-  List<IdeaPrompt> ideasFor(String eventId) =>
-      _ideas.where((i) => i.eventId == eventId).toList();
-
-  void shareIdea(IdeaPrompt prompt, String idea) {
-    if (idea.trim().isEmpty) return;
-    prompt
-      ..shared = true
-      ..ideasShared += 1;
+  /// Answers [survey] with an option or an idea: in Core for its events, on
+  /// the device for a demo one. Throws an [EventsException] when Core
+  /// refuses it.
+  Future<void> answerSurvey(Survey survey, String answer) async {
+    final saved = _coreId.hasMatch(survey.id)
+        ? await _eventsApi.answerSurvey(survey.id, answer)
+        : answer.trim();
+    final list = _surveys[survey.eventId];
+    if (list == null) return;
+    _surveys[survey.eventId] = [
+      for (final s in list) s.id == survey.id ? s.answered(saved) : s,
+    ];
     notifyListeners();
   }
 

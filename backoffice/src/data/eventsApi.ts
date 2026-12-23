@@ -12,10 +12,13 @@ import {
   type Incident,
   type IncidentCategory,
   type IncidentStatus,
+  type NewSurvey,
   type OrgEvent,
   type PublishedCrowd,
   type PublishedQueue,
+  type RequestType,
   type SentAlert,
+  type Survey,
 } from './organizer'
 
 /** A waiting time to publish at one of the event's queue points. */
@@ -51,6 +54,11 @@ export interface EventsApi {
    * current crowd level, queues and open incidents. Core stores and sends
    * nothing; it refuses with `AI_UNAVAILABLE` when the AI cannot help. */
   draftAlert(eventId: string, brief: string): Promise<AlertDraft>
+  /** The event's requests to participants, the newest first, with their answers. */
+  surveys(eventId: string): Promise<Survey[]>
+  /** Publishes a request on the event page; Core notifies the connected
+   * participants who want requests only when it is urgent. */
+  publishSurvey(eventId: string, survey: NewSurvey): Promise<Survey>
   /** Where an image tag loads the event's image: the browser sends the
    * session cookie (ADR 0021), and each upload gets its own address, so a
    * replaced image is never shown from the cache. */
@@ -411,6 +419,32 @@ export function toChangeBody(e: OrgEvent, change: EventChange) {
   }
 }
 
+interface SurveyJson {
+  id: string
+  type: 'CONFIRMATION' | 'CHOICE' | 'IDEA'
+  text: string
+  options: string[]
+  urgent: boolean
+  publishedAt: string
+  closesAt: string | null
+  open: boolean
+  results: Survey['results'] | null
+}
+
+function surveyOf(json: SurveyJson): Survey {
+  return {
+    id: json.id,
+    type: json.type.toLowerCase() as RequestType,
+    text: json.text,
+    options: json.options,
+    urgent: json.urgent,
+    publishedAt: new Date(json.publishedAt),
+    closesAt: json.closesAt ? new Date(json.closesAt) : undefined,
+    open: json.open,
+    results: json.results ?? { responses: 0, counts: json.options.map(() => 0), ideas: [] },
+  }
+}
+
 type IncidentStatusJson = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
 
 interface IncidentJson {
@@ -580,6 +614,19 @@ export function httpEventsApi(
         },
       }
     },
+    async surveys(eventId) {
+      return (await call<SurveyJson[]>('GET', `/events/${eventId}/surveys`)).map(surveyOf)
+    },
+    async publishSurvey(eventId, survey) {
+      const json = await call<SurveyJson>('POST', `/events/${eventId}/surveys`, {
+        type: survey.type.toUpperCase(),
+        text: survey.text,
+        options: survey.options,
+        urgent: survey.urgent,
+        closesAt: survey.closesAt?.toISOString() ?? null,
+      })
+      return surveyOf(json)
+    },
     imageUrl(event) {
       const version = event.imageUpdatedAt ? `?v=${encodeURIComponent(event.imageUpdatedAt)}` : ''
       return `${base}/events/${event.id}/image${version}`
@@ -679,6 +726,20 @@ export function eventErrorMessage(code: string): string {
       return 'Este reporte já não existe. Recarrega a página.'
     case 'INCIDENT_NOT_FOUND':
       return 'Este incidente já não existe. Recarrega a página.'
+    case 'SURVEY_TEXT_REQUIRED':
+      return 'Escreve a pergunta.'
+    case 'SURVEY_TEXT_TOO_LONG':
+      return 'Escreve a pergunta em 300 caracteres, no máximo.'
+    case 'SURVEY_OPTIONS_REQUIRED':
+      return 'Escreve pelo menos 2 opções.'
+    case 'SURVEY_OPTIONS_TOO_MANY':
+      return 'Escreve 6 opções, no máximo.'
+    case 'SURVEY_OPTION_INVALID':
+      return 'Escreve cada opção em 80 caracteres, no máximo.'
+    case 'SURVEY_OPTION_REPEATED':
+      return 'Cada opção tem um texto diferente.'
+    case 'SURVEY_CLOSES_IN_PAST':
+      return 'Esta hora já passou. Escolhe uma hora mais tarde, ou nenhuma.'
     case 'AI_UNAVAILABLE':
       return 'A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição.'
     case 'RATE_LIMITED':

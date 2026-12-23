@@ -7,6 +7,7 @@ import 'package:crowded/data/app_store.dart';
 import 'package:crowded/data/auth_api.dart';
 import 'package:crowded/data/connections_api.dart';
 import 'package:crowded/data/events_api.dart';
+import 'package:crowded/data/models.dart' show Survey;
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/screens/import/access_code_screen.dart';
 import 'package:flutter/material.dart';
@@ -254,6 +255,12 @@ class _QuietNotificationsApi implements NotificationsApi {
 
 /// Core's page of the event the code connects to.
 class _OneEventApi implements EventsApi {
+  @override
+  Future<List<Survey>> surveys(String eventId) async => const [];
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async => answer;
+
   EventPage _page() => eventPageFromJson({
     'id': _event,
     'name': 'Arraial',

@@ -314,6 +314,29 @@ public final class Event {
   }
 
   /**
+   * Publishes a survey on this event's page for the participants connected to it now. The event
+   * itself does not change.
+   *
+   * @param options what participants choose from; none for a call for ideas
+   * @param closesAt when it stops taking answers; null to keep it open
+   * @throws RuleViolationException when the survey is invalid
+   * @throws ConflictException when the event is cancelled or ended
+   */
+  public EventSurvey publishSurvey(
+      SurveyType type,
+      String text,
+      List<String> options,
+      boolean urgent,
+      Instant closesAt,
+      Instant now) {
+    EventSurvey survey = EventSurvey.publish(id, type, text, options, urgent, closesAt, now);
+    if (CLOSED.contains(state.status())) {
+      throw new ConflictException("EVENT_CLOSED", "This event is cancelled or ended.");
+    }
+    return survey;
+  }
+
+  /**
    * The facts an alert draft may use at {@code now}: the crowd level and queue times still current
    * under {@code freshness}, and the {@code openIncidents}. Out-of-date information is left out, so
    * a draft cannot present it as current.
@@ -373,11 +396,16 @@ public final class Event {
    * @throws NotAllowedException otherwise
    */
   public void checkCanBeManagedBy(User user) {
-    if (!user.isMemberOf(organizationId)) {
+    if (!isManagedBy(user)) {
       throw new NotAllowedException(
           "NOT_EVENT_ORGANIZATION",
           "Only active members of the organization that owns this event can change it.");
     }
+  }
+
+  /** Whether {@code user} is an active member of the organization that owns this event. */
+  public boolean isManagedBy(User user) {
+    return user.isMemberOf(organizationId);
   }
 
   /** What {@code request} would do to this event, without doing it; empty when nothing changes. */

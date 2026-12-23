@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crowded/data/auth_api.dart';
 import 'package:crowded/data/connections_api.dart';
 import 'package:crowded/data/events_api.dart';
+import 'package:crowded/data/models.dart' show Survey;
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/data/offline_cache.dart';
 import 'package:crowded/data/tickets_api.dart';
@@ -132,6 +133,12 @@ class ListApi implements ConnectionsApi {
 
 /// Core's event pages, which a test can make unreachable.
 class PagesApi implements EventsApi {
+  @override
+  Future<List<Survey>> surveys(String eventId) async => const [];
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async => answer;
+
   String? failWith;
 
   @override

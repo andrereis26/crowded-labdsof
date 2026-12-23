@@ -296,6 +296,7 @@ entity "SurveyOption\n<<Dependent Value Object>>" as SurveyOption {
   * id : UUID <<PK>>
   eventSurveyId : UUID <<FK, UK>>
   label : TEXT <<UK>>
+  position : INTEGER
 }
 
 entity "SurveyResponse" as SurveyResponse {

@@ -395,6 +395,80 @@ describe('events in Core', () => {
     ).rejects.toMatchObject({ code: 'EVENT_CLOSED' })
   })
 
+  it('publishes a request and reads the answers Core counted', async () => {
+    const survey = {
+      id: 's-1',
+      type: 'CHOICE',
+      text: 'Onde queres um novo bar?',
+      options: ['Palco', 'Entrada'],
+      urgent: true,
+      publishedAt: '2026-11-14T21:00:00Z',
+      closesAt: '2026-11-14T22:30:00Z',
+      open: true,
+      results: { responses: 3, counts: [1, 2], ideas: [] },
+    }
+    const listed = recording(200, [survey, { ...survey, id: 's-2', closesAt: null, results: null }])
+
+    const [counted, asParticipant] = await httpEventsApi(listed.fetchImpl, '/api').surveys('e-1')
+    expect(listed.calls[0].url).toBe('/api/events/e-1/surveys')
+    expect(counted).toEqual({
+      id: 's-1',
+      type: 'choice',
+      text: 'Onde queres um novo bar?',
+      options: ['Palco', 'Entrada'],
+      urgent: true,
+      publishedAt: new Date('2026-11-14T21:00:00Z'),
+      closesAt: new Date('2026-11-14T22:30:00Z'),
+      open: true,
+      results: { responses: 3, counts: [1, 2], ideas: [] },
+    })
+    expect(asParticipant.closesAt).toBeUndefined()
+    expect(asParticipant.results).toEqual({ responses: 0, counts: [0, 0], ideas: [] })
+
+    const sent = recording(201, { ...survey, type: 'IDEA', options: [], closesAt: null })
+    const published = await httpEventsApi(sent.fetchImpl, '/api').publishSurvey('e-1', {
+      type: 'idea',
+      text: 'Que artista gostavas de ver?',
+      options: [],
+      urgent: false,
+    })
+    expect(published.type).toBe('idea')
+    expect(sent.calls[0].url).toBe('/api/events/e-1/surveys')
+    expect(sent.calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(sent.calls[0].init?.body))).toEqual({
+      type: 'IDEA',
+      text: 'Que artista gostavas de ver?',
+      options: [],
+      urgent: false,
+      closesAt: null,
+    })
+
+    const closing = recording(201, survey)
+    await httpEventsApi(closing.fetchImpl).publishSurvey('e-1', {
+      type: 'confirmation',
+      text: 'Vens?',
+      options: ['Sim', 'Não'],
+      urgent: true,
+      closesAt: new Date('2026-11-14T22:30:00Z'),
+    })
+    expect(JSON.parse(String(closing.calls[0].init?.body))).toMatchObject({
+      type: 'CONFIRMATION',
+      options: ['Sim', 'Não'],
+      closesAt: '2026-11-14T22:30:00.000Z',
+    })
+    for (const code of [
+      'SURVEY_TEXT_REQUIRED',
+      'SURVEY_TEXT_TOO_LONG',
+      'SURVEY_OPTIONS_REQUIRED',
+      'SURVEY_OPTIONS_TOO_MANY',
+      'SURVEY_OPTION_INVALID',
+      'SURVEY_OPTION_REPEATED',
+      'SURVEY_CLOSES_IN_PAST',
+    ]) {
+      expect(eventErrorMessage(code)).not.toBe(eventErrorMessage('UNKNOWN'))
+    }
+  })
+
   it('asks Core for an AI alert draft and reads the facts it was written from', async () => {
     const drafted = recording(200, {
       message: 'A Porta B está fechada. Usem a Porta C.',

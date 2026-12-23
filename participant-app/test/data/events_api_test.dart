@@ -177,6 +177,90 @@ void main() {
       );
     });
 
+    test('reads the requests and sends an answer', () async {
+      late http.Request asked;
+      final surveys = await _api((request) {
+        asked = request;
+        return _json([
+          {
+            'id': 's-1',
+            'type': 'CHOICE',
+            'text': ' Onde queres um novo bar? ',
+            'options': ['Palco', 'Entrada'],
+            'urgent': true,
+            'publishedAt': '2026-11-10T21:00:00Z',
+            'closesAt': '2026-11-10T22:30:00Z',
+            'open': true,
+            'myAnswer': 'Palco',
+            'results': null,
+          },
+          {
+            'id': 's-2',
+            'type': 'IDEA',
+            'text': 'Que artista gostavas de ver?',
+            'publishedAt': '2026-11-09T21:00:00Z',
+            'open': false,
+          },
+          {'id': 's-bad', 'type': 'POLL', 'text': 'Nunca', 'publishedAt': 'x'},
+        ]);
+      }).surveys(_event);
+
+      expect(asked.url.path, '/api/events/$_event/surveys');
+      expect(surveys.map((s) => s.id), [
+        's-1',
+        's-2',
+      ], reason: 'a request of a type the app does not know is left out');
+      final [choice, idea] = surveys;
+      expect(choice.eventId, _event);
+      expect(choice.type, SurveyType.choice);
+      expect(choice.text, 'Onde queres um novo bar?');
+      expect(choice.options, ['Palco', 'Entrada']);
+      expect(choice.urgent, isTrue);
+      expect(choice.closesAt, DateTime.utc(2026, 11, 10, 22, 30).toLocal());
+      expect(choice.myAnswer, 'Palco');
+      expect(idea.options, isEmpty);
+      expect(idea.urgent, isFalse);
+      expect(idea.open, isFalse);
+      expect(idea.closesAt, isNull);
+      expect(idea.myAnswer, isNull);
+
+      final saved = await _api((request) {
+        asked = request;
+        return _json({
+          'answer': 'Entrada',
+          'respondedAt': '2026-11-10T21:05:00Z',
+        });
+      }).answerSurvey('s-1', 'Entrada');
+      expect(saved, 'Entrada');
+      expect(asked.method, 'PUT');
+      expect(asked.url.path, '/api/surveys/s-1/response');
+      expect(asked.headers['Content-Type'], startsWith('application/json'));
+      expect(jsonDecode(asked.body), {'answer': 'Entrada'});
+
+      expect(
+        () =>
+            _api((_) => _json({'code': 'SURVEY_CLOSED', 'status': 409}, 409))
+                .answerSurvey('s-1', 'Entrada'),
+        throwsA(
+          isA<EventsException>().having((e) => e.code, 'code', 'SURVEY_CLOSED'),
+        ),
+      );
+      expect(
+        () => _api((_) => _json({'answer': 3})).answerSurvey('s-1', 'Entrada'),
+        throwsA(
+          isA<EventsException>().having(
+            (e) => e.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+      expect(
+        () => _api((_) => _json({'id': 'x'})).surveys(_event),
+        throwsA(isA<EventsException>()),
+      );
+    });
+
     test('says why Core refused, or that it could not be reached', () async {
       Future<String> codeOf(http.Response Function(http.Request) answer) =>
           _api(answer)

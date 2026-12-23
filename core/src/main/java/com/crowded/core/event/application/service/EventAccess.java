@@ -91,6 +91,11 @@ public class EventAccess {
     }
   }
 
+  /** Whether {@code userId} is an active member of the organization that owns {@code event}. */
+  public boolean manages(UUID userId, Event event) {
+    return users.findById(userId).map(event::isManagedBy).orElse(false);
+  }
+
   private void refused(String access, UUID userId, UUID eventId) {
     log.warn("Refused to let user {} {} event {}", userId, access, eventId);
     Counter.builder("crowded.access.refused")

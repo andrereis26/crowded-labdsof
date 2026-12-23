@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:crowded/data/device_location.dart';
 import 'package:crowded/data/events_api.dart';
+import 'package:crowded/data/models.dart' show Survey;
 import 'package:crowded/data/routing_api.dart';
 import 'package:crowded/data/transport_api.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,12 @@ const venuePoint = LatLng(38.7075, -9.1364);
 
 /// Core's page of an event with its address and coordinates.
 class VenuePages implements EventsApi {
+  @override
+  Future<List<Survey>> surveys(String eventId) async => const [];
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async => answer;
+
   VenuePages({this.withLocation = true});
 
   final bool withLocation;

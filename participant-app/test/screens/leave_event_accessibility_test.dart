@@ -53,6 +53,12 @@ class _Connections implements ConnectionsApi {
 
 class _Events implements EventsApi {
   @override
+  Future<List<Survey>> surveys(String eventId) async => const [];
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async => answer;
+
+  @override
   Future<EventPage> page(String eventId) async => eventPageFromJson({
     'id': eventId,
     'name': 'Arraial',

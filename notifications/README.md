@@ -19,10 +19,12 @@ For an official change (`OFFICIAL_CHANGE`), the service reads the change from Co
 
 For an operational alert (`OPERATIONAL_ALERT`), it reads the alert from Core's `alert` and notifies the same participants, except those who turned operational alerts off, for the event or overall (FR-020, FR-041, FR-065). The title is the alert's kind ("Entrada fechada", "Lotação esgotada", "Atraso no horário", "Alerta da organização") and the body the organization's message; every participant reads the same text. A participant who turned them off still sees the alert on the event page, which Core sends.
 
+For an urgent survey of the organization (`ORGANIZATION_SURVEY`), it reads the survey from Core's `event_survey` and notifies the same participants, except those who turned organization surveys off, for the event or overall (FR-052, FR-041). Core asks only for urgent surveys. The title is "Pedido urgente da organização" and the body the survey's question; opening it shows the event's surveys.
+
 For a weather warning (`WEATHER_WARNING`), it reads the warning from Core's `weather_warning`, with its event's district, and notifies the same participants, except those who turned weather warnings off (FR-036, FR-041). Core only asks for orange and red warnings, once per level. The title is the level and what it warns of ("Aviso laranja de vento"), with "Crítico ·" before a red one (FR-074), and the body IPMA's text and when the warning is in force, in the district's time ("Em vigor das 18:00 de 27/11 às 03:00 de 28/11."). The source shown to the participant is IPMA, which the type implies.
 
 - **Once per participant (NFR-003):** the `deduplication_key` is the participant plus the message's `messageId`, and a notification whose key exists is skipped, so a redelivered message notifies no one twice.
-- **Retries and dead letters (NFR-004):** a failed message is retried after 5 s, 15 s and 30 s, then rejected into `notifications.dlq`. A message that cannot succeed, because it is not valid JSON or its type has no text yet, goes there at once. The message is acknowledged only after its notifications are committed.
+- **Retries and dead letters (NFR-004):** a failed message is retried after 5 s, 15 s and 30 s, then rejected into `notifications.dlq`. A message that cannot succeed, because it is not valid JSON or its type is unknown, goes there at once. The message is acknowledged only after its notifications are committed.
 
 ## Notification center and live stream
 

@@ -61,6 +61,12 @@ class _Connections implements ConnectionsApi {
 
 /// Core's page of the event, which a test can start refusing.
 class _Events implements EventsApi {
+  @override
+  Future<List<Survey>> surveys(String eventId) async => const [];
+
+  @override
+  Future<String> answerSurvey(String surveyId, String answer) async => answer;
+
   String? failWith;
 
   @override

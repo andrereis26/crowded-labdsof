@@ -38,8 +38,8 @@ const titles: [string, string][] = [
  * reads Core. */
 const DEMO_EVENT = 'festival-margens-2026'
 
-/** Organizer area: the member's events, their alerts and incidents come from
- * Core; the live operations of O5–O12 are still demo state. */
+/** Organizer area: the member's events, their alerts, incidents and requests
+ * come from Core; the other live operations of O5–O12 are still demo state. */
 export function OrganizerApp({
   now,
   api,
@@ -71,6 +71,8 @@ export function OrganizerApp({
       setLoadError(true)
     }
   }, [api])
+
+  const loadSurveys = useCallback((eventId: string) => api.surveys(eventId), [api])
 
   useEffect(() => {
     let current = true
@@ -365,7 +367,13 @@ export function OrganizerApp({
         <Route
           path="requests"
           element={forEvent((event) => (
-            <RequestPage event={event} />
+            <RequestPage
+              key={event.id}
+              event={event}
+              now={now}
+              onLoad={loadSurveys}
+              onPublish={(survey) => api.publishSurvey(event.id, survey)}
+            />
           ))}
         />
         <Route path="more" element={<MorePage onSignOut={onSignOut} />} />

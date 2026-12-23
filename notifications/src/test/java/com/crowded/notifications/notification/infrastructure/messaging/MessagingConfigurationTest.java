@@ -3,8 +3,6 @@ package com.crowded.notifications.notification.infrastructure.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crowded.notifications.notification.domain.exception.CauseNotFoundException;
-import com.crowded.notifications.notification.domain.exception.UnsupportedNotificationTypeException;
-import com.crowded.notifications.notification.domain.model.NotificationType;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Binding;
@@ -53,10 +51,7 @@ class MessagingConfigurationTest {
 
     configuration.retryOnlyWhatCanSucceed().customize(settings);
 
-    assertThat(
-            settings
-                .getExceptionPredicate()
-                .test(new UnsupportedNotificationTypeException(NotificationType.RECOGNITION)))
+    assertThat(settings.getExceptionPredicate().test(new MessageConversionException("not JSON")))
         .isFalse();
   }
 
@@ -76,10 +71,7 @@ class MessagingConfigurationTest {
     assertThat(
             MessagingConfiguration.isRetryable(
                 new IllegalStateException(
-                    "listener failed",
-                    new UnsupportedNotificationTypeException(NotificationType.RECOGNITION))))
-        .isFalse();
-    assertThat(MessagingConfiguration.isRetryable(new MessageConversionException("not JSON")))
+                    "listener failed", new MessageConversionException("not JSON"))))
         .isFalse();
   }
 }
