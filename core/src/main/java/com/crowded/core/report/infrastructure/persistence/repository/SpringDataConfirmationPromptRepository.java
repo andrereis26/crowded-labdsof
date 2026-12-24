@@ -23,7 +23,7 @@ interface SpringDataConfirmationPromptRepository
       SELECT c.user_id FROM event_connection c
       JOIN app_user u ON u.id = c.user_id
       WHERE c.event_id = :eventId
-        AND c.user_id <> :reporterId
+        AND c.user_id IS DISTINCT FROM CAST(:reporterId AS uuid)
         AND u.role = 'PARTICIPANT' AND u.active AND u.location_consent_granted
         AND NOT EXISTS (
           SELECT 1 FROM confirmation_prompt p

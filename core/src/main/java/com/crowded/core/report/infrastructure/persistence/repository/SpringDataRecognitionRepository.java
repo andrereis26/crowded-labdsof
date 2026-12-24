@@ -12,4 +12,6 @@ interface SpringDataRecognitionRepository extends JpaRepository<RecognitionEntit
   boolean existsByReportId(UUID reportId);
 
   List<RecognitionEntity> findByReportIdIn(Collection<UUID> reportIds);
+
+  void deleteByReportIdIn(Collection<UUID> reportIds);
 }

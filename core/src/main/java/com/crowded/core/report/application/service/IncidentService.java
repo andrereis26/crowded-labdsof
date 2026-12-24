@@ -24,6 +24,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -155,6 +156,7 @@ public class IncidentService {
     List<UUID> reporters =
         reports.findByIncidents(List.of(incidentId)).stream()
             .map(Report::getReporterId)
+            .filter(Objects::nonNull)
             .distinct()
             .toList();
     notifications.requestFor(INCIDENT_STATUS, event.getId(), incidentId, reporters);

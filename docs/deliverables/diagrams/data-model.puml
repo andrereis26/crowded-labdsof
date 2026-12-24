@@ -302,7 +302,7 @@ entity "SurveyOption\n<<Dependent Value Object>>" as SurveyOption {
 entity "SurveyResponse" as SurveyResponse {
   * id : UUID <<PK>>
   eventSurveyId : UUID <<FK, UK>>
-  userId : UUID <<FK, UK>> [PERSONAL]
+  userId : UUID [NULL] <<FK, UK>> [PERSONAL]
   --
   answer : TEXT
   respondedAt : TIMESTAMPTZ
@@ -312,7 +312,7 @@ entity "SurveyResponse" as SurveyResponse {
 entity "Report" as Report {
   * id : UUID <<PK>>
   eventId : UUID <<FK>>
-  userId : UUID <<FK>> [PERSONAL, PRIVACY-SENSITIVE]
+  userId : UUID [NULL] <<FK>> [PERSONAL, PRIVACY-SENSITIVE]
   reportCategoryCode : TEXT <<FK>>
   incidentId : UUID [NULL] <<FK>>
   --
@@ -337,7 +337,8 @@ entity "ReportPhoto" as ReportPhoto {
 
 note right of ReportPhoto
   At most one photo per report (FR-090), up to 5 MB,
-  without its metadata (SR-025). Deleted with the report,
+  without its metadata (SR-025). Deleted with the report
+  or the reporter's account,
   and seen only by the reporter and the organization.
 end note
 
@@ -347,6 +348,8 @@ note right of Report
   a personal belonging.
   The reporter link is additionally privacy-sensitive
   because SR-007 says the identity must not be public.
+  It is null once the reporter deleted their account
+  (FR-042), as in Confirmation and SurveyResponse.
 end note
 
 entity "ReportCategory" as ReportCategory {
@@ -373,7 +376,7 @@ end note
 entity "Confirmation" as Confirmation {
   * id : UUID <<PK>>
   reportId : UUID <<FK, UK>>
-  userId : UUID <<FK, UK>> [PERSONAL, PRIVACY-SENSITIVE]
+  userId : UUID [NULL] <<FK, UK>> [PERSONAL, PRIVACY-SENSITIVE]
   --
   answer : confirmation_answer
   answeredAt : TIMESTAMPTZ
@@ -721,17 +724,17 @@ Organization ||--o{ Alert : approves and sends
 Event ||--o{ EventSurvey : surveys
 EventSurvey ||--o{ SurveyOption : options
 EventSurvey ||--o{ SurveyResponse : responses
-User ||--o{ SurveyResponse : responds
+User |o--o{ SurveyResponse : responds
 
 ' Reports, confirmations and incidents relationships
 Event ||--o{ Report : reports
-User ||--o{ Report : reports (identity not public)
+User |o--o{ Report : reports (identity not public)
 ReportCategory ||--o{ Report : classifies
 Event ||--o{ EventCategorySetting : category settings
 ReportCategory ||--o{ EventCategorySetting : configured category
 Report ||--o| ReportPhoto : photo
 Report ||--o{ Confirmation : confirmations
-User ||--o{ Confirmation : answers (anonymous)
+User |o--o{ Confirmation : answers (anonymous)
 Report ||--o{ ConfirmationPrompt : prompts
 User ||--o{ ConfirmationPrompt : asked
 Event ||--o{ Incident : incidents

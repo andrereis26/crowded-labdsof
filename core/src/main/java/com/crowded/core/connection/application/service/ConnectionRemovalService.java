@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -73,5 +74,17 @@ public class ConnectionRemovalService {
         .tag("type", type)
         .register(meters)
         .increment();
+  }
+
+  /**
+   * Ends every live stream of {@code userId} on every instance of Core, once the caller's
+   * transaction commits: their account is being deleted, and their connections go with it.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void endLiveAccessOf(UUID userId) {
+    connections.findByUser(userId).stream()
+        .map(EventConnection::getEventId)
+        .distinct()
+        .forEach(eventId -> live.endAccess(userId, eventId));
   }
 }

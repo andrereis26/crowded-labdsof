@@ -32,6 +32,12 @@ public interface ReportRepository {
   void updateConfidence(Report report);
 
   /**
+   * Stores that the report no longer has a reporter ({@link Report#anonymize}), in the caller's
+   * transaction.
+   */
+  void updateAnonymized(Report report);
+
+  /**
    * The reports whose confidence is Medium or High, locked until the caller's transaction ends;
    * those another transaction holds are left out. They are the only ones whose level can still
    * fall.

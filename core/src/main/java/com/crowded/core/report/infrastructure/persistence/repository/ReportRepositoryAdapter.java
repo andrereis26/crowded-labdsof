@@ -1,6 +1,7 @@
 package com.crowded.core.report.infrastructure.persistence.repository;
 
 import com.crowded.core.report.domain.model.Report;
+import com.crowded.core.report.domain.model.ReportDescription;
 import com.crowded.core.report.domain.repository.ReportRepository;
 import com.crowded.core.report.infrastructure.persistence.entity.ReportEntity;
 import com.crowded.core.report.infrastructure.persistence.mapper.ReportPersistenceMapper;
@@ -41,6 +42,12 @@ class ReportRepositoryAdapter implements ReportRepository {
     entity.setConfidenceLevel(report.getConfidence().level());
     entity.setConfidenceComputedAt(report.getConfidence().computedAt());
     reports.saveAndFlush(entity);
+  }
+
+  @Override
+  public void updateAnonymized(Report report) {
+    ReportDescription description = report.getDescription();
+    reports.updateAnonymized(report.getId(), description == null ? null : description.text());
   }
 
   @Override

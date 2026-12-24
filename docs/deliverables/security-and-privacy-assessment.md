@@ -91,5 +91,6 @@ The deletion points for uploaded ticket files, entry codes and account data are 
 | Uploaded ticket file | Delete the uploaded file after extraction ([Responsible AI Opportunity Assessment](./responsible-ai-opportunity-assessment.md)), or as soon as the participant leaves the typed-code step. |
 | Cached data on the participant's device | Delete on sign-out and account deletion, and an event's data when its connection is removed (SR-023). |
 | Ticket entry code | Delete it when its ticket or account is deleted (SR-018). |
-| Account and associated personal data | Permanently delete when the user requests account deletion (FR-042). |
-| Survey answers | Delete with the account (FR-042); the survey totals keep the answer count without the link to the participant. |
+| Account and associated personal data | Permanently delete when the user requests account deletion, confirmed with the password (FR-042). The audit log keeps that an account was deleted and when, with its former id only. |
+| Reports and confirmations | Keep without the link to the participant when the account is deleted. Delete the photos of their reports, and the text of reports in a category that may hold personal data (lost and found). |
+| Survey answers | Keep without the link to the participant when the account is deleted, so the survey totals do not change. |

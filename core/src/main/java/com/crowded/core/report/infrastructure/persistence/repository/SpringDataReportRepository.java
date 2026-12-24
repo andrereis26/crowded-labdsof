@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.jpa.repository.Query;
 
 interface SpringDataReportRepository extends JpaRepository<ReportEntity, UUID> {
 
@@ -23,6 +25,13 @@ interface SpringDataReportRepository extends JpaRepository<ReportEntity, UUID> {
 
   @NativeQuery("SELECT * FROM report WHERE id = :id FOR UPDATE")
   Optional<ReportEntity> lockById(UUID id);
+
+  /** Only these columns, so it does not undo a confidence computed meanwhile. */
+  @Modifying
+  @Query(
+      "update ReportEntity r set r.reporterId = null, r.description = :description"
+          + " where r.id = :id")
+  void updateAnonymized(UUID id, String description);
 
   List<ReportEntity> findByReporterIdOrderByReportedAtDesc(UUID reporterId);
 

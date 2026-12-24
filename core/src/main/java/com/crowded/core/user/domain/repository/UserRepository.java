@@ -14,6 +14,12 @@ public interface UserRepository {
 
   Optional<UserAccount> findAccountById(UUID id);
 
+  /**
+   * The account, locked until the caller's transaction ends, so nothing new is stored for a user
+   * whose account is being deleted; empty when there is none.
+   */
+  Optional<UserAccount> lockAccountById(UUID id);
+
   /** The account with this email. */
   Optional<UserAccount> findAccountByEmail(Email email);
 
@@ -48,4 +54,11 @@ public interface UserRepository {
    * UserAccount#replaceTemporaryPassword}) and the sign-in it allows, and only that.
    */
   void savePasswordChange(UserAccount account);
+
+  /**
+   * Deletes the account and, with it, everything stored for the user by any service: connections,
+   * tickets, prompts, notifications, their settings and push devices. The user's reports, answers
+   * and audit entries stay without their id.
+   */
+  void remove(UserAccount account);
 }

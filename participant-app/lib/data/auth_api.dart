@@ -66,6 +66,11 @@ abstract interface class AuthApi {
   /// Ends the session with Core and forgets its tokens.
   Future<void> signOut();
 
+  /// Deletes the account in Core for good, confirmed with its [password],
+  /// which ends its sessions on every device, and forgets this one's tokens.
+  /// Fails with an [AuthException]; the session then stays.
+  Future<void> deleteAccount({required String password});
+
   /// A client for Core's and Notifications' requests in this session: it
   /// sends the token, and refreshes the session when the token expires.
   http.Client client();
@@ -261,6 +266,22 @@ class HttpAuthApi implements AuthApi {
   }
 
   @override
+  Future<void> deleteAccount({required String password}) async {
+    final http.Response response;
+    try {
+      response = await client().delete(
+        _base.resolve('me'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'password': password}),
+      );
+    } on Exception {
+      throw const AuthException('NETWORK');
+    }
+    if (response.statusCode != 204) throw _refusal(response);
+    await _forget();
+  }
+
+  @override
   http.Client client() => _SessionClient(_client(), this);
 
   Future<void> _keep(AuthSession session) async {
@@ -335,8 +356,13 @@ class HttpAuthApi implements AuthApi {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return body is Map<String, dynamic> ? body : const {};
     }
+    throw _refusal(response);
+  }
+
+  static AuthException _refusal(http.Response response) {
+    final body = _decode(response.body);
     final code = body is Map<String, dynamic> ? body['code'] : null;
-    throw AuthException(code is String ? code : 'HTTP_${response.statusCode}');
+    return AuthException(code is String ? code : 'HTTP_${response.statusCode}');
   }
 
   static Object? _decode(String text) {

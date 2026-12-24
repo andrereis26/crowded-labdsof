@@ -46,4 +46,9 @@ class RecognitionRepositoryAdapter implements RecognitionRepository {
     }
     return recognitions.findByReportIdIn(reportIds).stream().map(mapper::toDomain).toList();
   }
+
+  @Override
+  public void removeByReports(Collection<UUID> reportIds) {
+    recognitions.deleteByReportIdIn(reportIds);
+  }
 }

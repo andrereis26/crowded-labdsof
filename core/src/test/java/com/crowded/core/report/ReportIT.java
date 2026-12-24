@@ -109,8 +109,8 @@ class ReportIT extends IntegrationTest {
         .isEqualTo("LOW true");
     assertThat(submittedMessageOf(report)).doesNotContain(reporter.toString());
 
-    // Deleting the account takes the report and its photo with it.
-    asOwner().update("DELETE FROM app_user WHERE id = ?", reporter);
+    // Deleting the report takes its photo with it.
+    asOwner().update("DELETE FROM report WHERE id = ?", report);
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM report_photo WHERE report_id = ?", Integer.class, report))

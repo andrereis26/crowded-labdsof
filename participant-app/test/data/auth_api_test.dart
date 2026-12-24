@@ -343,4 +343,56 @@ void main() {
     await api.signOut();
     expect(const AuthException('NETWORK').toString(), 'AuthException(NETWORK)');
   });
+
+  group('deleting the account', () {
+    HttpAuthApi phone(_Core core, _MemoryTokens tokens) => HttpAuthApi(
+      baseUrl: 'https://crowded.test/api',
+      client: core.client,
+      cookies: false,
+      tokens: tokens,
+    );
+
+    Future<_MemoryTokens> signedIn() async {
+      final tokens = _MemoryTokens();
+      await tokens.write(accessToken: 'jwt-1', refreshToken: 'refresh-1');
+      return tokens;
+    }
+
+    test('sends the password and forgets the session', () async {
+      final tokens = await signedIn();
+      final core = _Core({
+        'GET /api/me': (_) => _json(_me),
+        'DELETE /api/me': (_) => http.Response('', 204),
+      });
+      final api = phone(core, tokens);
+      await api.restore();
+
+      await api.deleteAccount(password: 'Certa-1!'); // ggignore
+
+      final sent = core.sent.last;
+      expect(sent.headers['Authorization'], 'Bearer jwt-1');
+      expect(jsonDecode(sent.body), {'password': 'Certa-1!'}); // ggignore
+      expect(tokens.kept, isNull);
+    });
+
+    test('keeps the session when the password is wrong', () async {
+      final tokens = await signedIn();
+      final api = phone(
+        _Core({
+          'GET /api/me': (_) => _json(_me),
+          'DELETE /api/me': (_) => _json({'code': 'WRONG_PASSWORD'}, 403),
+        }),
+        tokens,
+      );
+      await api.restore();
+
+      await expectLater(
+        api.deleteAccount(password: 'errada'), // ggignore
+        throwsA(
+          isA<AuthException>().having((e) => e.code, 'code', 'WRONG_PASSWORD'),
+        ),
+      );
+      expect(tokens.kept, isNotNull);
+    });
+  });
 }

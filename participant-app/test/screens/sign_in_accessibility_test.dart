@@ -32,6 +32,9 @@ class _RefusingAuthApi implements AuthApi {
   Future<void> signOut() async {}
 
   @override
+  Future<void> deleteAccount({required String password}) async {}
+
+  @override
   http.Client client() => http.Client();
 
   @override

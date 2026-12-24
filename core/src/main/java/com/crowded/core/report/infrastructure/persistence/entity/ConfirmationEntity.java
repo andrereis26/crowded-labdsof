@@ -22,7 +22,8 @@ public class ConfirmationEntity {
   @Column(name = "report_id", nullable = false)
   private UUID reportId;
 
-  @Column(name = "user_id", nullable = false)
+  /** Null once the participant's account is deleted. */
+  @Column(name = "user_id")
   private UUID userId;
 
   @Enumerated(EnumType.STRING)

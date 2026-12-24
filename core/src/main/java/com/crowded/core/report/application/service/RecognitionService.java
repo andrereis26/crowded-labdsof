@@ -112,8 +112,12 @@ public class RecognitionService {
             recognitions.existsForReport(reportId),
             clock.instant());
     recognitions.add(recognition);
+    // Nobody is told about a report whose sender deleted their account.
     notifications.requestFor(
-        RECOGNITION, event.getId(), recognition.getId(), List.of(report.getReporterId()));
+        RECOGNITION,
+        event.getId(),
+        recognition.getId(),
+        report.getReporterId() == null ? List.of() : List.of(report.getReporterId()));
     Map<String, Object> details = new HashMap<>();
     details.put("reportId", reportId.toString());
     details.put("impact", recognition.getImpact().name());

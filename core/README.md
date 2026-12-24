@@ -7,6 +7,7 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 | `POST /auth/register`, `POST /auth/login` | Registers participants and signs users in | #59 |
 | `POST /auth/password` | A member replaces their temporary password at the first sign-in | #141 |
 | `POST /auth/refresh`, `POST /auth/logout`, `GET /me` | Continues and ends a session, and tells each app who is signed in ([ADR 0021](../docs/deliverables/adr/0021-browser-sessions-in-cookies-with-refresh-tokens.md)) | #194 |
+| `DELETE /me` | A participant deletes their account and personal data for good, confirmed with the password; their reports and answers stay without a link to them | #63 |
 | `GET /admin/organizations`, `POST /admin/organizations` | The platform administrator lists and creates organizations | #140 |
 | `POST /admin/organizations/{organizationId}/members`, `PATCH /admin/members/{userId}` | The platform administrator creates, deactivates and reactivates members, and issues new temporary passwords | #140 |
 | `GET /admin/events/{eventId}/audit-log` | The platform administrator reads what was done to an event, by whom and when, even after it was deleted | #65 |

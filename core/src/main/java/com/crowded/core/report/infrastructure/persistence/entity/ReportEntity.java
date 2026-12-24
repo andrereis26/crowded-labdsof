@@ -23,7 +23,8 @@ public class ReportEntity {
   @Column(name = "event_id", nullable = false)
   private UUID eventId;
 
-  @Column(name = "user_id", nullable = false)
+  /** Null once the reporter's account is deleted. */
+  @Column(name = "user_id")
   private UUID reporterId;
 
   @Column(name = "report_category_code", nullable = false)

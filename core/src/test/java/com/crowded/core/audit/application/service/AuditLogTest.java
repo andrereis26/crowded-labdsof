@@ -84,4 +84,18 @@ class AuditLogTest {
               assertThat(line.getFormattedMessage()).doesNotContain("Festa da Rita");
             });
   }
+
+  @Test
+  void recordsAnActionWhoseActorNoLongerExists() {
+    AuditLogRepository entries = mock(AuditLogRepository.class);
+    UUID account = UUID.randomUUID();
+
+    new AuditLog(entries, Clock.systemUTC())
+        .record(null, null, "ACCOUNT_DELETED", "User", account, Map.of());
+
+    ArgumentCaptor<AuditLogEntry> saved = ArgumentCaptor.forClass(AuditLogEntry.class);
+    verify(entries).save(saved.capture());
+    assertThat(saved.getValue().getActorId()).isNull();
+    assertThat(saved.getValue().getEntityId()).isEqualTo(account);
+  }
 }

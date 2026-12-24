@@ -5,8 +5,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * One participant's answer about a report. Who answered is kept only so each participant answers
- * once; it is never shown to anyone (SR-016).
+ * One participant's answer about a report. Who answered is kept, until they delete their account,
+ * only so each participant answers once; it is never shown to anyone.
  */
 public final class Confirmation {
 
@@ -26,7 +26,7 @@ public final class Confirmation {
       boolean locationVerified) {
     this.id = Objects.requireNonNull(id, "id");
     this.reportId = Objects.requireNonNull(reportId, "reportId");
-    this.userId = Objects.requireNonNull(userId, "userId");
+    this.userId = userId;
     this.answer = Objects.requireNonNull(answer, "answer");
     this.answeredAt = Objects.requireNonNull(answeredAt, "answeredAt");
     this.locationVerified = locationVerified;
@@ -35,10 +35,11 @@ public final class Confirmation {
   /** A new answer, given near the venue; only {@link Report#confirm} checks and creates one. */
   static Confirmation answeredNearVenue(
       UUID reportId, UUID userId, ConfirmationAnswer answer, Instant now) {
-    return new Confirmation(UUID.randomUUID(), reportId, userId, answer, now, true);
+    return new Confirmation(
+        UUID.randomUUID(), reportId, Objects.requireNonNull(userId, "userId"), answer, now, true);
   }
 
-  /** A stored answer, as it was saved. */
+  /** A stored answer, as it was saved; {@code userId} is null once that account is deleted. */
   public static Confirmation restore(
       UUID id,
       UUID reportId,
@@ -57,6 +58,7 @@ public final class Confirmation {
     return reportId;
   }
 
+  /** Null once the participant's account is deleted. */
   public UUID getUserId() {
     return userId;
   }

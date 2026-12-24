@@ -106,6 +106,7 @@ crowded:
     sign-ins-per-email: 10 # per 15 minutes
     sign-ins-per-address: 30 # per 15 minutes
     registrations-per-address: 10 # per hour
+    account-deletions-per-user: 5 # per 15 minutes; each one checks a password
     # Enough for the tickets of a family or group and a few retries; each import
     # may call the AI provider, so it also caps its cost.
     ticket-imports-per-user: 20 # per hour
