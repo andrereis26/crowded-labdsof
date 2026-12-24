@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.4</version>
+    <version>4.2.1</version>
     <relativePath/> <!-- lookup parent from repository -->
   </parent>
   <groupId>com.crowded</groupId>
@@ -25,7 +25,7 @@
     <!-- Ticket import: PDFBox reads the ticket PDF and renders its pages, and ZXing
          decodes the QR code from them, locally and without AI. -->
     <pdfbox.version>3.0.8</pdfbox.version>
-    <zxing.version>3.5.4</zxing.version>
+    <zxing.version>3.6.0</zxing.version>
     <!-- CI runs unit and integration tests in separate jobs (ADR 0011):
          -DskipUTs skips the unit tests, -DskipITs the integration tests. -->
     <skipUTs>false</skipUTs>
@@ -202,7 +202,7 @@
         <!-- Formatting: ./mvnw spotless:apply, checked by spotless:check in verify. -->
         <groupId>com.diffplug.spotless</groupId>
         <artifactId>spotless-maven-plugin</artifactId>
-        <version>3.11.0</version>
+        <version>3.12.0</version>
         <configuration>
           <java>
             <googleJavaFormat>
