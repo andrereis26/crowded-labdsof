@@ -243,9 +243,13 @@ public class EventManagementService {
     events.delete(event);
     updates.announce(eventId);
 
-    // Not linked to the event, or deleting the event would delete this entry with it.
     audit.record(
-        userId, null, "EVENT_DELETED", "Event", eventId, Map.of("name", event.getProfile().name()));
+        userId,
+        eventId,
+        "EVENT_DELETED",
+        "Event",
+        eventId,
+        Map.of("name", event.getProfile().name()));
     log.info("Deleted event {} by user {}", eventId, userId);
   }
 

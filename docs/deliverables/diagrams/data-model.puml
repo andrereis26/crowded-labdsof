@@ -421,7 +421,7 @@ entity "Recognition" as Recognition {
 entity "AuditLogEntry" as AuditLogEntry {
   * id : UUID <<PK>>
   actorId : UUID [NULL] <<FK>> [PERSONAL]
-  eventId : UUID [NULL] <<FK>>
+  eventId : UUID [NULL]
   --
   action : TEXT
   entityType : TEXT
@@ -434,7 +434,9 @@ note right of AuditLogEntry
   JSONB stores structured details that vary by audit
   event type (event change, alert sent, incident status
   change, an administrator's account action), as covered
-  by SR-006.
+  by SR-006. Entries are only added, never changed or
+  deleted: eventId has no foreign key, so they outlive
+  their event.
 end note
 
 entity "Outbox" as Outbox {
@@ -746,6 +748,6 @@ User ||--o{ PushDevice : registers
 Notification ||--o{ PushDelivery : pushed as
 PushDevice ||--o{ PushDelivery : receives
 User |o--o{ AuditLogEntry : actor
-Event ||--o{ AuditLogEntry : records changes
+Event |o..o{ AuditLogEntry : records changes
 
 @enduml

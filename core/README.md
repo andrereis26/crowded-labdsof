@@ -9,6 +9,7 @@ Core service of Crowded ([Technical Design](../docs/deliverables/technical-desig
 | `POST /auth/refresh`, `POST /auth/logout`, `GET /me` | Continues and ends a session, and tells each app who is signed in ([ADR 0021](../docs/deliverables/adr/0021-browser-sessions-in-cookies-with-refresh-tokens.md)) | #194 |
 | `GET /admin/organizations`, `POST /admin/organizations` | The platform administrator lists and creates organizations | #140 |
 | `POST /admin/organizations/{organizationId}/members`, `PATCH /admin/members/{userId}` | The platform administrator creates, deactivates and reactivates members, and issues new temporary passwords | #140 |
+| `GET /admin/events/{eventId}/audit-log` | The platform administrator reads what was done to an event, by whom and when, even after it was deleted | #65 |
 | `POST /events`, `PATCH /events/{eventId}`, `DELETE /events/{eventId}`, `GET /organizations/me/events` | An organization creates, corrects, deletes and lists its events | #36 |
 | `POST /events/{eventId}/changes` | An organization publishes an official change to its event | #37 |
 | `PUT /events/{eventId}/crowd` | An organization publishes its event's crowd level, which connected participants see live | #39 |

@@ -18,7 +18,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SC
   FROM crowded_core, crowded_jobs, crowded_notifications;
 
 -- Core: users, organizations, events, connections, on-site information,
--- alerts, surveys, reports, incidents, the audit log and its outbox.
+-- alerts, surveys, reports, incidents and its outbox.
 GRANT INSERT, UPDATE, DELETE ON
   app_user, organization,
   event, event_change, event_image,
@@ -28,8 +28,10 @@ GRANT INSERT, UPDATE, DELETE ON
   report, report_photo, report_category, event_category_setting, confirmation,
   confirmation_prompt, incident,
   recognition,
-  audit_log_entry, outbox
+  outbox
   TO crowded_core;
+-- Core only adds to the audit log: no service can edit or delete an entry.
+GRANT INSERT ON audit_log_entry TO crowded_core;
 
 -- Jobs: its sync snapshots. It publishes what it detects and Core applies it.
 GRANT INSERT, UPDATE, DELETE ON weather_snapshot TO crowded_jobs;

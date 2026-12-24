@@ -23,6 +23,7 @@ Grafana is served by the router at `/grafana/`, with its own sign-in: `admin` an
 
   Below them, the push attempts by outcome and whether Prometheus reaches each service and RabbitMQ (`up`).
 - *Notifications* shows the notification latency next to the push attempts by outcome.
+- *Audit log* shows the audited actions over time and each entry with who did it, for one event or one user when its id is filled in. It reads Core's log (`audit.*`), kept 14 days and without the entries' details; the audit log itself is in the database, and an administrator reads it with `GET /admin/events/{eventId}/audit-log`.
 
 A stopped dependency shows on *Service levels*:
 
@@ -58,4 +59,4 @@ A stopped dependency shows on *Service levels*:
 scripts/local/stack-up.sh --with-observability
 ```
 
-Then open `http://localhost:8080/grafana/`: *Dashboards* lists *Service levels* and *Notifications*. In *Explore*, pick Loki (`{service="core"}`) or Prometheus (`crowded_notification_latency_seconds_count`). `scripts/local/stack-down.sh` removes it with its data.
+Then open `http://localhost:8080/grafana/`: *Dashboards* lists *Service levels*, *Notifications* and *Audit log*. In *Explore*, pick Loki (`{service="core"}`) or Prometheus (`crowded_notification_latency_seconds_count`). `scripts/local/stack-down.sh` removes it with its data.
