@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,7 @@ import com.crowded.core.report.api.mapper.IncidentApiMapperImpl;
 import com.crowded.core.report.application.dto.IncidentOverview;
 import com.crowded.core.report.application.dto.IncidentReport;
 import com.crowded.core.report.application.service.IncidentService;
+import com.crowded.core.report.application.service.ReportGroupingService;
 import com.crowded.core.report.domain.model.ConfidenceLevel;
 import com.crowded.core.report.domain.model.GroupingMethod;
 import com.crowded.core.report.domain.model.IncidentStatus;
@@ -53,6 +55,7 @@ class IncidentControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private IncidentService service;
+  @MockitoBean private ReportGroupingService grouping;
   @MockitoBean private JwtDecoder jwtDecoder;
 
   @Test
@@ -135,6 +138,25 @@ class IncidentControllerTest {
   }
 
   @Test
+  void splitsReportsOutAndAnswersTheNewIncident() throws Exception {
+    UUID separate = UUID.randomUUID();
+    when(grouping.split(USER, INCIDENT, List.of(REPORT))).thenReturn(separate);
+
+    mockMvc
+        .perform(asUser(split("{\"reportIds\": [\"" + REPORT + "\"]}")))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.incidentId").value(separate.toString()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"reportIds\": []}", "{\"reportIds\": [null]}"})
+  void refusesASplitWithoutReports(String body) throws Exception {
+    mockMvc.perform(asUser(split(body))).andExpect(status().isBadRequest());
+    mockMvc.perform(split(body)).andExpect(status().isUnauthorized());
+    verifyNoInteractions(grouping);
+  }
+
+  @Test
   void refusesARequestWithoutAToken() throws Exception {
     mockMvc.perform(change("{\"status\": \"RESOLVED\"}")).andExpect(status().isUnauthorized());
     mockMvc.perform(get("/events/{eventId}/incidents", EVENT)).andExpect(status().isUnauthorized());
@@ -143,6 +165,13 @@ class IncidentControllerTest {
 
   private static MockHttpServletRequestBuilder asUser(MockHttpServletRequestBuilder request) {
     return request.with(jwt().jwt(token -> token.subject(USER.toString())));
+  }
+
+  private static MockHttpServletRequestBuilder split(String body) {
+    return post("/incidents/{incidentId}/split", INCIDENT)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body)
+        .with(csrf());
   }
 
   private static MockHttpServletRequestBuilder change(String body) {

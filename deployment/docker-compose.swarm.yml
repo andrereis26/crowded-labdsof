@@ -190,7 +190,9 @@ services:
       # Prometheus's password for /actuator/prometheus.
       - { source: metrics_password, target: METRICS_PASSWORD }
       - jwt_public_key
-    # `edge` reaches the internet, for IPMA's open data.
+      # Groq's API key, read as the property of the same name (ADR 0026).
+      - { source: groq_api_key, target: crowded.ai.groq.api-key }
+    # `edge` reaches the internet, for IPMA's open data and Groq.
     networks: [edge, backend]
     deploy:
       <<: *app-deploy

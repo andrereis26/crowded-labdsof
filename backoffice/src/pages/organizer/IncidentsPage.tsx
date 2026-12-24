@@ -1,4 +1,4 @@
-import { ChevronRight, ListFilter, Lock } from 'lucide-react'
+import { ChevronRight, CornerDownRight, ListFilter, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
@@ -160,6 +160,15 @@ export function IncidentsPage({
               <Button onClick={() => navigate(`/organization/incidents/${selected.id}`)}>
                 Abrir incidente
               </Button>
+              {selected.reports.length > 1 && selected.status !== 'resolved' && (
+                <Button
+                  variant="secondary"
+                  icon={CornerDownRight}
+                  onClick={() => navigate(`/organization/incidents/${selected.id}#reports`)}
+                >
+                  Separar grupo
+                </Button>
+              )}
             </Panel>
           )}
         </div>

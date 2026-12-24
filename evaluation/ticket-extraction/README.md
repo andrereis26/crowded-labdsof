@@ -87,5 +87,6 @@ For the evaluation dataset (#72), as planned in the [Responsible AI Opportunity 
 
 - ticket PDFs and real screenshots and photos as files, including low-quality scans and several tickets in one file (the pictures above are drawn);
 - more tickets without an event code and in other languages, and more embedded instructions;
-- the share of tickets matched without typing the code, wrong matches, and the time to add a ticket compared with typing the code;
-- a dataset for report grouping (alert drafts are in [alert-drafting/](../alert-drafting/README.md)).
+- the share of tickets matched without typing the code, wrong matches, and the time to add a ticket compared with typing the code.
+
+The other AI tasks have their own: [alert-drafting/](../alert-drafting/README.md) and [report-grouping/](../report-grouping/README.md).

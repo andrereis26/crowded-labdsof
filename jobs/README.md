@@ -1,6 +1,6 @@
 # Crowded Jobs
 
-Jobs service of Crowded ([Technical Design](../docs/deliverables/technical-design.md), [ADR 0001](../docs/deliverables/adr/0001-three-backend-services.md)). It has no endpoints: it watches IPMA on a schedule and tells Core what changed.
+Jobs service of Crowded ([Technical Design](../docs/deliverables/technical-design.md), [ADR 0001](../docs/deliverables/adr/0001-three-backend-services.md)). It has no endpoints: it watches IPMA on a schedule and tells Core what changed, and finds which reports describe the same problem.
 
 - **Responsibility:** background work: IPMA weather warnings and forecasts, AI report grouping and periodic tasks, on a schedule. It publishes what it fetches to the broker; Core applies it.
 - **Owns (writes):** sync snapshots (`weather_snapshot`).
@@ -16,6 +16,18 @@ Every 5 minutes (`crowded.weather.interval`), `WeatherWatch` reads the districts
 IPMA's times are UTC. Each call has a 10 s timeout and is tried again after 1 s, 2 s and 4 s; when IPMA still does not answer, nothing changes and the next run asks again, while `crowded_weather_warnings_age_seconds` (how long ago the warnings were last checked) keeps rising on the *Service levels* dashboard. Data that does not parse or validate is rejected and logged for that district only (`crowded.weather.rejected`), and never replaces the last valid snapshot. A district's warnings or forecast that differ from its latest snapshot of that kind become a new `weather_snapshot` row (JSON in `content`, read by Core too) and a `WeatherUpdated` {`district`, `snapshotId`} on `crowded.events` with the routing key `weather.updated`. `published_at` stays null until RabbitMQ confirms the message, so an unconfirmed one is published again on the next run.
 
 To try it with your own data, point `IPMA_URL` at a server that answers the same two paths, for example `python3 -m http.server` in a folder with `forecast/warnings/warnings_www.json` and `forecast/meteorology/cities/daily/1131200.json` (Porto).
+
+## Report Grouping
+
+For each report Core announces (`ReportSubmitted`, on the `jobs` queue), `ReportGrouping` finds the incident it belongs to and answers with `ReportsGrouped` ([ADR 0026](../docs/deliverables/adr/0026-groq-for-report-grouping.md)); Core makes the incidents.
+
+- It is compared with the event's 10 most recent incidents that are not resolved, from reports at most 30 minutes apart (`crowded.grouping.window`). With none, it is alone, and the AI is not asked.
+- The AI (`GroqSimilarReportFinder`) answers with the number of an incident and a summary, or with none. When it is not sure, the report stays alone.
+- The rules decide when there is no key, Groq fails or takes over 5 s (`crowded.ai.grouping-timeout`), the answer is outside the schema, Redis is down, or the event used its AI requests of the hour (`crowded.grouping.ai-requests-per-event`): same category and same queue point, or neither naming one. After a failure of Groq, the AI is left alone for a minute.
+- A lost item, or any other personal category, always stays alone and is never sent to the AI. The AI never gets who reported it, and emails and phone numbers are masked.
+- A message that fails is retried after 5 s, 15 s and 30 s, then moved to `jobs.dlq`.
+
+`crowded.grouping.decisions` counts who decided and `crowded.ai.requests` times the calls. The model is evaluated in [`evaluation/report-grouping/`](../evaluation/report-grouping/README.md), which sends the same instructions: change both together.
 
 ## Stack
 
@@ -78,3 +90,4 @@ The `Dockerfile` builds the service and runs it on a JRE as a non-root user; its
 | `REDIS_PASSWORD` | Redis password | empty (no auth) |
 | `JWT_PUBLIC_KEY_LOCATION` | Core's public key that checks token signatures, e.g. `file:/run/secrets/jwt-public.pem` | – |
 | `IPMA_URL` | IPMA's open data, or a stand-in that answers the same paths | `https://api.ipma.pt/open-data` |
+| `CROWDED_AI_GROQ_APIKEY` | Groq API key that similar reports are grouped with (`crowded.ai.groq.api-key`). Without it, they are grouped by rules. Locally it is the optional `GROQ_API_KEY` of `.env`; deployments read the Doppler secret of the same name | – |

@@ -1,6 +1,6 @@
 # ADR 0010: External integrations behind adapters
 
-- Status: accepted (Firebase Cloud Messaging, implemented after in-app notifications, sending to Firebase Installation IDs); weather decided in [ADR 0015](0015-organization-as-the-only-event-source.md) (IPMA), maps in [ADR 0018](0018-openstreetmap-for-maps-and-geocoding.md) (OpenStreetMap), ticket extraction in [ADR 0020](0020-groq-for-ticket-extraction.md) (Groq), the transport feed and the route in [ADR 0023](0023-carris-metropolitana-and-osrm-for-directions.md) (Carris Metropolitana and OSRM), alert drafts in [ADR 0025](0025-groq-for-alert-drafts.md) (Groq); vendors for the other AI tasks to be decided
+- Status: accepted (Firebase Cloud Messaging, implemented after in-app notifications, sending to Firebase Installation IDs); weather decided in [ADR 0015](0015-organization-as-the-only-event-source.md) (IPMA), maps in [ADR 0018](0018-openstreetmap-for-maps-and-geocoding.md) (OpenStreetMap), ticket extraction in [ADR 0020](0020-groq-for-ticket-extraction.md) (Groq), the transport feed and the route in [ADR 0023](0023-carris-metropolitana-and-osrm-for-directions.md) (Carris Metropolitana and OSRM), alert drafts in [ADR 0025](0025-groq-for-alert-drafts.md) (Groq), report grouping in [ADR 0026](0026-groq-for-report-grouping.md) (Groq)
 - Date: 2026-10-11
 - Deciders: Crowded team
 

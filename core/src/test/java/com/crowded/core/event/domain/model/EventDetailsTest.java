@@ -17,9 +17,9 @@ class EventDetailsTest {
 
   private static final List<ReportCategory> CATALOG =
       List.of(
-          new ReportCategory("CROWD_LEVEL", false, true),
-          new ReportCategory("ON_SITE_PROBLEM", false, false),
-          new ReportCategory("LOST_AND_FOUND", true, false));
+          new ReportCategory("CROWD_LEVEL", "CROWD_LEVEL", false, true),
+          new ReportCategory("ON_SITE_PROBLEM", "ON_SITE_PROBLEM", false, false),
+          new ReportCategory("LOST_AND_FOUND", "LOST_AND_FOUND", true, false));
 
   @Test
   void aProfileHasANameAndADescriptionWithinTheirLimits() {

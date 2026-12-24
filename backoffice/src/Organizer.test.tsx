@@ -950,6 +950,46 @@ describe('O8–O9 incidents and per-event confirmations', () => {
     expect(screen.queryByText('Marcado como útil')).not.toBeInTheDocument()
   })
 
+  it('removes a wrongly grouped report to an incident of its own', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/incidents')
+    await user.click(await screen.findByRole('button', { name: /Fila longa na Porta C/ }))
+    await user.click(screen.getByRole('button', { name: 'Separar grupo' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Reportes agrupados (5)' }),
+    ).toBeInTheDocument()
+
+    const [first] = screen.getAllByRole('button', { name: /^Remover do grupo o reporte das / })
+    await user.click(first)
+
+    expect(await screen.findByText(/Tem agora um incidente próprio\./)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reportes agrupados (4)' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Organização' })
+    expect(await within(nav).findByLabelText('5 pendentes')).toBeInTheDocument()
+    expect(events.calls).toContain('splitIncident')
+  })
+
+  it('explains why Core refused a split and keeps the report', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/incidents/rampa-norte')
+    const [first] = await screen.findAllByRole('button', { name: /^Remover do grupo o reporte/ })
+
+    events.refuse = 'REPORT_NOT_IN_INCIDENT'
+    await user.click(first)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('já não está neste incidente')
+    expect(screen.getByRole('heading', { name: 'Reportes agrupados (2)' })).toBeInTheDocument()
+  })
+
+  it('does not split a resolved incident', async () => {
+    const user = userEvent.setup()
+    await renderAt('/organization/incidents/rampa-norte')
+    await user.click(await screen.findByRole('button', { name: 'Resolver' }))
+    await screen.findByText(/Incidente resolvido\./)
+
+    expect(screen.queryByRole('button', { name: /^Remover do grupo/ })).not.toBeInTheDocument()
+  })
+
   it('offers to try again when the incidents do not load', async () => {
     const user = userEvent.setup()
     const events = fakeEventsApi()

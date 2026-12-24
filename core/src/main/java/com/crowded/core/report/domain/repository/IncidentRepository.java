@@ -31,6 +31,6 @@ public interface IncidentRepository {
    */
   Optional<Incident> findByIdForUpdate(UUID id);
 
-  /** Stores the incident's new status, in the caller's transaction. */
+  /** Stores the incident, new or changed, in the caller's transaction. */
   void save(Incident incident);
 }

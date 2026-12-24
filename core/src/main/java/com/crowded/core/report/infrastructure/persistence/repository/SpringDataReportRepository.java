@@ -33,6 +33,11 @@ interface SpringDataReportRepository extends JpaRepository<ReportEntity, UUID> {
           + " where r.id = :id")
   void updateAnonymized(UUID id, String description);
 
+  @NativeQuery(
+      "SELECT * FROM report WHERE id IN (:ids) AND incident_id IS NULL"
+          + " ORDER BY reported_at, id FOR UPDATE")
+  List<ReportEntity> lockUngrouped(Collection<UUID> ids);
+
   List<ReportEntity> findByReporterIdOrderByReportedAtDesc(UUID reporterId);
 
   List<ReportEntity> findByIncidentIdInOrderByReportedAt(Collection<UUID> incidentIds);

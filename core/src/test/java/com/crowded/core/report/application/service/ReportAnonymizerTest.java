@@ -41,8 +41,8 @@ class ReportAnonymizerTest {
     when(categories.findAll())
         .thenReturn(
             List.of(
-                new ReportCategory("ON_SITE_PROBLEM", false, true),
-                new ReportCategory("LOST_AND_FOUND", true, false)));
+                new ReportCategory("ON_SITE_PROBLEM", "Problema no recinto", false, true),
+                new ReportCategory("LOST_AND_FOUND", "Perdidos e achados", true, false)));
 
     anonymizer.anonymizeReportsOf(REPORTER);
 

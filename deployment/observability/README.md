@@ -49,7 +49,9 @@ A stopped dependency shows on *Service levels*:
   | `crowded_push_attempts_total` | Notifications: push attempts by `outcome` (`sent`, `retrying`, `abandoned`, `device_removed`); `retrying` and `abandoned` rise while FCM is down or push is off |
   | `crowded_outbox_lag_seconds` | Core: from the change's commit until RabbitMQ confirmed its message |
   | `crowded_outbox_waiting_seconds` | Core: how long the oldest unconfirmed message has waited, such as while RabbitMQ is down |
-  | `crowded_ai_requests_seconds` | Core: requests to the AI provider (histogram), by `use` (`alert_draft`, `ticket_extraction`) and `outcome` (`success`, `error`); none while no provider is configured |
+  | `crowded_grouping_decisions_total` | Jobs: reports compared with an event's recent ones, `by` who decided (`ai`, `rules`, or `none` when there was nothing to compare with) and `outcome` (`grouped`, `alone`); `rules` rises while the AI is unavailable |
+  | `crowded_reports_grouped_total`, `crowded_incidents_split_total` | Core: reports put into an incident, and incidents an organization split because the grouping was wrong, both by `method` |
+  | `crowded_ai_requests_seconds` | Core and Jobs: requests to the AI provider (histogram), by `use` (`alert_draft`, `ticket_extraction`, `report_grouping`) and `outcome` (`success`, `error`); none while no provider is configured |
   | `crowded_weather_warnings_age_seconds` | Jobs: how long ago IPMA's warnings were last checked, or a run found no district to watch; a warning published since then is not detected yet |
   | `rabbitmq_detailed_queue_messages` | RabbitMQ: messages per queue, `notifications.dlq` included |
 

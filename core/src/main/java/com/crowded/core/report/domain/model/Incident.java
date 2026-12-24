@@ -1,10 +1,15 @@
 package com.crowded.core.report.domain.model;
 
+import com.crowded.core.event.domain.model.ReportCategory;
 import com.crowded.core.shared.domain.exception.ConflictException;
 import com.crowded.core.shared.domain.exception.RuleViolationException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -15,16 +20,16 @@ public final class Incident {
 
   private final UUID id;
   private final UUID eventId;
-  private final String summary;
+  private IncidentSummary summary;
   private IncidentStatus status;
-  private final GroupingMethod groupingMethod;
+  private GroupingMethod groupingMethod;
   private final Instant createdAt;
   private Instant resolvedAt;
 
   private Incident(
       UUID id,
       UUID eventId,
-      String summary,
+      IncidentSummary summary,
       IncidentStatus status,
       GroupingMethod groupingMethod,
       Instant createdAt,
@@ -36,6 +41,13 @@ public final class Incident {
     this.groupingMethod = Objects.requireNonNull(groupingMethod, "groupingMethod");
     this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
     this.resolvedAt = resolvedAt;
+  }
+
+  /** A new incident at {@code eventId}, open and without reports yet. */
+  public static Incident open(
+      UUID eventId, IncidentSummary summary, GroupingMethod groupingMethod, Instant now) {
+    return new Incident(
+        UUID.randomUUID(), eventId, summary, IncidentStatus.OPEN, groupingMethod, now, null);
   }
 
   /**
@@ -52,7 +64,8 @@ public final class Incident {
       GroupingMethod groupingMethod,
       Instant createdAt,
       Instant resolvedAt) {
-    return new Incident(id, eventId, summary, status, groupingMethod, createdAt, resolvedAt);
+    return new Incident(
+        id, eventId, new IncidentSummary(summary), status, groupingMethod, createdAt, resolvedAt);
   }
 
   /**
@@ -86,6 +99,65 @@ public final class Incident {
     }
   }
 
+  /** Whether similar reports may still join it: a resolved incident stays as it was resolved. */
+  public boolean acceptsReports() {
+    return !isResolved();
+  }
+
+  /**
+   * Takes the AI's summary of its reports, now that it has more of them. Once the organization
+   * acknowledged the incident, its text stays the one they acted on.
+   */
+  public void summarizeWithAi(IncidentSummary aiSummary) {
+    if (status == IncidentStatus.OPEN) {
+      summary = Objects.requireNonNull(aiSummary, "aiSummary");
+      groupingMethod = GroupingMethod.AI_SIMILARITY;
+    }
+  }
+
+  /**
+   * Moves the {@code chosen} reports, wrongly grouped into this incident, to a new open one of
+   * their own, described by the oldest of them.
+   *
+   * @param reports the reports of this incident, the oldest first
+   * @param chosen the ids of those to move
+   * @return the new incident, which the chosen reports are now in
+   * @throws RuleViolationException when none is chosen, one is not in this incident, or none would
+   *     stay
+   * @throws ConflictException when this incident is resolved
+   */
+  public Incident splitOff(
+      List<Report> reports, Collection<UUID> chosen, List<ReportCategory> categories, Instant now) {
+    if (isResolved()) {
+      throw new ConflictException(
+          "INCIDENT_ALREADY_RESOLVED", "This incident was already resolved.");
+    }
+    Set<UUID> wanted = new HashSet<>(chosen);
+    List<Report> moving =
+        reports.stream()
+            .filter(report -> id.equals(report.getIncidentId()) && wanted.contains(report.getId()))
+            .toList();
+    if (wanted.isEmpty()) {
+      throw new RuleViolationException("REPORTS_REQUIRED", "Choose the reports to split out.");
+    }
+    if (moving.size() != wanted.size()) {
+      throw new RuleViolationException(
+          "REPORT_NOT_IN_INCIDENT", "A chosen report is not in this incident.");
+    }
+    if (moving.size() == reports.size()) {
+      throw new RuleViolationException(
+          "SPLIT_LEAVES_NO_REPORTS", "At least one report has to stay in the incident.");
+    }
+    Incident separate =
+        open(
+            eventId,
+            IncidentSummary.describing(moving.getFirst(), categories),
+            GroupingMethod.MANUAL_SPLIT,
+            now);
+    moving.forEach(report -> report.moveTo(separate));
+    return separate;
+  }
+
   /** Whether the organization resolved it. */
   public boolean isResolved() {
     return status == IncidentStatus.RESOLVED;
@@ -114,7 +186,7 @@ public final class Incident {
   }
 
   public String getSummary() {
-    return summary;
+    return summary.text();
   }
 
   public IncidentStatus getStatus() {

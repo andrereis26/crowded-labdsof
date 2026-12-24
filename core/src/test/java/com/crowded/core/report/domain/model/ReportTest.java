@@ -38,10 +38,14 @@ class ReportTest {
   private static final Instant NOW = Instant.parse("2026-12-12T20:00:00Z");
   private static final UUID ORGANIZATION = UUID.randomUUID();
   private static final UUID REPORTER = UUID.randomUUID();
-  private static final ReportCategory CROWD = new ReportCategory("CROWD_LEVEL", false, true);
-  private static final ReportCategory QUEUE = new ReportCategory("QUEUE_LENGTH", false, true);
-  private static final ReportCategory LOST = new ReportCategory("LOST_AND_FOUND", true, false);
-  private static final ReportCategory PROBLEM = new ReportCategory("ON_SITE_PROBLEM", false, true);
+  private static final ReportCategory CROWD =
+      new ReportCategory("CROWD_LEVEL", "CROWD_LEVEL", false, true);
+  private static final ReportCategory QUEUE =
+      new ReportCategory("QUEUE_LENGTH", "QUEUE_LENGTH", false, true);
+  private static final ReportCategory LOST =
+      new ReportCategory("LOST_AND_FOUND", "LOST_AND_FOUND", true, false);
+  private static final ReportCategory PROBLEM =
+      new ReportCategory("ON_SITE_PROBLEM", "ON_SITE_PROBLEM", false, true);
   private static final Coordinates VENUE = new Coordinates(41.1700, -8.6800);
   private static final Coordinates NEAR = new Coordinates(41.1720, -8.6800);
   private static final Coordinates FAR = new Coordinates(41.2000, -8.6800);

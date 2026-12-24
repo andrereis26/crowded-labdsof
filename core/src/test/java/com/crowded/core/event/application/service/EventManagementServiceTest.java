@@ -64,9 +64,9 @@ class EventManagementServiceTest {
   private static final UUID MEMBER = UUID.randomUUID();
   private static final List<ReportCategory> CATALOG =
       List.of(
-          new ReportCategory("CROWD_LEVEL", false, true),
-          new ReportCategory("ON_SITE_PROBLEM", false, false),
-          new ReportCategory("LOST_AND_FOUND", true, false));
+          new ReportCategory("CROWD_LEVEL", "CROWD_LEVEL", false, true),
+          new ReportCategory("ON_SITE_PROBLEM", "ON_SITE_PROBLEM", false, false),
+          new ReportCategory("LOST_AND_FOUND", "LOST_AND_FOUND", true, false));
 
   private final EventRepository events = mock(EventRepository.class);
   private final ReportCategoryRepository categories = mock(ReportCategoryRepository.class);

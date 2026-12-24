@@ -54,7 +54,7 @@ Crowded reaches every external system through an adapter ([ADR 0010](adr/0010-ex
 | Integration | Used by | Direction and protocol | In the MVP | When it fails |
 |---|---|---|---|---|
 | Ticket extraction (Groq) | Core | Core calls Groq's OpenAI-compatible API, HTTPS and JSON | Yes | Typed event code |
-| AI provider (alert drafts, report grouping) | Core, Jobs | Crowded calls the provider, HTTPS and JSON | Yes | Manual alerts, rule-based grouping of reports |
+| Alert drafts, report grouping (Groq) | Core, Jobs | Crowded calls Groq's OpenAI-compatible API, HTTPS and JSON | Yes | Manual alerts, rule-based grouping of reports |
 | IPMA (weather) | Jobs | Crowded polls IPMA's open data, HTTPS and JSON | Yes | Last known forecast and warnings with their time, no notification from invalid data |
 | Maps and routes (OpenStreetMap) | Participant App | The app calls the tile server and the OSRM route servers, HTTPS | Yes (FR-056) | Venue address and a message that live data is unavailable |
 | Transport (Carris Metropolitana) | Participant App | The app reads the operator's open API (stops, arrivals, GTFS Realtime alerts), HTTPS | Yes (FR-055) | A message that live transport data is unavailable |
@@ -73,16 +73,16 @@ Intervals, timeouts and rate limits below are initial values. They are checked w
 ### AI Provider
 
 - **Purpose.** Three assisted tasks: extracting the event code and ticket details from an imported ticket and drafting alerts for organizers (Core), and grouping similar incident reports (Jobs). The [Responsible AI Opportunity Assessment](responsible-ai-opportunity-assessment.md) describes them and how they are evaluated.
-- **Model.** Ticket extraction uses `qwen/qwen3.8-27b` on Groq's free plan, over HTTPS with the key in `GROQ_API_KEY` ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Alert drafts use the same model and key ([ADR 0025](adr/0025-groq-for-alert-drafts.md)). The vendor for report grouping is still open (ADR 0010).
+- **Model.** Ticket extraction uses `qwen/qwen3.8-27b` on Groq's free plan, over HTTPS with the key in `GROQ_API_KEY` ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Alert drafts ([ADR 0025](adr/0025-groq-for-alert-drafts.md)) and report grouping ([ADR 0026](adr/0026-groq-for-report-grouping.md)) use the same model and key.
 - **Protocol.** JSON and structured output: the response must match a fixed schema for each task.
 - **Data sent.**
   - *Ticket extraction:* text extracted locally from the ticket PDF, or read locally by OCR (Tesseract in Core, [ADR 0024](adr/0024-tesseract-for-reading-ticket-pictures.md)) from the screenshot, with personal data (name, email, tax number) and entry codes removed (SR-004, SR-018). Entry codes are decoded locally, without AI (FR-070).
   - *Alert drafts:* the event's current state (crowd level, queues, open incidents) and the organizer's short input.
   - *Report grouping:* category, time and description of each report, without the reporter's identity (SR-007).
 - **Data received.** Only the fields of the schema: the event code and the gate, sector and seat for a ticket, a draft text for an alert, and groups of report ids with a short summary for incidents.
-- **Limits.** Ticket extraction has a 25 second timeout, so it completes within 30 seconds (NFR-009); Groq answered in under a second in the evaluation. Alert drafts have a 10 second timeout. AI requests are rate limited per user and per organization to control cost and stay within the provider's free plan.
+- **Limits.** Ticket extraction has a 25 second timeout, so it completes within 30 seconds (NFR-009); Groq answered in under a second in the evaluation. Alert drafts have a 10 second timeout, and report grouping 5 seconds. AI requests are rate limited per user and per organization, and those of report grouping per event, to control cost and stay within the provider's free plan.
 - **Safety.** Ticket files and organization input are treated as untrusted. Output that does not match the schema is discarded, and the AI never performs actions (SR-005). The extracted event code only links a ticket on an exact match with a registered event, and the participant then sees the registered event's data, not the extraction. Gate, sector and seat never decide anything and are shown only on the participant's own ticket. Drafts and summaries are labelled as AI-generated until approved (NFR-007).
-- **Failures.** If the model or the provider is unavailable, too slow or returns invalid output, the participant is asked for the event code, or the organizer gets the manual alert editor, at once, and reports are grouped by category and time window (NFR-006, FR-053). Grouping jobs are retried later through the broker.
+- **Failures.** If the model or the provider is unavailable, too slow or returns invalid output, the participant is asked for the event code, or the organizer gets the manual alert editor, at once, and reports are grouped by category, place and time window at once (NFR-006, FR-053).
 
 ### IPMA (Weather)
 

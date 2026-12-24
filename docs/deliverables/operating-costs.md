@@ -5,7 +5,7 @@ What it costs to run Crowded each month: the infrastructure of the [Deployment V
 - **A. The MVP as built in this course:** one production environment that also plays development and staging ([ADR 0013](adr/0013-single-azure-vm-docker-swarm-with-terraform.md#environments)), demo traffic, paid from the Azure for Students credit.
 - **B. A real launch after the MVP:** the three environments of ADR 0013, real participants and a paid AI provider for alert drafts and report grouping.
 
-Ticket extraction runs on Groq's free plan ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)): no money per call, and no memory or CPU on the VM.
+Ticket extraction, alert drafts and report grouping run on Groq's free plan ([ADR 0020](adr/0020-groq-for-ticket-extraction.md), [ADR 0025](adr/0025-groq-for-alert-drafts.md), [ADR 0026](adr/0026-groq-for-report-grouping.md)): no money per call, and no memory or CPU on the VM. The prices below for the last two are what a paid provider would cost, for a launch that outgrows the free plan.
 
 Team work is not an operating cost and is not included.
 
@@ -145,4 +145,4 @@ The range comes mostly from the choice of AI model, which the evaluation decides
    - make the repository public, which makes Actions free, if the course allows it;
    - set a small budget (for example US$20 a month) on the owner's account;
    - cut minutes: cancel superseded runs, which pull requests already do, and skip unchanged apps, which is already done. The release on `main` repeats the checks by design ([ADR 0011](adr/0011-ci-pipeline-and-vulnerability-policy.md)), and that is where most of the minutes go.
-3. **AI model.** Ticket extraction is decided: Groq's free plan ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). For alert drafts and report grouping, start with the cheapest model and move up only if their evaluation shows its accuracy is not enough.
+3. **AI model.** Ticket extraction is decided: Groq's free plan ([ADR 0020](adr/0020-groq-for-ticket-extraction.md)). Alert drafts and report grouping use it too ([ADR 0025](adr/0025-groq-for-alert-drafts.md), [ADR 0026](adr/0026-groq-for-report-grouping.md)). A paid model is considered only when an evaluation shows its accuracy is not enough, or the volume passes the plan's daily limits.
