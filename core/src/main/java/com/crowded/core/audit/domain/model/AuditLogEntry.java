@@ -56,6 +56,20 @@ public final class AuditLogEntry {
         UUID.randomUUID(), actorId, eventId, action, entityType, entityId, details, now);
   }
 
+  /** A stored entry; {@code actorId} is null once the actor's account is deleted. */
+  public static AuditLogEntry restore(
+      UUID id,
+      UUID actorId,
+      UUID eventId,
+      String action,
+      String entityType,
+      UUID entityId,
+      Map<String, Object> details,
+      Instant occurredAt) {
+    return new AuditLogEntry(
+        id, actorId, eventId, action, entityType, entityId, details, occurredAt);
+  }
+
   public UUID getId() {
     return id;
   }

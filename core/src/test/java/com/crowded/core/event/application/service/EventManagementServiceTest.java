@@ -325,7 +325,7 @@ class EventManagementServiceTest {
   }
 
   @Test
-  void deletesAnEventNobodyIsConnectedToAndAuditsItApart() {
+  void deletesAnEventNobodyIsConnectedToAndAuditsIt() {
     Event event = givenEvent();
 
     service.delete(MEMBER, event.getId());
@@ -335,7 +335,7 @@ class EventManagementServiceTest {
     verify(audit)
         .record(
             MEMBER,
-            null,
+            event.getId(),
             "EVENT_DELETED",
             "Event",
             event.getId(),

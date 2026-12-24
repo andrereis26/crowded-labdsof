@@ -2,10 +2,10 @@
 # Tests a crowded-database image (ADR 0012) against throwaway PostgreSQL
 # databases, the way a deployment runs it:
 #   1. without the seed: migrates an empty database, a second run changes
-#      nothing, no demo data, and each service user writes only its own tables
-#      and cannot change the schema;
-#   2. with the seed: the demo data is there, its passwords are hashed, and a
-#      second run changes nothing either.
+#      nothing, no demo data, each service user writes only its own tables and
+#      cannot change the schema, and nobody edits or deletes an audit entry;
+#   2. with the seed: the demo data is there, its passwords are hashed, a second
+#      run changes nothing either, and audit entries outlive their event.
 # Usage: scripts/ci/test-database.sh <image>
 
 set -euo pipefail
@@ -115,6 +115,16 @@ expect_denied "${db}" crowded_jobs "${JOBS_PASSWORD}" "${core_write}"
 expect_denied "${db}" crowded_jobs "${JOBS_PASSWORD}" "${notifications_write}"
 pass "each service user writes only the tables it owns"
 
+audit_insert="INSERT INTO audit_log_entry (id, action, entity_type, entity_id, details, occurred_at)
+  VALUES (gen_random_uuid(), 'TEST', 'Test', gen_random_uuid(), '{}', now())"
+expect_ok "${db}" crowded_core "${CORE_PASSWORD}" "${audit_insert}"
+expect_denied "${db}" crowded_core "${CORE_PASSWORD}" "UPDATE audit_log_entry SET action = 'EDITED'"
+expect_denied "${db}" crowded_core "${CORE_PASSWORD}" 'DELETE FROM audit_log_entry'
+expect_denied "${db}" crowded_core "${CORE_PASSWORD}" 'TRUNCATE audit_log_entry'
+expect_denied "${db}" crowded_jobs "${JOBS_PASSWORD}" "${audit_insert}"
+expect_denied "${db}" crowded_notifications "${NOTIFICATIONS_PASSWORD}" "${audit_insert}"
+pass "the audit log only grows, and only Core adds to it"
+
 # 2. With the seed ---------------------------------------------------------------
 
 db="${RUN_ID}-seeded"
@@ -139,5 +149,17 @@ pass "the demo data has ticketed and public events, both kinds of connection and
   "SELECT count(*) FROM app_user WHERE password_hash NOT LIKE '{bcrypt}\$2a\$10\$%' OR length(password_hash) <> 68")" == 0 ]] \
   || fail "a demo password is not a bcrypt hash"
 pass "demo passwords are stored as bcrypt hashes"
+
+# Core deletes an event and a user that the audit log mentions.
+audited="FROM audit_log_entry WHERE id = 'a0000000-0000-4000-8000-0000000000b3'"
+event="$(sql "${db}" crowded "${OWNER_PASSWORD}" "SELECT event_id ${audited}")"
+actor="$(sql "${db}" crowded "${OWNER_PASSWORD}" "SELECT actor_id ${audited}")"
+expect_ok "${db}" crowded_core "${CORE_PASSWORD}" "DELETE FROM event WHERE id = '${event}'"
+[[ "$(sql "${db}" crowded "${OWNER_PASSWORD}" "SELECT event_id ${audited}")" == "${event}" ]] \
+  || fail "deleting an event changed its audit entry"
+expect_ok "${db}" crowded_core "${CORE_PASSWORD}" "DELETE FROM app_user WHERE id = '${actor}'"
+[[ "$(sql "${db}" crowded "${OWNER_PASSWORD}" "SELECT actor_id IS NULL ${audited}")" == t ]] \
+  || fail "deleting a user did not remove them from their audit entry"
+pass "audit entries outlive their event, and lose only a deleted user's id"
 
 echo "${IMAGE} passed."

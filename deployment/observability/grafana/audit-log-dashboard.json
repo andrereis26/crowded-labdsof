@@ -1,0 +1,133 @@
+{
+  "uid": "crowded-audit-log",
+  "title": "Audit log",
+  "tags": [
+    "crowded"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "event",
+        "label": "Event id",
+        "type": "textbox",
+        "description": "Only this event's entries; empty for all.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "actor",
+        "label": "Actor id",
+        "type": "textbox",
+        "description": "Only what this user did; empty for everyone.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Audited actions",
+      "description": "Actions recorded in the audit log, by kind.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "sum by (action) (count_over_time({service=\"core\"} |= \"\\\"audit\\\"\" | json action=\"audit.action\", eventId=\"audit.eventId\", actorId=\"audit.actorId\", entityType=\"audit.entityType\", entityId=\"audit.entityId\" | action != \"\" | eventId =~ \"$event.*\" | actorId =~ \"$actor.*\" [$__interval]))",
+          "legendFormat": "{{action}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Entries",
+      "description": "Who did what and when, the newest first. Logs are kept 14 days; the whole audit log is in the database: GET /api/admin/events/{eventId}/audit-log.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 16
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "expr": "{service=\"core\"} |= \"\\\"audit\\\"\" | json action=\"audit.action\", eventId=\"audit.eventId\", actorId=\"audit.actorId\", entityType=\"audit.entityType\", entityId=\"audit.entityId\" | action != \"\" | eventId =~ \"$event.*\" | actorId =~ \"$actor.*\" | line_format \"{{.action}} · {{.entityType}} {{.entityId}} · by {{.actorId}}{{if .eventId}} · event {{.eventId}}{{end}}\""
+        }
+      ]
+    }
+  ]
+}

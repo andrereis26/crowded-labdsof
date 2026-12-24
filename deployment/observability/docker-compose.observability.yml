@@ -112,6 +112,8 @@ services:
         target: /etc/grafana/provisioning/dashboards/notifications.json
       - source: grafana_service_levels_dashboard
         target: /etc/grafana/provisioning/dashboards/service-levels.json
+      - source: grafana_audit_log_dashboard
+        target: /etc/grafana/provisioning/dashboards/audit-log.json
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -162,3 +164,6 @@ configs:
   grafana_service_levels_dashboard:
     file: ./observability/grafana/service-levels-dashboard.json
     name: crowded_grafana_service_levels_dashboard_${OBSERVABILITY_CONF_VERSION:?OBSERVABILITY_CONF_VERSION is required}
+  grafana_audit_log_dashboard:
+    file: ./observability/grafana/audit-log-dashboard.json
+    name: crowded_grafana_audit_log_dashboard_${OBSERVABILITY_CONF_VERSION:?OBSERVABILITY_CONF_VERSION is required}
