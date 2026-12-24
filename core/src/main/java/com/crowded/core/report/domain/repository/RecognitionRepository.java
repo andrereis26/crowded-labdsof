@@ -21,4 +21,7 @@ public interface RecognitionRepository {
 
   /** The recognitions of any of {@code reportIds}; empty for none. */
   List<Recognition> findByReports(Collection<UUID> reportIds);
+
+  /** Deletes the recognitions of {@code reportIds}, in the caller's transaction. */
+  void removeByReports(Collection<UUID> reportIds);
 }

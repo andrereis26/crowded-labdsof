@@ -17,4 +17,7 @@ public interface ReportPhotoRepository {
 
   /** Which of {@code reportIds} have a photo, without reading the photos. */
   Set<UUID> findReportsWithPhoto(Collection<UUID> reportIds);
+
+  /** Deletes the photos of {@code reportIds}, in the caller's transaction. */
+  void removeByReports(Collection<UUID> reportIds);
 }

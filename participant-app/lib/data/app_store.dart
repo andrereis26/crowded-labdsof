@@ -356,9 +356,20 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Deletes the account and its personal data (C3). Reports stay,
-  /// without a link to the account.
-  void deleteAccount() {
+  /// Deletes the account and its personal data in Core (C3), confirmed with
+  /// its [password], and then everything the device kept. Reports and answers
+  /// stay, without a link to the account. Returns an error message, or null
+  /// when deleted.
+  Future<String?> deleteAccount({required String password}) async {
+    try {
+      await _auth.deleteAccount(password: password);
+    } on AuthException catch (e) {
+      return switch (e.code) {
+        'WRONG_PASSWORD' => 'A palavra-passe está errada.',
+        'RATE_LIMITED' || 'NETWORK' => _authError(e.code),
+        _ => 'Não foi possível apagar a conta agora. Tenta novamente.',
+      };
+    }
     _tickets = [];
     _public = {};
     _left = {};
@@ -372,9 +383,12 @@ class AppStore extends ChangeNotifier {
     pendingImport = null;
     // Notifications deletes the account's devices with it.
     unawaited(_leavePush(null));
-    unawaited(_auth.signOut());
+    // The next account on this device gives its own consent.
+    locationAllowed = false;
+    _organizationSession = false;
     _session = null;
     notifyListeners();
+    return null;
   }
 
   static bool _looksLikeEmail(String value) =>

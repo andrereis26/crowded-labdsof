@@ -206,6 +206,18 @@ class FakeAuth implements AuthApi {
   @override
   Future<void> signOut() async {}
 
+  /// Core's refusal to delete the account; null to delete it.
+  String? deletionRefusal;
+
+  /// The passwords the deletion was confirmed with.
+  final deletions = <String>[];
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    deletions.add(password);
+    if (deletionRefusal != null) throw AuthException(deletionRefusal!);
+  }
+
   @override
   http.Client client() => http.Client();
 

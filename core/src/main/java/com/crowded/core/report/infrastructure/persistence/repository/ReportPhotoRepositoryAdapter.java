@@ -36,4 +36,10 @@ class ReportPhotoRepositoryAdapter implements ReportPhotoRepository {
   public Set<UUID> findReportsWithPhoto(Collection<UUID> reportIds) {
     return reportIds.isEmpty() ? Set.of() : Set.copyOf(photos.findReportIdsIn(reportIds));
   }
+
+  @Override
+  public void removeByReports(Collection<UUID> reportIds) {
+    // In one statement, so the photos' bytes are not read.
+    photos.deleteAllByIdInBatch(reportIds);
+  }
 }

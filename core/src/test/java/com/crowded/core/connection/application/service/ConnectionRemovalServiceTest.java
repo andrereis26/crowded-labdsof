@@ -17,6 +17,7 @@ import com.crowded.core.event.application.service.LiveEventPages;
 import com.crowded.core.shared.domain.exception.NotFoundException;
 import com.crowded.core.ticket.domain.repository.TicketRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -100,5 +101,21 @@ class ConnectionRemovalServiceTest {
             e -> assertThat(e.getCode()).isEqualTo("CONNECTION_NOT_FOUND"));
 
     verifyNoInteractions(live);
+  }
+
+  @Test
+  void endsTheStreamsOfEveryEventOfADeletedAccountOnce() {
+    UUID other = UUID.randomUUID();
+    when(connections.findByUser(USER))
+        .thenReturn(
+            List.of(
+                EventConnection.restore(UUID.randomUUID(), USER, EVENT, NOW),
+                EventConnection.restore(UUID.randomUUID(), USER, EVENT, NOW),
+                EventConnection.restore(UUID.randomUUID(), USER, other, NOW)));
+
+    service.endLiveAccessOf(USER);
+
+    verify(live).endAccess(USER, EVENT);
+    verify(live).endAccess(USER, other);
   }
 }

@@ -45,6 +45,7 @@ Based on the [Domain Model](../../README.md#domain-model), the diagram specifies
 - **Recovery after a change:** `EventChange.ticketStillValid` and `EventChange.refundInfo` tell participants what a cancellation, postponement or relocation means for them (FR-075). Both are nullable, because the organization does not always provide them, and the app then says that the information is not available instead of guessing.
 - **Notification cause:** `Notification.causeId` points to the `EventChange`, `Alert`, `WeatherWarning` or `Incident` that triggered it, and the notification type says which. It has no foreign key because those tables belong to Core and the id arrives in the message ([ADR 0002](adr/0002-shared-database-with-table-ownership.md), [ADR 0003](adr/0003-rabbitmq-for-asynchronous-messaging.md)). It makes each notification traceable to its disruption and lets us measure delivery time against NFR-001.
 - **Audit log:** entries are only added: no service's database user can edit or delete one (SR-006). `AuditLogEntry.eventId` has no foreign key, so the entries of a deleted event stay. Deleting a user clears `actorId`.
+- **Account deletion:** the foreign keys to `User` delete what belongs to the user (connections, tickets, notifications, settings, devices, recognitions). `Report.userId`, `Confirmation.userId` and `SurveyResponse.userId` become null instead, so the contribution stays anonymous.
 
 ## External Integrations
 

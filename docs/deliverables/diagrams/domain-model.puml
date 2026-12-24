@@ -457,17 +457,17 @@ Organization "1" -[norank]-> "0..*" Alert : approves & sends
 Event "1" -down- "0..*" EventSurvey : event page
 EventSurvey "1" *-down- "0..*" SurveyOption
 EventSurvey "1" *-down- "0..*" SurveyResponse
-User "1" -[norank]- "0..*" SurveyResponse
+User "0..1" -[norank]- "0..*" SurveyResponse
 
 ' --- Reports, confirmations & incidents (left of Event)
 Event "1" -left- "0..*" Report
-User "1" -[norank]-> "0..*" Report : reports\n(identity not public)
+User "0..1" -[norank]-> "0..*" Report : reports\n(identity not public)
 Report "0..*" -down-> "1" ReportCategory : classified as
 Event "1" *-[norank]- "0..*" EventCategorySetting : set by organization
 EventCategorySetting "0..*" -down-> "1" ReportCategory
 Report "1" *-down- "0..*" Confirmation
 Report "1" *-down- "0..1" ReportPhoto
-User "1" -[norank]-> "0..*" Confirmation : answers\n(anonymous)
+User "0..1" -[norank]-> "0..*" Confirmation : answers\n(anonymous)
 Report *-down- Confidence
 Confidence .down.> ConfidenceLevel
 Incident "1" o-down- "1..*" Report : groups

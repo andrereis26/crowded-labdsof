@@ -14,8 +14,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * What a participant saw at an event. Who reported it is kept, for their history and to delete it
- * with their account, but never shown to anyone else.
+ * What a participant saw at an event. Who reported it is kept for their history, until they delete
+ * their account, but never shown to anyone else.
  */
 public final class Report {
 
@@ -27,10 +27,10 @@ public final class Report {
 
   private final UUID id;
   private final UUID eventId;
-  private final UUID reporterId;
+  private UUID reporterId;
   private final String categoryCode;
   private final ReportDetail detail;
-  private final ReportDescription description;
+  private ReportDescription description;
   private final Instant reportedAt;
   private final boolean locationVerified;
   private Confidence confidence;
@@ -49,7 +49,7 @@ public final class Report {
       UUID incidentId) {
     this.id = Objects.requireNonNull(id, "id");
     this.eventId = Objects.requireNonNull(eventId, "eventId");
-    this.reporterId = Objects.requireNonNull(reporterId, "reporterId");
+    this.reporterId = reporterId;
     this.categoryCode = Objects.requireNonNull(categoryCode, "categoryCode");
     this.detail = Objects.requireNonNull(detail, "detail");
     this.description = description;
@@ -96,7 +96,7 @@ public final class Report {
     return new Report(
         UUID.randomUUID(),
         event.getId(),
-        reporterId,
+        Objects.requireNonNull(reporterId, "reporterId"),
         category.code(),
         detail,
         description,
@@ -109,6 +109,7 @@ public final class Report {
   /**
    * A stored report, as it was saved.
    *
+   * @param reporterId null once the reporter's account is deleted
    * @param incidentId the incident it was grouped into; null while it is in none
    */
   public static Report restore(
@@ -227,6 +228,22 @@ public final class Report {
   }
 
   /**
+   * Forgets who sent this report, whose account is being deleted. The text of a personal category
+   * goes too: it is about the reporter, such as how to return what they lost.
+   *
+   * @throws IllegalArgumentException when {@code category} is not the report's
+   */
+  public void anonymize(ReportCategory category) {
+    if (!category.code().equals(categoryCode)) {
+      throw new IllegalArgumentException("Not the category of " + this);
+    }
+    reporterId = null;
+    if (category.personal()) {
+      description = null;
+    }
+  }
+
+  /**
    * Whether other participants confirmed this report: its category asks them to at {@code event}
    * and the confidence is high. Its reporter sees this; the score itself stays with the
    * organization.
@@ -281,6 +298,7 @@ public final class Report {
     return eventId;
   }
 
+  /** Null once the reporter's account is deleted. */
   public UUID getReporterId() {
     return reporterId;
   }
@@ -293,7 +311,7 @@ public final class Report {
     return detail;
   }
 
-  /** Null when nothing was written. */
+  /** Null when nothing was written, or what was written went with the reporter's account. */
   public ReportDescription getDescription() {
     return description;
   }

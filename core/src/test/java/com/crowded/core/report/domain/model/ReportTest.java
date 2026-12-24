@@ -401,4 +401,45 @@ class ReportTest {
         new ConfirmationSettings(Set.of("QUEUE_LENGTH"), ConfirmationRules.DEFAULT),
         null);
   }
+
+  @Test
+  void forgetsItsReporterButKeepsWhatTheySaw() {
+    Report report = written(PROBLEM);
+
+    report.anonymize(PROBLEM);
+
+    assertThat(report.getReporterId()).isNull();
+    assertThat(report.getDescription().text()).isEqualTo("Liga para o 912345678.");
+    assertThat(report.getReportedAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void forgetsTheTextOfAPersonalCategoryToo() {
+    Report report = written(LOST);
+
+    report.anonymize(LOST);
+
+    assertThat(report.getReporterId()).isNull();
+    assertThat(report.getDescription()).isNull();
+  }
+
+  @Test
+  void isAnonymizedOnlyWithItsOwnCategory() {
+    Report report = written(LOST);
+
+    assertThatThrownBy(() -> report.anonymize(PROBLEM))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(report.getReporterId()).isEqualTo(REPORTER);
+  }
+
+  private static Report written(ReportCategory category) {
+    return Report.submit(
+        event(EventStatus.ONGOING),
+        category,
+        REPORTER,
+        NOTHING,
+        ReportDescription.ofNullable("Liga para o 912345678."),
+        NEAR,
+        NOW);
+  }
 }

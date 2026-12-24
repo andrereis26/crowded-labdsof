@@ -37,6 +37,11 @@ class UserRepositoryAdapter implements UserRepository {
   }
 
   @Override
+  public Optional<UserAccount> lockAccountById(UUID id) {
+    return users.lockById(id).map(mapper::toAccount);
+  }
+
+  @Override
   public Optional<UserAccount> findAccountByEmail(Email email) {
     return users.findByEmail(email.value()).map(mapper::toAccount);
   }
@@ -79,5 +84,12 @@ class UserRepositoryAdapter implements UserRepository {
   public void savePasswordChange(UserAccount account) {
     users.updateChosenPassword(
         account.getId(), account.getPasswordHash(), account.getLastSignedInAt());
+  }
+
+  @Override
+  public void remove(UserAccount account) {
+    users.deleteById(account.getId());
+    // Now, so a failure is known before the sessions end.
+    users.flush();
   }
 }

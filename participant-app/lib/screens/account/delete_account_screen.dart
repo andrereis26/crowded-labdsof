@@ -20,12 +20,20 @@ class DeleteAccountScreen extends StatefulWidget {
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   final _confirmation = TextEditingController();
   final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _confirmation.addListener(() => setState(() {}));
     _password.addListener(() => setState(() {}));
+    // Opened directly, the events to count are not loaded yet. The load
+    // notifies the store, so it starts after the first frame.
+    final store = AppStore.read(context);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => store.refreshConnections(),
+    );
   }
 
   @override
@@ -38,10 +46,23 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   bool get _confirmed =>
       _confirmation.text.trim() == DeleteAccountScreen.confirmationWord;
 
-  void _delete(AppStore store) {
-    store.deleteAccount();
+  Future<void> _delete(AppStore store) async {
     final messenger = ScaffoldMessenger.of(context);
-    context.go('/sign-in');
+    final router = GoRouter.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await store.deleteAccount(password: _password.text);
+    if (error != null) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    router.go('/sign-in');
     messenger.showSnackBar(
       const SnackBar(content: Text('A tua conta foi apagada.')),
     );
@@ -52,6 +73,8 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final store = AppStore.of(context);
     final tickets = store.tickets.length;
     final publicEvents = store.publicEvents.length;
+    final counted =
+        store.connectionsApi == null || store.connectionsSyncedAt != null;
 
     Widget item(IconData icon, String text) => Row(
       spacing: 10,
@@ -113,13 +136,17 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         children: [
           item(
             Icons.confirmation_number_outlined,
-            tickets == 1
+            !counted
+                ? 'Os teus bilhetes e os respetivos códigos de entrada'
+                : tickets == 1
                 ? '1 bilhete e o respetivo código de entrada'
                 : '$tickets bilhetes e os respetivos códigos de entrada',
           ),
           item(
             Icons.calendar_today_outlined,
-            publicEvents == 1
+            !counted
+                ? 'Os eventos públicos a que estás ligado'
+                : publicEvents == 1
                 ? '1 evento público a que estás ligado'
                 : '$publicEvents eventos públicos a que estás ligado',
           ),
@@ -143,8 +170,8 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               ),
               Expanded(
                 child: Text(
-                  'Os reportes que fizeste ficam anónimos, sem ligação à tua '
-                  'conta.',
+                  'Os reportes que fizeste e as tuas respostas ficam anónimos, '
+                  'sem ligação à tua conta.',
                   style: AppTextStyles.label.copyWith(
                     fontWeight: FontWeight.w400,
                     height: 1.4,
@@ -183,12 +210,20 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             obscureText: true,
             autofillHints: const [AutofillHints.password],
           ),
+          if (_error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error!,
+                style: AppTextStyles.caption.copyWith(color: AppColors.danger),
+              ),
+            ),
         ],
       ),
       AppButton.danger(
-        label: 'Apagar conta definitivamente',
+        label: _busy ? 'A apagar a conta' : 'Apagar conta definitivamente',
         icon: Icons.delete_outline,
-        onPressed: _confirmed && _password.text.isNotEmpty
+        onPressed: !_busy && _confirmed && _password.text.isNotEmpty
             ? () => _delete(store)
             : null,
       ),

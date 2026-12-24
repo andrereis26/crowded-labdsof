@@ -277,6 +277,23 @@ public final class UserAccount {
     }
   }
 
+  /**
+   * Checks that its owner may delete this account for good: only a participant, as an administrator
+   * manages the other accounts, and only with the password.
+   *
+   * @param passwordMatches whether the password given matched this account's hash
+   * @throws NotAllowedException when the account is not a participant's or the password is wrong
+   */
+  public void checkCanBeDeleted(boolean passwordMatches) {
+    if (role != Role.PARTICIPANT) {
+      throw new NotAllowedException(
+          "PARTICIPANTS_ONLY", "Only participants delete their own account.");
+    }
+    if (!passwordMatches) {
+      throw new NotAllowedException("WRONG_PASSWORD", "The password is wrong.");
+    }
+  }
+
   /** Whether the participant currently lets Crowded check their location. */
   public boolean hasLocationConsent() {
     return locationConsent != null && locationConsent.granted();

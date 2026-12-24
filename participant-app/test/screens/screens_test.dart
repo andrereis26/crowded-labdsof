@@ -79,6 +79,14 @@ class _FakeAuthApi implements AuthApi {
   Future<void> signOut() async => signOuts++;
 
   @override
+  Future<void> deleteAccount({required String password}) async {
+    if (accounts[_email] != password) {
+      throw const AuthException('WRONG_PASSWORD');
+    }
+    accounts.remove(_email);
+  }
+
+  @override
   http.Client client() => http.Client();
 
   @override
@@ -1949,6 +1957,7 @@ void main() {
     expect(store.signedIn, isFalse);
     expect(store.tickets, isEmpty);
     expect(find.text('A tua conta foi apagada.'), findsOneWidget);
+    expect(find.text('Criar conta'), findsWidgets);
   });
 
   group('P11–P12 report', () {

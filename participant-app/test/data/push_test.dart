@@ -40,6 +40,10 @@ class _Auth implements AuthApi {
   Future<void> signOut() async => calls.add('signOut');
 
   @override
+  Future<void> deleteAccount({required String password}) async =>
+      calls.add('deleteAccount');
+
+  @override
   http.Client client() => http.Client();
 
   @override

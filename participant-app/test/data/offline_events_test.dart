@@ -223,7 +223,7 @@ void main() {
       await store.restoreSession();
       await _settle();
 
-      store.deleteAccount();
+      await store.deleteAccount(password: 'Certa-1!'); // ggignore
       await _settle();
 
       expect(cache.kept, isNull);

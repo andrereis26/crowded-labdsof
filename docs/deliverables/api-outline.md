@@ -38,7 +38,7 @@ These endpoints are used by several journeys and are described once.
 | POST | `/auth/logout` | End the session at once: delete the refresh token, deny the access token in Core and Notifications until it expires, and clear the cookies, which page scripts cannot delete (SR-026). `204` even without a session, and with an expired access token. The app deletes its cached event data and entry codes (SR-023). | The `crowded_refresh` cookie, or `refreshToken` | `204` | Public (with a refresh token) |
 | GET | `/me` | Current user. Each app calls it at start-up to know who is signed in and which pages to show; `401` when no one is. | – | `id`, `email`, `name` (a member's), `role`, `organizationId`; `locationConsentGranted` once location consent is stored | Signed-in |
 | PUT | `/me/location-consent` | Grant or withdraw location consent (SR-009), stored with when it changed, so the app asks once and only participants who gave it are asked to confirm reports (FR-057). It covers only the presence check of reports and confirmations, never the way to a venue. | `granted` | `granted`. Errors: `PARTICIPANTS_ONLY` | Participant |
-| DELETE | `/me` | Delete the account and its personal data, and publish `UserDeleted` (FR-042). | – | – | Participant |
+| DELETE | `/me` | Permanently delete the account and its personal data, confirmed with the password (FR-042): tickets, connections, notifications and their settings, devices, consents and recognitions, in every component and in one transaction. Reports, confirmations and survey answers stay without the link to the user; the photos of the reports are deleted, and so is the text of those in a category that may hold personal data (lost and found). Every session ends at once, on every device, and the cookies are cleared. Audited (`ACCOUNT_DELETED`) without personal data, and rate-limited per account. | `password` | `204`. Errors: `WRONG_PASSWORD` (`403`), `PARTICIPANTS_ONLY`, `RATE_LIMITED` | Participant |
 
 ### Event page (Core)
 
@@ -186,7 +186,6 @@ Messages are JSON, published to the topic exchange `crowded.events` with the mes
 | `ReportSubmitted` | Core | Jobs | `eventId`, `reportId` | Jobs groups the report with similar ones, by category and time window when the AI is unavailable (FR-053). |
 | `ReportsGrouped` | Jobs | Core | `eventId`, `groupingMethod`, `groups[]` {`reportIds[]`, `summary`} | Core creates or updates incidents; AI summaries are labelled until the organization acts on them (FR-053, NFR-007). |
 | `NotificationRequested` | Core | Notifications | `messageId`, `type`, `eventId`, `causeId`, `userIds[]` | Notifications notifies the participants connected to the event or, when `userIds` is not empty, only those users. |
-| `UserDeleted` | Core | Notifications | `userId` | Notifications deletes the user's notifications, settings and device tokens (FR-042). |
 
 Core publishes `NotificationRequested` with the `type` and `causeId` that the `Notification` will have:
 

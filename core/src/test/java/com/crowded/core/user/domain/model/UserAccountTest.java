@@ -266,4 +266,18 @@ class UserAccountTest {
         .isNotEqualTo(UserAccount.registerParticipant(EMAIL, "hash", NOW));
     assertThat(account.toString()).doesNotContain("hash");
   }
+
+  @Test
+  void onlyAParticipantWithThePasswordDeletesTheirAccount() {
+    UserAccount participant = UserAccount.registerParticipant(EMAIL, "hash", NOW);
+    UserAccount member = UserAccount.addMember(ORGANIZATION, "Rita", EMAIL, "hash", NOW);
+
+    participant.checkCanBeDeleted(true);
+    assertThatThrownBy(() -> participant.checkCanBeDeleted(false))
+        .isInstanceOfSatisfying(
+            NotAllowedException.class, e -> assertThat(e.getCode()).isEqualTo("WRONG_PASSWORD"));
+    assertThatThrownBy(() -> member.checkCanBeDeleted(true))
+        .isInstanceOfSatisfying(
+            NotAllowedException.class, e -> assertThat(e.getCode()).isEqualTo("PARTICIPANTS_ONLY"));
+  }
 }

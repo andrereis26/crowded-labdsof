@@ -147,4 +147,5 @@ These flows use the same rules, retries and deduplication ([API Outline: Message
 |---|---|
 | Alert sent or resolved, urgent survey, confirmation request, incident status, recognition | Core → `NotificationRequested` (`OPERATIONAL_ALERT`, `ORGANIZATION_SURVEY`, `CONFIRMATION_REQUEST`, `INCIDENT_STATUS`, `RECOGNITION`) → Notifications |
 | Report grouping | Core → `ReportSubmitted` → Jobs → `ReportsGrouped` → Core. Without AI, Jobs groups by category and time window (FR-053). |
-| Account deletion | Core → `UserDeleted` → Notifications deletes the user's notifications, settings and device tokens (FR-042) |
+
+Deleting an account sends no message (FR-042). The services share one database, so its foreign keys delete the user's notifications, settings and device tokens in the same transaction as the account, and nothing is left behind if a message is late or lost.

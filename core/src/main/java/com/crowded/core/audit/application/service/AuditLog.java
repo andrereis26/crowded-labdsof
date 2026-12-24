@@ -30,7 +30,10 @@ public class AuditLog {
     this.clock = clock;
   }
 
-  /** Records that {@code actorId} did {@code action} to an entity of an event. */
+  /**
+   * Records that {@code actorId} did {@code action} to an entity of an event. Without an actor when
+   * the account that did it no longer exists.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   public void record(
       UUID actorId,
@@ -45,9 +48,11 @@ public class AuditLog {
     LoggingEventBuilder line =
         log.atInfo()
             .addKeyValue("audit.action", action)
-            .addKeyValue("audit.actorId", actorId)
             .addKeyValue("audit.entityType", entityType)
             .addKeyValue("audit.entityId", entityId);
+    if (actorId != null) {
+      line = line.addKeyValue("audit.actorId", actorId);
+    }
     if (eventId != null) {
       line = line.addKeyValue("audit.eventId", eventId);
     }
