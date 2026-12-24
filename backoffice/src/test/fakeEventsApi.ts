@@ -176,6 +176,17 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
       incidents = incidents.map((i) => (i.id === incidentId ? { ...i, status } : i))
       return status
     },
+    async splitIncident(incidentId, reportIds) {
+      check('splitIncident')
+      incidents = incidents.flatMap((i) => {
+        if (i.id !== incidentId) return [i]
+        const moved = i.reports.filter((r) => reportIds.includes(r.id))
+        return [
+          { ...i, id: `${i.id}-split`, title: 'Fila: Porta C', aiSummary: false, reports: moved },
+          { ...i, reports: i.reports.filter((r) => !reportIds.includes(r.id)) },
+        ]
+      })
+    },
   }
   return Object.assign(fake, { api })
 }

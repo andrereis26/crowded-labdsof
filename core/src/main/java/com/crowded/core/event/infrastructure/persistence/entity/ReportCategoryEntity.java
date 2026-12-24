@@ -12,6 +12,8 @@ public class ReportCategoryEntity {
 
   @Id private String code;
 
+  private String name;
+
   private boolean personal;
 
   @Column(name = "prompts_enabled_by_default")
@@ -23,6 +25,14 @@ public class ReportCategoryEntity {
 
   public void setCode(String code) {
     this.code = code;
+  }
+
+  public String getName() {
+    return name;
+  }
+
+  public void setName(String name) {
+    this.name = name;
   }
 
   public boolean isPersonal() {

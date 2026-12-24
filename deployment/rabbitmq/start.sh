@@ -50,17 +50,17 @@ umask 077
     "$(printf '%s' "${RABBITMQ_USERNAME}" | json_escape)"
   # Declaring a queue needs configure on it; binding it, write on the queue and
   # read on the exchange; its dead-letter exchange (the default one), write.
-  # Core publishes to crowded.events and consumes its queue; Jobs only
-  # publishes; Notifications only consumes.
+  # Core and Jobs publish to crowded.events and consume their queues;
+  # Notifications only consumes.
   cat <<'JSON'
     {"user": "crowded_core", "vhost": "/",
-     "configure": "^(crowded[.]events|core|core[.]dlq)$",
-     "write": "^(crowded[.]events|core|amq[.]default)$",
-     "read": "^(crowded[.]events|core)$"},
+     "configure": "^(crowded[.]events|core([.]reports)?([.]dlq)?)$",
+     "write": "^(crowded[.]events|core([.]reports)?|amq[.]default)$",
+     "read": "^(crowded[.]events|core([.]reports)?)$"},
     {"user": "crowded_jobs", "vhost": "/",
-     "configure": "^crowded[.]events$",
-     "write": "^crowded[.]events$",
-     "read": "^$"},
+     "configure": "^(crowded[.]events|jobs|jobs[.]dlq)$",
+     "write": "^(crowded[.]events|jobs|amq[.]default)$",
+     "read": "^(crowded[.]events|jobs)$"},
     {"user": "crowded_notifications", "vhost": "/",
      "configure": "^(crowded[.]events|notifications|notifications[.]dlq)$",
      "write": "^(notifications|amq[.]default)$",

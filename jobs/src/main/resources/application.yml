@@ -21,6 +21,20 @@ spring:
     # A snapshot counts as published only once the broker confirmed its message.
     publisher-confirm-type: simple
     connection-timeout: 5s
+    listener:
+      simple:
+        # Continues the trace of the message (its traceparent header), so these
+        # log lines carry the same traceId as Core's.
+        observation-enabled: true
+        # A failed message is retried after 5 s, 15 s and 30 s, all within
+        # 1 minute, then dead-lettered (Asynchronous Flows).
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 5s
+          multiplier: 3
+          max-interval: 30s
     template:
       # Sends the trace of the weather run (traceparent header), so Core logs
       # the message under the same traceId.
@@ -48,6 +62,20 @@ crowded:
     interval: 5m
     forecast-interval: 1h
     timeout: 10s
+  grouping:
+    # A new report is compared with the event's reports up to this far from it.
+    window: 30m
+    # Per hour, within the AI provider's daily limits that ticket imports and
+    # alert drafts share (ADR 0026); past it, reports are grouped by rules.
+    ai-requests-per-event: 60
+  ai:
+    # Past it, the report is grouped by rules at once.
+    grouping-timeout: 5s
+    # Groq compares the reports (ADR 0026). crowded.ai.groq.api-key has no
+    # default: without it, or with a blank one, reports are grouped by rules.
+    groq:
+      url: https://api.groq.com/openai/v1
+      model: qwen/qwen3.8-27b
 
 logging:
   structured:

@@ -30,15 +30,17 @@ class BrokerAuthenticationIT extends IntegrationTest {
   }
 
   @Test
-  void refusesJobsReadingAQueue() {
+  void refusesJobsReadingAnotherServicesQueue() {
     assertThatThrownBy(() -> rabbit.execute(channel -> channel.basicGet("core", true)))
         .hasStackTraceContaining("ACCESS_REFUSED");
   }
 
   @Test
-  void refusesJobsDeclaringAQueue() {
+  void refusesJobsAQueueOfItsOwnChoosing() {
     assertThatThrownBy(
-            () -> rabbit.execute(channel -> channel.queueDeclare("jobs", false, false, true, null)))
+            () ->
+                rabbit.execute(
+                    channel -> channel.queueDeclare("jobs-copy", false, false, true, null)))
         .hasStackTraceContaining("ACCESS_REFUSED");
   }
 }

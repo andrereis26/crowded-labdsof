@@ -44,6 +44,15 @@ public interface ReportRepository {
    */
   List<Report> lockConfident();
 
+  /**
+   * The reports among {@code ids} that are in no incident, the oldest first, locked until the
+   * caller's transaction ends, so a report is grouped only once; empty for none.
+   */
+  List<Report> lockUngrouped(Collection<UUID> ids);
+
+  /** Stores the incident the report is in now, in the caller's transaction. */
+  void updateIncident(Report report);
+
   /** The reports among {@code ids}, in no order; empty for none. */
   List<Report> findAllById(Collection<UUID> ids);
 

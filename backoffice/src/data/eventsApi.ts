@@ -90,6 +90,8 @@ export interface EventsApi {
     incidentId: string,
     status: Exclude<IncidentStatus, 'open'>,
   ): Promise<IncidentStatus>
+  /** Moves wrongly grouped reports out of the incident, to a new one of their own. */
+  splitIncident(incidentId: string, reportIds: string[]): Promise<void>
 }
 
 /** A refusal from Core, with its error code (API Outline). */
@@ -705,6 +707,9 @@ export function httpEventsApi(
       })
       return incidentStatuses[json.status]
     },
+    async splitIncident(incidentId, reportIds) {
+      await call('POST', `/incidents/${incidentId}/split`, { reportIds })
+    },
   }
 }
 
@@ -774,6 +779,10 @@ export function eventErrorMessage(code: string): string {
       return 'Este incidente já foi reconhecido ou resolvido. Recarrega a página.'
     case 'INCIDENT_ALREADY_RESOLVED':
       return 'Este incidente já foi resolvido. Recarrega a página.'
+    case 'REPORT_NOT_IN_INCIDENT':
+      return 'Este reporte já não está neste incidente. Recarrega a página.'
+    case 'SPLIT_LEAVES_NO_REPORTS':
+      return 'Tem de ficar pelo menos um reporte no incidente. Recarrega a página.'
     case 'ALREADY_RECOGNIZED':
       return 'Este reporte já foi marcado como útil. Recarrega a página.'
     case 'REPORT_NOT_FOUND':

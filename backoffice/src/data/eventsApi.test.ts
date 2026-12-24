@@ -675,6 +675,21 @@ describe('events in Core', () => {
     expect(eventErrorMessage('INCIDENT_NOT_FOUND')).toMatch(/já não existe/)
   })
 
+  it('splits reports out of an incident, and explains a refusal', async () => {
+    const split = recording(201, { incidentId: 'i-2' })
+    await httpEventsApi(split.fetchImpl, '/api').splitIncident('i-1', ['r-1'])
+    expect(split.calls[0].url).toBe('/api/incidents/i-1/split')
+    expect(split.calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(split.calls[0].init?.body))).toEqual({ reportIds: ['r-1'] })
+
+    const refused = recording(400, { code: 'REPORT_NOT_IN_INCIDENT' })
+    await expect(
+      httpEventsApi(refused.fetchImpl).splitIncident('i-1', ['r-1']),
+    ).rejects.toMatchObject({ code: 'REPORT_NOT_IN_INCIDENT' })
+    expect(eventErrorMessage('REPORT_NOT_IN_INCIDENT')).toMatch(/já não está neste incidente/)
+    expect(eventErrorMessage('SPLIT_LEAVES_NO_REPORTS')).toMatch(/pelo menos um reporte/)
+  })
+
   it('marks a report as helpful, and explains a refusal', async () => {
     const marked = recording(201, {
       recognitionId: 'g-1',

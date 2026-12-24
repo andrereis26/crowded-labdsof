@@ -22,8 +22,8 @@ Before this decision, Core, Jobs and Notifications shared one RabbitMQ user with
 
 | User | Configure | Write | Read |
 |---|---|---|---|
-| `crowded_core` | `crowded.events`, `core`, `core.dlq` | `crowded.events`, `core`, the default exchange | `crowded.events`, `core` |
-| `crowded_jobs` | `crowded.events` | `crowded.events` | Nothing |
+| `crowded_core` | `crowded.events`, `core`, `core.reports` and their `.dlq` | `crowded.events`, `core`, `core.reports`, the default exchange | `crowded.events`, `core`, `core.reports` |
+| `crowded_jobs` | `crowded.events`, `jobs`, `jobs.dlq` | `crowded.events`, `jobs`, the default exchange | `crowded.events`, `jobs` |
 | `crowded_notifications` | `crowded.events`, `notifications`, `notifications.dlq` | `notifications`, the default exchange | `crowded.events`, `notifications` |
 | `RABBITMQ_USERNAME` (administrator) | Everything | Everything | Everything |
 | `prometheus` (tag `monitoring`) | Nothing | Nothing | Nothing; only the metrics on port 15692 |

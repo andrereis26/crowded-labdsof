@@ -10,11 +10,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Row of {@code report}. */
+/**
+ * Row of {@code report}. An update writes only the columns that changed: an answer changes the
+ * confidence while the grouping sets the incident, and neither may undo the other.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "report")
 public class ReportEntity {
 

@@ -7,19 +7,24 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Base class of every integration test (ADR 0011). All of them share one set of containers, started
@@ -61,6 +66,13 @@ public abstract class IntegrationTest {
     DATABASE = TestDatabase.migrate(NETWORK, POSTGRES);
   }
 
+  /** SQL as the owner of the schema, for rows another service writes. */
+  protected static JdbcTemplate asOwner() {
+    return new JdbcTemplate(
+        new DriverManagerDataSource(
+            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+  }
+
   /** The broker as its administrator, for what another service or an operator does. */
   protected static RabbitTemplate operatorRabbit() {
     return BROKER.operator();
@@ -86,9 +98,48 @@ public abstract class IntegrationTest {
     registry.add("JWT_PUBLIC_KEY_LOCATION", JWT_KEYS::publicKeyLocation);
     registry.add(
         "crowded.weather.ipma-url", () -> "http://localhost:" + FAKE_IPMA.getAddress().getPort());
+    registry.add("crowded.ai.groq.url", () -> "http://localhost:" + FAKE_AI.getAddress().getPort());
+    registry.add("crowded.ai.groq.api-key", () -> "test-key");
+    registry.add("spring.rabbitmq.listener.simple.retry.initial-interval", () -> "50ms");
+    registry.add("spring.rabbitmq.listener.simple.retry.max-interval", () -> "200ms");
     registry.add("crowded.weather.first-retry", () -> "1ms");
     // Tests run the weather watch themselves, so it never runs in the middle of one.
     registry.add("crowded.weather.initial-delay", () -> "1d");
+  }
+
+  /** The content the stand-in for the AI answers with; null while it is down (503). */
+  protected static final AtomicReference<String> AI_ANSWER = new AtomicReference<>();
+
+  private static final HttpServer FAKE_AI = startFakeAi();
+
+  private static HttpServer startFakeAi() {
+    try {
+      HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+      server.createContext(
+          "/chat/completions",
+          exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            String content = AI_ANSWER.get();
+            if (content == null) {
+              exchange.sendResponseHeaders(503, -1);
+            } else {
+              byte[] body =
+                  JsonMapper.builder()
+                      .build()
+                      .writeValueAsBytes(
+                          Map.of(
+                              "choices", List.of(Map.of("message", Map.of("content", content)))));
+              exchange.getResponseHeaders().add("Content-Type", "application/json");
+              exchange.sendResponseHeaders(200, body.length);
+              exchange.getResponseBody().write(body);
+            }
+            exchange.close();
+          });
+      server.start();
+      return server;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /** What the stand-in for IPMA answers, by path; any other path answers 503. */

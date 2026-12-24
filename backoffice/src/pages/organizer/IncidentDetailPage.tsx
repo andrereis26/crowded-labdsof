@@ -1,4 +1,12 @@
-import { Award, Check, ChevronLeft, CircleCheck, Megaphone, Pencil } from 'lucide-react'
+import {
+  Award,
+  Check,
+  ChevronLeft,
+  CircleCheck,
+  CornerDownRight,
+  Megaphone,
+  Pencil,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { eventErrorMessage, EventsApiError } from '../../data/eventsApi'
@@ -38,6 +46,7 @@ export function IncidentDetailPage({
   now,
   onChange,
   onMarkHelpful,
+  onSplit,
 }: {
   incidents?: Incident[]
   failed: boolean
@@ -45,6 +54,7 @@ export function IncidentDetailPage({
   now: Date
   onChange: (incident: Incident, status: Exclude<IncidentStatus, 'open'>) => Promise<void>
   onMarkHelpful: (reportId: string) => Promise<void>
+  onSplit: (incidentId: string, reportId: string) => Promise<void>
 }) {
   const { id } = useParams()
   const [showAll, setShowAll] = useState(false)
@@ -114,6 +124,19 @@ export function IncidentDetailPage({
       setError(eventErrorMessage(e instanceof EventsApiError ? e.code : 'UNKNOWN'))
     } finally {
       setMarking(undefined)
+    }
+  }
+  const split = async (reportId: string) => {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await onSplit(i.id, reportId)
+      setMessage('Reporte removido do grupo. Tem agora um incidente próprio.')
+    } catch (e) {
+      setError(eventErrorMessage(e instanceof EventsApiError ? e.code : 'UNKNOWN'))
+    } finally {
+      setBusy(false)
     }
   }
   const queueName = /Porta \w/.exec(i.title)?.[0]
@@ -217,24 +240,37 @@ export function IncidentDetailPage({
                         {r.description && r.detail && ` · ${r.detail}`}
                         {r.confidence && <ConfidenceBadge level={r.confidence} />}
                       </p>
-                      {r.helpful ? (
-                        <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-success">
-                          <Award size={14} aria-hidden />
-                          Marcado como útil
-                        </p>
-                      ) : (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          icon={Award}
-                          disabled={marking !== undefined}
-                          onClick={() => void markHelpful(r.id)}
-                          aria-label={`Marcar como útil o reporte das ${formatTime(r.at)}`}
-                          className="mt-1.5"
-                        >
-                          Marcar como útil
-                        </Button>
-                      )}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {r.helpful ? (
+                          <p className="flex items-center gap-1 text-xs font-semibold text-success">
+                            <Award size={14} aria-hidden />
+                            Marcado como útil
+                          </p>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={Award}
+                            disabled={marking !== undefined}
+                            onClick={() => void markHelpful(r.id)}
+                            aria-label={`Marcar como útil o reporte das ${formatTime(r.at)}`}
+                          >
+                            Marcar como útil
+                          </Button>
+                        )}
+                        {i.reports.length > 1 && !resolved && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={CornerDownRight}
+                            disabled={busy}
+                            onClick={() => void split(r.id)}
+                            aria-label={`Remover do grupo o reporte das ${formatTime(r.at)}`}
+                          >
+                            Remover do grupo
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     {r.photo && (
                       <img

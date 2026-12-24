@@ -34,7 +34,7 @@ public final class Report {
   private final Instant reportedAt;
   private final boolean locationVerified;
   private Confidence confidence;
-  private final UUID incidentId;
+  private UUID incidentId;
 
   private Report(
       UUID id,
@@ -153,6 +153,31 @@ public final class Report {
     if (queue) {
       event.checkHasQueuePoint(detail.queuePoint());
     }
+  }
+
+  /**
+   * Groups this report into {@code incident}, with others that describe the same problem.
+   *
+   * @throws ConflictException when it is already in an incident, or that one is resolved
+   * @throws IllegalArgumentException when the incident is of another event
+   */
+  public void join(Incident incident) {
+    if (!eventId.equals(incident.getEventId())) {
+      throw new IllegalArgumentException("Not an incident of the event of " + this);
+    }
+    if (incidentId != null) {
+      throw new ConflictException("ALREADY_GROUPED", "This report is already in an incident.");
+    }
+    if (!incident.acceptsReports()) {
+      throw new ConflictException(
+          "INCIDENT_ALREADY_RESOLVED", "This incident was already resolved.");
+    }
+    incidentId = incident.getId();
+  }
+
+  /** Moves this report to the incident split off from its own ({@link Incident#splitOff}). */
+  void moveTo(Incident separate) {
+    incidentId = separate.getId();
   }
 
   /**

@@ -294,6 +294,17 @@ export function OrganizerApp({
     }))
   }
   const retryIncidents = () => setIncidentsAttempt((n) => n + 1)
+  /** Moves the report to an incident of its own in Core, and loads that new one. */
+  const splitReport = async (incidentId: string, reportId: string) => {
+    await api.splitIncident(incidentId, [reportId])
+    setIncidents((all) => ({
+      ...all,
+      list: all.list?.map((i) =>
+        i.id === incidentId ? { ...i, reports: i.reports.filter((r) => r.id !== reportId) } : i,
+      ),
+    }))
+    retryIncidents()
+  }
 
   /** Pages about the current event need one: without events, O2 explains how
    * to create the first. */
@@ -392,6 +403,7 @@ export function OrganizerApp({
               now={now}
               onChange={changeIncident}
               onMarkHelpful={markHelpful}
+              onSplit={splitReport}
             />
           }
         />

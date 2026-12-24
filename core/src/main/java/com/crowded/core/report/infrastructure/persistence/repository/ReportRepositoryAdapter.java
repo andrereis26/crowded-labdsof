@@ -51,6 +51,21 @@ class ReportRepositoryAdapter implements ReportRepository {
   }
 
   @Override
+  public List<Report> lockUngrouped(Collection<UUID> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return reports.lockUngrouped(ids).stream().map(mapper::toDomain).toList();
+  }
+
+  @Override
+  public void updateIncident(Report report) {
+    ReportEntity entity = reports.findById(report.getId()).orElseThrow();
+    entity.setIncidentId(report.getIncidentId());
+    reports.saveAndFlush(entity);
+  }
+
+  @Override
   public Optional<Report> lockById(UUID id) {
     return reports.lockById(id).map(mapper::toDomain);
   }
