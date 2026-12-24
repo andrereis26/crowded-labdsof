@@ -73,6 +73,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-java
+        with:
+          service: ${{ matrix.service }}
       # Formatting, then compiling main and test code with -Xlint:all, where
       # any warning fails.
       - run: ./mvnw -B -ntp spotless:check test-compile
@@ -92,6 +94,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-java
+        with:
+          service: ${{ matrix.service }}
       # Surefire, then JaCoCo's check of 80% line coverage.
       - run: ./mvnw -B -ntp verify -DskipITs -Dspotbugs.skip
       - name: Upload coverage report
@@ -118,6 +122,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-java
+        with:
+          service: ${{ matrix.service }}
       # Failsafe runs the *IT classes against Testcontainers (PostgreSQL,
       # RabbitMQ, Redis), using the runner's Docker.
       - run: ./mvnw -B -ntp verify -DskipUTs -Dspotbugs.skip
@@ -137,6 +143,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-java
+        with:
+          service: ${{ matrix.service }}
       - run: ./mvnw -B -ntp compile spotbugs:check
 
   image:

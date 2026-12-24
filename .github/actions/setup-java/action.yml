@@ -1,6 +1,14 @@
-# JDK 25 (ADR 0006) with the Maven repository cached across runs.
+# JDK 25 (ADR 0006) with a Maven repository cached across runs.
+# A cache is never updated once saved, so each job keeps its own: in a shared
+# one, the first job to finish leaves out what the others need, and every run
+# downloads that again until Maven Central answers 429 Too Many Requests.
 name: Set up Java
-description: Installs Temurin 25 and restores the Maven cache.
+description: Installs Temurin 25 and restores the job's Maven cache.
+
+inputs:
+  service:
+    description: The service the job builds, e.g. core. By default, all of them.
+    default: "*"
 
 runs:
   using: composite
@@ -9,5 +17,15 @@ runs:
       with:
         distribution: temurin
         java-version: "25"
-        cache: maven
-        cache-dependency-path: "*/pom.xml"
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ inputs.service == '*' && 'all' || inputs.service }}-${{ github.job }}-${{ hashFiles(format('{0}/pom.xml', inputs.service), format('{0}/.mvn/wrapper/maven-wrapper.properties', inputs.service)) }}
+        # After a dependency update, the closest older cache, so that only
+        # what changed is downloaded.
+        restore-keys: |
+          maven-${{ inputs.service == '*' && 'all' || inputs.service }}-${{ github.job }}-
+          maven-${{ inputs.service == '*' && 'all' || inputs.service }}-
+          maven-
