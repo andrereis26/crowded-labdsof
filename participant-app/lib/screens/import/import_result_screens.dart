@@ -210,6 +210,7 @@ class _EventCodeScreenState extends State<EventCodeScreen> {
       maxWidth: 560,
       children: [
         Semantics(
+          container: true,
           header: true,
           child: Text(
             read == null

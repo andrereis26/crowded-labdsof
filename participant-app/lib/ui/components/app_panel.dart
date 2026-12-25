@@ -78,7 +78,11 @@ class AppStepHeading extends StatelessWidget {
             'PASSO $step DE $totalSteps',
             style: AppTextStyles.overline.copyWith(color: AppColors.primary),
           ),
-        Semantics(header: true, child: Text(title, style: AppTextStyles.title)),
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(title, style: AppTextStyles.title),
+        ),
         if (subtitle != null)
           Text(subtitle!, style: AppTextStyles.bodySecondary),
       ],

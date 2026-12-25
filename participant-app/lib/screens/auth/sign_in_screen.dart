@@ -80,6 +80,7 @@ class _SignInScreenState extends State<SignInScreen> {
       return Scaffold(
         backgroundColor: AppColors.surface,
         body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Expanded(child: _Hero(large: true)),
             Expanded(
@@ -105,7 +106,10 @@ class _SignInScreenState extends State<SignInScreen> {
         body: ListView(
           padding: EdgeInsets.zero,
           children: [
-            const SizedBox(height: 300, child: _Hero()),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 300),
+              child: const _Hero(),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screen,
@@ -145,7 +149,10 @@ class _Hero extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(large ? 48 : AppSpacing.xxl),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.xxl,
               children: [
                 Row(
                   spacing: AppSpacing.sm,
@@ -173,7 +180,6 @@ class _Hero extends StatelessWidget {
                     ),
                   ],
                 ),
-                const Spacer(),
                 Semantics(
                   header: true,
                   child: Text(
@@ -228,7 +234,6 @@ class _Form extends StatelessWidget {
     final registering = mode == _Mode.register;
     return AutofillGroup(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.lg,
         children: [
           AppSegmentedControl<_Mode>(

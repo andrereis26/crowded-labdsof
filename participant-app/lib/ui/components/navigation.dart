@@ -228,7 +228,11 @@ class AppTabBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(height: 58, child: Row(children: items)),
+        // Taller with enlarged text, so the labels are not cut.
+        child: SizedBox(
+          height: 38 + MediaQuery.textScalerOf(context).scale(20),
+          child: Row(children: items),
+        ),
       ),
     );
   }
@@ -299,7 +303,6 @@ class AppReportButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: enabled ? 'Reportar' : 'Reportar, sem eventos hoje',
-      excludeSemantics: true,
       child: AppPressable(
         enabled: enabled,
         scale: 0.92,
@@ -558,7 +561,6 @@ class _HeaderReportButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: enabled ? 'Reportar' : 'Reportar, sem eventos hoje',
-      excludeSemantics: true,
       child: Material(
         color: enabled ? AppColors.ink : AppColors.disabled,
         borderRadius: const BorderRadius.all(AppRadii.sm),
@@ -572,11 +574,13 @@ class _HeaderReportButton extends StatelessWidget {
               spacing: AppSpacing.sm,
               children: [
                 Icon(Icons.flag_outlined, size: 16, color: color),
-                Text(
-                  'Reportar',
-                  style: AppTextStyles.subhead.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w600,
+                ExcludeSemantics(
+                  child: Text(
+                    'Reportar',
+                    style: AppTextStyles.subhead.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -599,7 +603,6 @@ class _NotificationsButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: unread > 0 ? 'Notificações, $unread por ler' : 'Notificações',
-      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: const BorderRadius.all(AppRadii.field),
@@ -608,7 +611,7 @@ class _NotificationsButton extends StatelessWidget {
           child: Badge(
             isLabelVisible: unread > 0,
             backgroundColor: AppColors.counter,
-            label: Text('$unread'),
+            label: ExcludeSemantics(child: Text('$unread')),
             child: const Icon(
               Icons.notifications_none,
               size: 20,
