@@ -99,7 +99,7 @@ class EventPageControllerTest {
           ORGANIZATION,
           "Ribeira Live",
           POSTPONEMENT,
-          new CrowdStatus(CrowdLevel.HIGH, Provenance.organization("Ribeira Live", NOW)),
+          new CrowdStatus(CrowdLevel.HIGH, null, Provenance.organization("Ribeira Live", NOW)),
           List.of(
               new QueuePoint(
                   "Porta A", new QueueTime(15, Provenance.organization("Ribeira Live", NOW)))),
@@ -363,7 +363,7 @@ class EventPageControllerTest {
         PAGE.organizationId(),
         PAGE.organizationName(),
         PAGE.latestChange(),
-        new CrowdStatus(CrowdLevel.HIGH, ribeira),
+        new CrowdStatus(CrowdLevel.HIGH, null, ribeira),
         List.of(new QueuePoint("Porta A", new QueueTime(15, ribeira))),
         PAGE.activeAlerts(),
         PAGE.forecast(),

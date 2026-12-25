@@ -375,7 +375,7 @@ export function EventFormPage({
             <Field
               label="Capacidade"
               error={errors.capacity}
-              hint="Usada para calcular a lotação a partir do contador de entradas."
+              hint="Usada para mostrar a lotação do recinto em percentagem."
             >
               {(p) => (
                 <TextInput

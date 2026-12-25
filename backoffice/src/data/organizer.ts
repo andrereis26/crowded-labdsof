@@ -1,6 +1,5 @@
-/** Organizer area (O2–O12). The events, their alerts and incidents come from
- * Core (`eventsApi.ts`); the live operations are still demo data, whose times
- * are built from `now` so the demo always reads "há 3 min". */
+/** Organizer area (O2–O12): its types, labels and rules. The data comes from
+ * Core (`eventsApi.ts`); the demo events and incidents here are for the tests. */
 
 import type { Confidence } from '../ui/components'
 import type { CrowdLevel } from '../ui/styles'
@@ -71,6 +70,8 @@ export interface PublishedQueue {
 /** A crowd level as Core keeps it: the organization is its source. */
 export interface PublishedCrowd {
   level: CrowdLevel
+  /** How many people were at the venue; absent when not counted. */
+  headCount?: number
   publishedBy: string
   publishedAt: Date
 }
@@ -417,128 +418,30 @@ export function applyChange(e: OrgEvent, change: EventChange): OrgEvent {
 
 // ——— Live operations (O5, O7) ———
 
-export type QueueKind = 'entrance' | 'service'
-
-export interface QueuePoint {
-  id: string
-  name: string
-  kind: QueueKind
-  /** Automatic values come from the entry counter. */
-  source: 'counter' | 'manual'
-  minutes: number
-  open: boolean
-  rising: boolean
-  updatedAt: Date
-}
-
-export interface LiveState {
-  level: CrowdLevel
-  levelPublishedAt: Date
-  levelPublishedBy: string
-  entries: number
-  connectedLastHour: number
-  hourly: { hour: string; count: number }[]
-  queues: QueuePoint[]
-  services: { name: string; detail: string; ok: boolean }[]
-}
-
-/** A manual queue time older than this is shown as out of date. */
+/** A published level or queue time older than this is shown as out of date. */
 export const STALE_MINUTES = 20
 
-/** Level suggested by the entry counter. */
-export function suggestedLevel(entries: number, capacity: number): CrowdLevel {
-  const ratio = entries / capacity
+/** Level that `people` at a venue for `capacity` suggest. */
+export function suggestedLevel(people: number, capacity: number): CrowdLevel {
+  const ratio = people / capacity
   if (ratio < 0.4) return 'low'
   if (ratio < 0.75) return 'moderate'
   if (ratio < 0.95) return 'high'
   return 'full'
 }
 
-export function isStale(q: QueuePoint, now: Date): boolean {
-  return q.source === 'manual' && isOutdated(q.updatedAt, now)
-}
-
-/** Whether a time published at `at` is older than STALE_MINUTES. */
+/** Whether a value published at `at` is older than STALE_MINUTES. */
 export function isOutdated(at: Date, now: Date): boolean {
   return now.getTime() - at.getTime() > STALE_MINUTES * 60000
 }
 
-export function demoLive(now: Date): Record<string, LiveState> {
-  const minAgo = (m: number) => new Date(now.getTime() - m * 60000)
-  return {
-    'festival-margens-2026': {
-      level: 'moderate',
-      levelPublishedAt: minAgo(12),
-      levelPublishedBy: organization.user.name,
-      entries: 2790,
-      connectedLastHour: 38,
-      hourly: [
-        { hour: '18h', count: 70 },
-        { hour: '19h', count: 190 },
-        { hour: '20h', count: 680 },
-        { hour: '21h', count: 830 },
-        { hour: '22h', count: 520 },
-        { hour: '23h', count: 105 },
-      ],
-      queues: [
-        {
-          id: 'porta-a',
-          name: 'Porta A',
-          kind: 'entrance',
-          source: 'counter',
-          minutes: 10,
-          open: true,
-          rising: false,
-          updatedAt: minAgo(1),
-        },
-        {
-          id: 'porta-b',
-          name: 'Porta B',
-          kind: 'entrance',
-          source: 'manual',
-          minutes: 0,
-          open: false,
-          rising: false,
-          updatedAt: minAgo(3),
-        },
-        {
-          id: 'porta-c',
-          name: 'Porta C',
-          kind: 'entrance',
-          source: 'counter',
-          minutes: 25,
-          open: true,
-          rising: true,
-          updatedAt: minAgo(1),
-        },
-        {
-          id: 'bar-principal',
-          name: 'Bar principal',
-          kind: 'service',
-          source: 'manual',
-          minutes: 5,
-          open: true,
-          rising: false,
-          updatedAt: minAgo(9),
-        },
-        {
-          id: 'wc-norte',
-          name: 'WC Norte',
-          kind: 'service',
-          source: 'manual',
-          minutes: 8,
-          open: true,
-          rising: false,
-          updatedAt: minAgo(24),
-        },
-      ],
-      services: [
-        { name: 'Contador de entradas', detail: 'Ligado · há 1 min', ok: true },
-        { name: 'Notificações', detail: 'A funcionar · 0,8 s em média', ok: true },
-        { name: 'Rascunhos com IA', detail: 'Lento', ok: false },
-      ],
-    },
-  }
+/** How full the venue is, in percent; undefined when the people were not
+ * counted or the event has no capacity. */
+export function occupancy(event: Pick<OrgEvent, 'capacity' | 'crowd'>): number | undefined {
+  const people = event.crowd?.headCount
+  return people === undefined || !event.capacity
+    ? undefined
+    : Math.round((people / event.capacity) * 100)
 }
 
 // ——— Incidents (O8, O9) ———

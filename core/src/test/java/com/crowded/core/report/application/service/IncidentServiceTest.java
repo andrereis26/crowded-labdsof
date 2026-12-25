@@ -21,6 +21,7 @@ import com.crowded.core.event.domain.model.Schedule;
 import com.crowded.core.event.domain.model.StoredEvents;
 import com.crowded.core.event.domain.model.Venue;
 import com.crowded.core.event.domain.repository.EventRepository;
+import com.crowded.core.event.domain.repository.EventUpdates;
 import com.crowded.core.outbox.application.service.NotificationRequester;
 import com.crowded.core.report.application.dto.IncidentOverview;
 import com.crowded.core.report.application.dto.IncidentReport;
@@ -77,6 +78,7 @@ class IncidentServiceTest {
   private final ReportPhotoRepository photos = mock(ReportPhotoRepository.class);
   private final RecognitionRepository recognitions = mock(RecognitionRepository.class);
   private final NotificationRequester notifications = mock(NotificationRequester.class);
+  private final EventUpdates updates = mock(EventUpdates.class);
   private final AuditLog audit = mock(AuditLog.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final IncidentService service =
@@ -88,6 +90,7 @@ class IncidentServiceTest {
           photos,
           recognitions,
           notifications,
+          updates,
           audit,
           meters,
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -178,6 +181,7 @@ class IncidentServiceTest {
 
     assertThat(status).isEqualTo(IncidentStatus.ACKNOWLEDGED);
     verify(incidents).save(open);
+    verify(updates).announce(EVENT.getId());
     verify(notifications)
         .requestFor(
             "INCIDENT_STATUS", EVENT.getId(), open.getId(), List.of(REPORTER, OTHER_REPORTER));

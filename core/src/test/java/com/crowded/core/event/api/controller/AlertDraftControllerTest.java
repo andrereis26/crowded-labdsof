@@ -84,7 +84,7 @@ class AlertDraftControllerTest {
             new AlertDraft(
                 "A Porta B está fechada. Usem a Porta C.",
                 new AlertFacts(
-                    new CrowdStatus(CrowdLevel.HIGH, published),
+                    new CrowdStatus(CrowdLevel.HIGH, null, published),
                     List.of(new QueuePoint("Porta C", new QueueTime(5, published))),
                     List.of(new OpenIncident("Entrada Sul muito lotada", NOW.minusSeconds(900))))));
 

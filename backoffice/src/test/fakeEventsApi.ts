@@ -1,4 +1,4 @@
-import { EventsApiError, type EventsApi } from '../data/eventsApi'
+import { EventsApiError, type EventsApi, type EventWatcher } from '../data/eventsApi'
 import type { Geocoder } from '../data/geocoding'
 import {
   alertTypes,
@@ -6,6 +6,7 @@ import {
   demoEvents,
   demoIncidents,
   slug,
+  type Incident,
   type OrgEvent,
   type Survey,
 } from '../data/organizer'
@@ -17,6 +18,7 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
   let incidents = demoIncidents(new Date())
   let surveys: (Survey & { eventId: string })[] = []
   const images = new Map<string, Blob>()
+  const watchers = new Set<EventWatcher>()
   const fake = {
     refuse: undefined as string | undefined,
     calls: [] as string[],
@@ -34,6 +36,15 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
     },
     set surveys(list) {
       surveys = list
+    },
+    /** Who follows an event live now. */
+    watchers,
+    /** Changes what Core has, as another member or a participant would, and
+     * tells who is watching. */
+    change(next: { events?: OrgEvent[]; incidents?: Incident[] }) {
+      stored = next.events ?? stored
+      incidents = next.incidents ?? incidents
+      for (const watcher of watchers) watcher.onUpdate()
     },
   }
   const check = (call: string) => {
@@ -73,9 +84,14 @@ export function fakeEventsApi(events: OrgEvent[] = demoEvents()) {
       check('publishChange')
       stored = stored.map((e) => (e.id === event.id ? applyChange(e, change) : e))
     },
-    async publishCrowd(eventId, level) {
+    watch(_eventId, watcher) {
+      watchers.add(watcher)
+      watcher.onUpdate()
+      return () => watchers.delete(watcher)
+    },
+    async publishCrowd(eventId, level, headCount) {
       check('publishCrowd')
-      const crowd = { level, publishedBy: 'Ribeira Live', publishedAt: new Date() }
+      const crowd = { level, headCount, publishedBy: 'Ribeira Live', publishedAt: new Date() }
       stored = stored.map((e) => (e.id === eventId ? { ...e, crowd } : e))
       return crowd
     },

@@ -74,7 +74,7 @@ class CrowdLevelServiceTest {
     CrowdStatus published = service.publish(command(CrowdLevel.HIGH));
 
     CrowdStatus expected =
-        new CrowdStatus(CrowdLevel.HIGH, Provenance.organization("Ribeira Live", NOW));
+        new CrowdStatus(CrowdLevel.HIGH, null, Provenance.organization("Ribeira Live", NOW));
     assertThat(published).isEqualTo(expected);
     assertThat(event.getCrowd()).isEqualTo(expected);
     verify(events).save(event);
@@ -104,7 +104,7 @@ class CrowdLevelServiceTest {
     assertRefused(
         () ->
             service.publish(
-                new PublishCrowdLevelCommand(UUID.randomUUID(), MEMBER, CrowdLevel.LOW)),
+                new PublishCrowdLevelCommand(UUID.randomUUID(), MEMBER, CrowdLevel.LOW, null)),
         NotFoundException.class,
         "EVENT_NOT_FOUND");
   }
@@ -130,7 +130,7 @@ class CrowdLevelServiceTest {
   }
 
   private PublishCrowdLevelCommand command(CrowdLevel level) {
-    return new PublishCrowdLevelCommand(event.getId(), MEMBER, level);
+    return new PublishCrowdLevelCommand(event.getId(), MEMBER, level, null);
   }
 
   private static void assertRefused(

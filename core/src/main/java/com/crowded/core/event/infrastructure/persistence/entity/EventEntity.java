@@ -81,6 +81,9 @@ public class EventEntity {
   @Column(name = "crowd_level", columnDefinition = "crowd_level")
   private CrowdLevel crowdLevel;
 
+  @Column(name = "head_count")
+  private Integer headCount;
+
   @Enumerated(EnumType.STRING)
   @JdbcTypeCode(SqlTypes.NAMED_ENUM)
   @Column(name = "crowd_provenance_source_type", columnDefinition = "source_type")
@@ -261,6 +264,14 @@ public class EventEntity {
 
   public void setCrowdLevel(CrowdLevel crowdLevel) {
     this.crowdLevel = crowdLevel;
+  }
+
+  public Integer getHeadCount() {
+    return headCount;
+  }
+
+  public void setHeadCount(Integer headCount) {
+    this.headCount = headCount;
   }
 
   public SourceType getCrowdSourceType() {

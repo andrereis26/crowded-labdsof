@@ -24,6 +24,15 @@ import {
 /** A waiting time to publish at one of the event's queue points. */
 export type QueueWait = Pick<PublishedQueue, 'point' | 'minutes'>
 
+/** Who follows an event live. */
+export interface EventWatcher {
+  /** Something about the event changed, or the stream has just (re)opened and
+   * a change may have been missed: read the event again. */
+  onUpdate(): void
+  /** The live stream dropped; it reopens by itself, then calls `onUpdate`. */
+  onDisconnected(): void
+}
+
 /** An organization's events in Core (API Outline, journeys 1 and 3). */
 export interface EventsApi {
   /** The events of the signed-in member's organization. */
@@ -38,8 +47,12 @@ export interface EventsApi {
   remove(eventId: string): Promise<void>
   /** Publishes an official change, which Core notifies to the participants. */
   publishChange(event: OrgEvent, change: EventChange): Promise<void>
-  /** Publishes the crowd level that connected participants see at once. */
-  publishCrowd(eventId: string, level: CrowdLevel): Promise<PublishedCrowd>
+  /** Tells `watcher` each time the event changes in Core, until the returned
+   * function is called. */
+  watch(eventId: string, watcher: EventWatcher): () => void
+  /** Publishes the crowd level that connected participants see at once, with
+   * how many people are at the venue when they were counted. */
+  publishCrowd(eventId: string, level: CrowdLevel, headCount?: number): Promise<PublishedCrowd>
   /** Publishes waiting times at the event's queue points; the others keep
    * theirs. Returns every time connected participants see now. */
   publishQueues(eventId: string, waits: QueueWait[]): Promise<PublishedQueue[]>
@@ -157,12 +170,14 @@ function queueOf(json: QueueJson): PublishedQueue {
 
 interface CrowdJson {
   level: 'LOW' | 'MODERATE' | 'HIGH' | 'FULL'
+  headCount?: number | null
   provenance: { sourceName: string; lastUpdatedAt: string }
 }
 
 function crowdOf(json: CrowdJson): PublishedCrowd {
   return {
     level: json.level.toLowerCase() as CrowdLevel,
+    headCount: json.headCount ?? undefined,
     publishedBy: json.provenance.sourceName,
     publishedAt: new Date(json.provenance.lastUpdatedAt),
   }
@@ -524,10 +539,14 @@ function incidentOf(
   }
 }
 
+/** How long to wait before reopening a live stream that Core refused. */
+const REOPEN_MS = 5000
+
 /** {@link EventsApi} over HTTP, with the member's session (its cookies). */
 export function httpEventsApi(
   fetchImpl: typeof fetch = fetch,
   baseUrl: string = apiBaseUrl,
+  openStream: (url: string) => EventSource = (url) => new EventSource(url),
 ): EventsApi {
   const base = baseUrl.replace(/\/$/, '')
 
@@ -582,9 +601,42 @@ export function httpEventsApi(
     async publishChange(event, change) {
       await call('POST', `/events/${event.id}/changes`, toChangeBody(event, change))
     },
-    async publishCrowd(eventId, level) {
+    watch(eventId, watcher) {
+      let source: EventSource
+      let reopening: ReturnType<typeof setTimeout> | undefined
+      let stopped = false
+      const open = () => {
+        const opened = openStream(`${base}/events/${eventId}/live`)
+        source = opened
+        opened.addEventListener('event', () => watcher.onUpdate())
+        opened.onerror = () => {
+          watcher.onDisconnected()
+          // The browser reopens a dropped stream, but gives up on a refused one:
+          // the access token expired. An ordinary request refreshes the session.
+          if (opened.readyState !== EventSource.CLOSED) return
+          clearTimeout(reopening)
+          reopening = setTimeout(() => {
+            void send('GET', `/events/${eventId}`)
+              .catch(() => undefined)
+              .then(() => {
+                if (!stopped) open()
+              })
+          }, REOPEN_MS)
+        }
+      }
+      open()
+      return () => {
+        stopped = true
+        clearTimeout(reopening)
+        source.close()
+      }
+    },
+    async publishCrowd(eventId, level, headCount) {
       return crowdOf(
-        await call<CrowdJson>('PUT', `/events/${eventId}/crowd`, { level: level.toUpperCase() }),
+        await call<CrowdJson>('PUT', `/events/${eventId}/crowd`, {
+          level: level.toUpperCase(),
+          headCount,
+        }),
       )
     },
     async publishQueues(eventId, waits) {
@@ -699,6 +751,8 @@ export function eventErrorMessage(code: string): string {
     case 'CAPACITY_OUT_OF_RANGE':
     case 'CAPACITY_REQUIRED':
       return 'Indica a capacidade do recinto, de 1 a 1 000 000 pessoas.'
+    case 'HEAD_COUNT_OUT_OF_RANGE':
+      return 'Indica as pessoas no recinto, de 0 a 1 000 000.'
     case 'QUEUE_POINT_REPEATED':
       return 'Cada entrada ou ponto de fila tem um nome diferente.'
     case 'QUEUE_POINT_UNKNOWN':

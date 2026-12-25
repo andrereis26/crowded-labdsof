@@ -269,8 +269,8 @@ public final class Event {
    *
    * @throws ConflictException when the event is cancelled or ended
    */
-  public void publishCrowdLevel(CrowdLevel level, Provenance provenance) {
-    CrowdStatus published = new CrowdStatus(level, provenance);
+  public void publishCrowdLevel(CrowdLevel level, Integer headCount, Provenance provenance) {
+    CrowdStatus published = new CrowdStatus(level, headCount, provenance);
     if (CLOSED.contains(state.status())) {
       throw new ConflictException("EVENT_CLOSED", "This event is cancelled or ended.");
     }

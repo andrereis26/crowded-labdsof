@@ -117,7 +117,7 @@ class AlertDraftServiceTest {
 
   @Test
   void draftsTheMessageFromTheBriefAndTheEventsCurrentFacts() {
-    event.publishCrowdLevel(CrowdLevel.HIGH, Provenance.organization("Ribeira Live", NOW));
+    event.publishCrowdLevel(CrowdLevel.HIGH, null, Provenance.organization("Ribeira Live", NOW));
 
     AlertDraft draft = service.draft(command("  Porta B fechada, usar C  "));
 

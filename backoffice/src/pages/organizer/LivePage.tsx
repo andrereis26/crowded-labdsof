@@ -1,25 +1,17 @@
-import {
-  Bell,
-  DoorClosed,
-  Info,
-  Megaphone,
-  Pencil,
-  Sparkles,
-  TriangleAlert,
-  Users,
-} from 'lucide-react'
+import { Bell, DoorClosed, Megaphone, Pencil, TriangleAlert, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import {
   ago,
   connected,
   formatNumber,
+  formatTime,
   incidentStatusTag,
-  isStale,
+  isOutdated,
+  occupancy,
   reportsLabel,
   type Incident,
-  type LiveState,
   type OrgEvent,
-  type QueuePoint,
+  type PublishedQueue,
 } from '../../data/organizer'
 import {
   ButtonLink,
@@ -27,7 +19,6 @@ import {
   CrowdMeter,
   IconTile,
   LiveDot,
-  Notice,
   PageHeader,
   Panel,
   ProgressBar,
@@ -37,20 +28,23 @@ import {
 } from '../../ui/components'
 import { crowdLevels } from '../../ui/styles'
 import { categoryIcon, categoryTile } from '../../ui/categories'
+import { SentAlerts } from './AlertPage'
 
 /** Wait time that fills a queue bar. */
 const FULL_QUEUE_MINUTES = 40
 
-/** O7 · Dashboard ao vivo. */
+/** O7 · Dashboard ao vivo: what Core has about the event now. */
 export function LivePage({
   event,
-  live,
+  liveSince,
   incidents,
   now,
 }: {
   event: OrgEvent
-  live?: LiveState
-  incidents: Incident[]
+  /** When the data was last read; undefined while the live connection is down. */
+  liveSince?: Date
+  /** Undefined until they load. */
+  incidents?: Incident[]
   now: Date
 }) {
   const actions = (
@@ -65,87 +59,71 @@ export function LivePage({
     </>
   )
 
-  if (!live) {
-    return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Ao vivo" description={event.name} />
-        <Notice icon={Info} title="Este evento não está a decorrer">
-          O painel ao vivo mostra lotação, filas e incidentes de {event.name} durante o evento.
-        </Notice>
-      </div>
-    )
-  }
-
-  const open = incidents.filter((i) => i.status !== 'resolved')
-  const unacknowledged = open.filter((i) => i.status === 'open').length
-  const openQueues = live.queues.filter((q) => q.open && q.minutes > 0)
-  const longest = openQueues.reduce<QueuePoint | undefined>(
-    (max, q) => (!max || q.minutes > max.minutes ? q : max),
+  const open = incidents?.filter((i) => i.status !== 'resolved')
+  const unacknowledged = open?.filter((i) => i.status === 'open').length
+  const queues = event.queues ?? []
+  const longest = queues.reduce<PublishedQueue | undefined>(
+    (max, q) => (q.minutes > (max?.minutes ?? 0) ? q : max),
     undefined,
   )
-  const ratio = Math.round((live.entries / event.capacity) * 100)
-  const recent = [...incidents].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-  const slowAi = live.services.find((s) => s.name === 'Rascunhos com IA' && !s.ok)
+  const recent = [...(incidents ?? [])].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  )
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
       <PageHeader
         title="Ao vivo"
         description={
-          <span className="inline-flex items-center gap-2">
-            <LiveDot />
-            Atualizado há 30 s
-          </span>
+          liveSince ? (
+            <span className="inline-flex items-center gap-2">
+              <LiveDot />
+              Em direto · atualizado às {formatTime(liveSince)}
+            </span>
+          ) : (
+            <span role="status">A ligar às atualizações em direto…</span>
+          )
         }
         actions={<div className="flex gap-2.5 max-sm:hidden">{actions}</div>}
       />
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
-        <StatCard
-          icon={Users}
-          label="Lotação"
-          value={`${crowdLevels[live.level].label} · ${ratio}%`}
-          note={`${formatNumber(live.entries)} de ${formatNumber(event.capacity)}`}
-        >
-          <CrowdMeter level={live.level} stretch />
-        </StatCard>
+        <CrowdCard event={event} now={now} />
         <StatCard
           icon={DoorClosed}
           label="Fila mais longa"
-          value={longest ? `${longest.name} · ${longest.minutes} min` : '—'}
-          note={longest?.rising ? 'A aumentar' : undefined}
+          value={longest ? `${longest.point} · ${longest.minutes}\u00a0min` : '—'}
+          note={longest && isOutdated(longest.publishedAt, now) ? 'Desatualizado' : undefined}
           noteClassName="font-medium text-warning"
         />
         <StatCard
           icon={TriangleAlert}
           iconClassName="text-danger"
           label="Incidentes abertos"
-          value={open.length}
-          note={unacknowledged ? `${unacknowledged} por reconhecer` : 'Todos reconhecidos'}
+          value={open ? open.length : '—'}
+          note={
+            open &&
+            (unacknowledged
+              ? `${unacknowledged} por reconhecer`
+              : open.length > 0
+                ? 'Todos reconhecidos'
+                : undefined)
+          }
           noteClassName={unacknowledged ? 'font-medium text-danger' : 'text-ink-secondary'}
         />
-        <StatCard
-          icon={Bell}
-          label="Pessoas ligadas"
-          value={formatNumber(connected(event))}
-          note={`+${live.connectedLastHour} na última hora`}
-        />
+        <StatCard icon={Bell} label="Pessoas ligadas" value={formatNumber(connected(event))} />
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:hidden">{actions}</div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-4 max-lg:order-last lg:flex-row lg:items-start">
         <Panel
-          title="Entradas por hora"
+          title="Alertas enviados"
           titleClassName="text-base"
-          className="min-w-0 flex-1 max-lg:hidden"
-          action={
-            <Tag tone="success" dot>
-              há 1 min
-            </Tag>
-          }
+          className="min-w-0 flex-1 gap-1"
+          action={<TextLink to="/organization/alerts">Enviar alerta</TextLink>}
         >
-          <HourlyChart data={live.hourly} />
+          <SentAlerts alerts={event.alerts ?? []} />
         </Panel>
         <Panel
           title="Filas por ponto"
@@ -153,90 +131,82 @@ export function LivePage({
           className="gap-3.5 max-lg:hidden lg:w-[400px] lg:shrink-0"
           action={<TextLink to="/organization/live/crowd">Editar</TextLink>}
         >
-          {live.queues
-            .filter((q) => q.open)
-            .map((q) => (
-              <QueueBar key={q.id} queue={q} stale={isStale(q, now)} />
-            ))}
+          {queues.length === 0 && (
+            <p className="text-sm text-ink-secondary">Ainda não publicaste tempos de espera.</p>
+          )}
+          {queues.map((q) => (
+            <QueueBar key={q.point} queue={q} stale={isOutdated(q.publishedAt, now)} />
+          ))}
         </Panel>
       </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <Panel
-          title="Incidentes recentes"
-          titleClassName="text-base"
-          className="min-w-0 flex-1 gap-0.5"
-          action={<TextLink to="/organization/incidents">Ver todos ({open.length})</TextLink>}
-        >
-          <ul>
-            {recent.slice(0, 3).map((i) => (
-              <IncidentRow key={i.id} incident={i} now={now} />
-            ))}
-          </ul>
-        </Panel>
-        <Panel title="Estado dos serviços" className="max-lg:hidden lg:w-[400px] lg:shrink-0">
-          <ul className="flex flex-col gap-2.5">
-            {live.services.map((s) => (
-              <li key={s.name} className="flex items-center gap-2.5 text-sm">
-                <span
-                  className={`size-2 shrink-0 rounded-full ${s.ok ? 'bg-crowd-low' : 'bg-crowd-moderate'}`}
-                  aria-hidden
-                />
-                <span className="flex-1 font-medium">{s.name}</span>
-                <span className={`text-xs ${s.ok ? 'text-ink-secondary' : 'text-warning'}`}>
-                  {s.detail}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        {slowAi && (
-          <p className="flex items-center gap-2 rounded-[14px] bg-warning-soft px-3.5 py-3 text-[13px] font-medium text-warning lg:hidden">
-            <Sparkles size={16} aria-hidden />
-            Rascunhos com IA lentos
-          </p>
+      <Panel
+        title="Incidentes recentes"
+        titleClassName="text-base"
+        className="gap-0.5"
+        action={
+          <TextLink to="/organization/incidents">
+            Ver todos{open ? ` (${open.length})` : ''}
+          </TextLink>
+        }
+      >
+        {incidents?.length === 0 && (
+          <p className="py-2 text-sm text-ink-secondary">Ainda não há incidentes.</p>
         )}
-      </div>
+        <ul>
+          {recent.slice(0, 3).map((i) => (
+            <IncidentRow key={i.id} incident={i} now={now} />
+          ))}
+        </ul>
+      </Panel>
     </div>
   )
 }
 
-/** Bar chart of entries per hour; the busiest hour is highlighted. */
-export function HourlyChart({ data }: { data: { hour: string; count: number }[] }) {
-  const max = Math.max(...data.map((d) => d.count), 1)
+/** The crowd level in words, next to how full the venue is when the people
+ * were counted; its meter only repeats the word. */
+function CrowdCard({ event, now }: { event: OrgEvent; now: Date }) {
+  const { crowd, capacity } = event
+  const ratio = occupancy(event)
+  if (!crowd) {
+    return <StatCard icon={Users} label="Lotação" value="—" note="Ainda por publicar" />
+  }
+  const people = crowd.headCount
+  const reference = !capacity
+    ? 'Sem capacidade definida'
+    : people === undefined
+      ? `Capacidade: ${formatNumber(capacity)}`
+      : `${formatNumber(people)} de ${formatNumber(capacity)}`
   return (
-    <figure className="m-0">
-      <div className="flex h-[174px] items-end gap-3.5" aria-hidden>
-        {data.map((d) => (
-          <div key={d.hour} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-            <div
-              className={`w-full rounded ${d.count === max ? 'bg-primary' : 'bg-chart-soft'}`}
-              style={{ height: Math.max(4, (d.count / max) * 143) }}
-            />
-            <span className="text-[11px] text-ink-secondary">{d.hour}</span>
-          </div>
-        ))}
-      </div>
-      <figcaption className="sr-only">
-        Entradas por hora: {data.map((d) => `${d.hour}, ${d.count}`).join('; ')}.
-      </figcaption>
-    </figure>
+    <StatCard
+      icon={Users}
+      label="Lotação"
+      value={crowdLevels[crowd.level].label + (ratio === undefined ? '' : ` · ${ratio}%`)}
+      note={
+        <>
+          {reference}
+          {isOutdated(crowd.publishedAt, now) && (
+            <span className="font-medium text-warning"> · Desatualizado</span>
+          )}
+        </>
+      }
+    >
+      <CrowdMeter level={crowd.level} stretch />
+    </StatCard>
   )
 }
 
-function QueueBar({ queue: q, stale }: { queue: QueuePoint; stale: boolean }) {
-  const color = stale ? 'bg-muted-bar' : q.rising ? 'bg-crowd-moderate' : 'bg-crowd-low'
+function QueueBar({ queue: q, stale }: { queue: PublishedQueue; stale: boolean }) {
+  const long = q.minutes >= FULL_QUEUE_MINUTES / 2
+  const color = stale ? 'bg-muted-bar' : long ? 'bg-crowd-moderate' : 'bg-crowd-low'
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium">
-          {q.name}
-          {q.rising && <Tag tone="warning">A aumentar</Tag>}
+          {q.point}
           {stale && <Tag tone="warning">Desatualizado</Tag>}
         </p>
-        <p className={`text-sm font-semibold ${q.rising ? 'text-warning' : ''}`}>
-          ~{q.minutes} min
-        </p>
+        <p className="text-sm font-semibold">~{q.minutes} min</p>
       </div>
       <ProgressBar value={q.minutes / FULL_QUEUE_MINUTES} className={color} />
     </div>

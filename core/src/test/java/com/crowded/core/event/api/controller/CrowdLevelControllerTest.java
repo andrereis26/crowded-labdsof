@@ -63,19 +63,21 @@ class CrowdLevelControllerTest {
   @Test
   void answersTheLevelWithItsSourceAndTime() throws Exception {
     when(service.publish(any()))
-        .thenReturn(new CrowdStatus(CrowdLevel.HIGH, Provenance.organization("Ribeira Live", NOW)));
+        .thenReturn(
+            new CrowdStatus(CrowdLevel.HIGH, 11_200, Provenance.organization("Ribeira Live", NOW)));
 
     mockMvc
-        .perform(asUser(publish("{\"level\": \"HIGH\"}")))
+        .perform(asUser(publish("{\"level\": \"HIGH\", \"headCount\": 11200}")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.level").value("HIGH"))
+        .andExpect(jsonPath("$.headCount").value(11200))
         .andExpect(jsonPath("$.provenance.sourceType").value("ORGANIZATION"))
         .andExpect(jsonPath("$.provenance.sourceName").value("Ribeira Live"))
         .andExpect(jsonPath("$.provenance.lastUpdatedAt").value(NOW.toString()))
         .andExpect(jsonPath("$.provenance.stale").value(false))
         .andExpect(jsonPath("$.provenance.staleAt").value(NOW.plusSeconds(20 * 60).toString()));
 
-    verify(service).publish(new PublishCrowdLevelCommand(EVENT, USER, CrowdLevel.HIGH));
+    verify(service).publish(new PublishCrowdLevelCommand(EVENT, USER, CrowdLevel.HIGH, 11_200));
   }
 
   @Test

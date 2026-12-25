@@ -188,7 +188,8 @@ class EventPageIT extends IntegrationTest {
       String first = pages.poll(10, TimeUnit.SECONDS);
       assertThat(json.readTree(first).get("crowd").isNull()).isTrue();
 
-      HttpResponse<String> published = putCrowd(member, "{\"level\": \"HIGH\"}");
+      HttpResponse<String> published =
+          putCrowd(member, "{\"level\": \"HIGH\", \"headCount\": 4100}");
 
       assertThat(published.statusCode()).as(published.body()).isEqualTo(200);
       assertThat(json.readTree(published.body()).get("level").asString()).isEqualTo("HIGH");
@@ -196,6 +197,7 @@ class EventPageIT extends IntegrationTest {
       assertThat(next).isNotNull();
       JsonNode crowd = json.readTree(next).get("crowd");
       assertThat(crowd.get("level").asString()).isEqualTo("HIGH");
+      assertThat(crowd.get("headCount").asInt()).isEqualTo(4100);
       assertThat(crowd.get("provenance").get("sourceType").asString()).isEqualTo("ORGANIZATION");
       assertThat(crowd.get("provenance").get("sourceName").asString())
           .isEqualTo("Ribeira Página " + organization);
@@ -340,6 +342,41 @@ class EventPageIT extends IntegrationTest {
     assertThat(change.get("staleAt").isNull()).isTrue();
     JsonNode history = json.readTree(get(participant, "/changes").body());
     assertThat(history.get(0).get("provenance").get("stale").asBoolean()).isFalse();
+  }
+
+  @Test
+  void tellsTheOrganizationsLiveStreamWhenAnIncidentChanges() throws Exception {
+    UUID incident = UUID.randomUUID();
+    asOwner()
+        .update(
+            "INSERT INTO incident (id, event_id, summary, status, grouping_method, created_at)"
+                + " VALUES (?, ?, 'Fila longa', 'OPEN', 'AI_SIMILARITY', now())",
+            incident,
+            event);
+    HttpResponse<InputStream> stream =
+        HTTP.send(
+            request(member, base() + "/live").build(), HttpResponse.BodyHandlers.ofInputStream());
+    BlockingQueue<String> pages = new LinkedBlockingQueue<>();
+    Thread reader = Thread.ofVirtual().start(() -> readData(stream.body(), pages));
+    try {
+      assertThat(pages.poll(10, TimeUnit.SECONDS)).isNotNull();
+
+      HttpResponse<String> changed =
+          HTTP.send(
+              request(member, "http://localhost:" + port + "/incidents/" + incident)
+                  .header("Content-Type", "application/json")
+                  .method(
+                      "PATCH",
+                      HttpRequest.BodyPublishers.ofString("{\"status\": \"ACKNOWLEDGED\"}"))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+
+      assertThat(changed.statusCode()).as(changed.body()).isEqualTo(200);
+      assertThat(pages.poll(10, TimeUnit.SECONDS)).isNotNull();
+    } finally {
+      stream.body().close();
+      reader.interrupt();
+    }
   }
 
   /** Puts the data of each server-sent event on {@code pages} until the stream ends. */
