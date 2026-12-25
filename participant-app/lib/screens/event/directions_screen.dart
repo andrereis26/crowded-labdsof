@@ -192,6 +192,7 @@ class _DirectionsScreenState extends State<DirectionsScreen>
                         ],
                       ),
                       Semantics(
+                        container: true,
                         header: true,
                         child: Text(
                           'Como chegar ao ${event.name}',

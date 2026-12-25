@@ -295,19 +295,22 @@ class _Attribution extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       link: true,
-      label: 'Autores do OpenStreetMap',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () =>
-            onTap(Uri.parse('https://www.openstreetmap.org/copyright')),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          color: const Color(0xCCFFFFFF),
-          child: Text(
-            '© OpenStreetMap',
-            style: AppTextStyles.source.copyWith(
-              fontSize: 11,
-              color: AppColors.ink,
+      label: '© OpenStreetMap, autores do mapa',
+      child: Material(
+        color: const Color(0xCCFFFFFF),
+        child: InkWell(
+          onTap: () =>
+              onTap(Uri.parse('https://www.openstreetmap.org/copyright')),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: ExcludeSemantics(
+              child: Text(
+                '© OpenStreetMap',
+                style: AppTextStyles.source.copyWith(
+                  fontSize: 11,
+                  color: AppColors.ink,
+                ),
+              ),
             ),
           ),
         ),

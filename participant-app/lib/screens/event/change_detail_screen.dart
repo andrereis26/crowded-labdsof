@@ -82,6 +82,7 @@ class _ChangeDetailScreenState extends State<ChangeDetailScreen>
               size: AppTagSize.large,
             ),
             Semantics(
+              container: true,
               header: true,
               child: Text(
                 dateChanged ? '${event.name} foi adiada' : change.title,

@@ -287,7 +287,10 @@ class SectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Its own node: merged with the buttons beside it, it would
+                // not be read as a heading.
                 Semantics(
+                  container: true,
                   header: true,
                   child: Text(
                     title,

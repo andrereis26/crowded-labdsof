@@ -178,11 +178,13 @@ class AppErrorState extends StatelessWidget {
                       size: 14,
                       color: AppColors.primary,
                     ),
-                    Text(
-                      retryLabel,
-                      style: AppTextStyles.tag.copyWith(
-                        fontSize: 12,
-                        color: AppColors.primary,
+                    Flexible(
+                      child: Text(
+                        retryLabel,
+                        style: AppTextStyles.tag.copyWith(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -284,6 +286,7 @@ class AppResultHeader extends StatelessWidget {
           child: Icon(icon, size: large ? 40 : 36, color: foreground),
         ),
         Semantics(
+          container: true,
           header: true,
           child: Text(
             title,

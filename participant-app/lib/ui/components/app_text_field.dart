@@ -107,33 +107,38 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppFieldLabel(label, optional: optional),
+        // The field itself carries the label, so a screen reader names it when
+        // it gets the focus, instead of reading the text above as a separate item.
+        ExcludeSemantics(child: AppFieldLabel(label, optional: optional)),
         const SizedBox(height: AppSpacing.xs),
-        TextFormField(
-          controller: controller,
-          initialValue: initialValue,
-          enabled: enabled,
-          minLines: minLines,
-          maxLines: obscureText ? 1 : maxLines,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          inputFormatters: inputFormatters,
-          obscureText: obscureText,
-          autofillHints: autofillHints,
-          onChanged: onChanged,
-          onFieldSubmitted: onSubmitted,
-          style: AppTextStyles.body.copyWith(height: 1.4),
-          decoration: appInputDecoration(
-            hint: hint,
-            prefixIcon: prefixIcon,
-            suffixIcon: suffix == null
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.xs),
-                    child: suffix,
-                  ),
-            errorText: errorText,
-            borderColor: borderColor,
+        Semantics(
+          label: optional ? '$label (opcional)' : label,
+          child: TextFormField(
+            controller: controller,
+            initialValue: initialValue,
+            enabled: enabled,
+            minLines: minLines,
+            maxLines: obscureText ? 1 : maxLines,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            inputFormatters: inputFormatters,
+            obscureText: obscureText,
+            autofillHints: autofillHints,
+            onChanged: onChanged,
+            onFieldSubmitted: onSubmitted,
+            style: AppTextStyles.body.copyWith(height: 1.4),
+            decoration: appInputDecoration(
+              hint: hint,
+              prefixIcon: prefixIcon,
+              suffixIcon: suffix == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.xs),
+                      child: suffix,
+                    ),
+              errorText: errorText,
+              borderColor: borderColor,
+            ),
           ),
         ),
       ],

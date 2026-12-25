@@ -77,6 +77,7 @@ class _AccessCodeScreenState extends State<AccessCodeScreen> {
       maxWidth: 560,
       children: [
         Semantics(
+          container: true,
           header: true,
           child: Text('Ligar a um evento público', style: AppTextStyles.title),
         ),

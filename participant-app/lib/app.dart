@@ -308,9 +308,11 @@ class _CrowdedAppState extends State<CrowdedApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         routerConfig: _router,
         // Live banners show above every page (P8).
-        builder: (context, child) => LiveBannerHost(
-          onOpen: (location) => _router.push(location),
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => AppFocusRing(
+          child: LiveBannerHost(
+            onOpen: (location) => _router.push(location),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

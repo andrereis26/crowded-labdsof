@@ -24,7 +24,7 @@ abstract final class AppColors {
   // Brand
   static const primary = Color(0xFF0066D9);
   static const primarySoft = Color(0xFFE8F2FF);
-  static const avatar = Color(0xFFDBE5FA);
+  static const avatar = Color(0xFFE5EDFC);
 
   // Status
   static const successSoft = Color(0xFFDEF5E3);
@@ -36,7 +36,7 @@ abstract final class AppColors {
   static const dangerBorder = Color(0xFFED9E9E);
   static const danger = Color(0xFFBF1A1A);
   static const counter = Color(0xFFD93026);
-  static const switchOn = Color(0xFF34C759);
+  static const switchOn = Color(0xFF218C45);
 
   /// Off track: dark enough that the white thumb stands out (3.3:1).
   static const switchOff = Color(0xFF8E8E93);

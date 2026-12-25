@@ -109,6 +109,7 @@ class _ContributionsScreenState extends State<ContributionsScreen> {
                             spacing: 4,
                             children: [
                               Semantics(
+                                container: true,
                                 header: true,
                                 child: Text(
                                   'As tuas contribuições',

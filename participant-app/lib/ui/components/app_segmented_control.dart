@@ -27,19 +27,19 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(
-        color: AppColors.segmentTrack,
-        borderRadius: BorderRadius.all(AppRadii.field),
-      ),
-      child: Row(
-        children: [
-          for (final (index, segment) in segments.indexed) ...[
-            if (index > 0) const SizedBox(width: 2),
-            Expanded(child: _buildSegment(segment)),
+    return Material(
+      color: AppColors.segmentTrack,
+      borderRadius: const BorderRadius.all(AppRadii.field),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          children: [
+            for (final (index, segment) in segments.indexed) ...[
+              if (index > 0) const SizedBox(width: 2),
+              Expanded(child: _buildSegment(segment)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -49,8 +49,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: InkWell(
+        borderRadius: const BorderRadius.all(AppRadii.sm),
         onTap: onChanged == null ? null : () => onChanged!(segment.value),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
