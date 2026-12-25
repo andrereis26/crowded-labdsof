@@ -5,6 +5,7 @@ import com.crowded.core.event.application.service.EventAccess;
 import com.crowded.core.event.domain.model.Event;
 import com.crowded.core.event.domain.model.ReportCategory;
 import com.crowded.core.event.domain.repository.EventRepository;
+import com.crowded.core.event.domain.repository.EventUpdates;
 import com.crowded.core.event.domain.repository.ReportCategoryRepository;
 import com.crowded.core.report.application.dto.ApplyGroupingCommand;
 import com.crowded.core.report.application.dto.GroupedReports;
@@ -46,6 +47,7 @@ public class ReportGroupingService {
   private final IncidentRepository incidents;
   private final ReportRepository reports;
   private final ReportCategoryRepository categories;
+  private final EventUpdates updates;
   private final AuditLog audit;
   private final MeterRegistry meters;
   private final Clock clock;
@@ -56,6 +58,7 @@ public class ReportGroupingService {
       IncidentRepository incidents,
       ReportRepository reports,
       ReportCategoryRepository categories,
+      EventUpdates updates,
       AuditLog audit,
       MeterRegistry meters,
       Clock clock) {
@@ -64,6 +67,7 @@ public class ReportGroupingService {
     this.incidents = incidents;
     this.reports = reports;
     this.categories = categories;
+    this.updates = updates;
     this.audit = audit;
     this.meters = meters;
     this.clock = clock;
@@ -71,7 +75,8 @@ public class ReportGroupingService {
 
   /**
    * Puts each group's reports into the incident one of them is already in, or into a new one. A
-   * message that arrives again finds every report grouped and changes nothing.
+   * message that arrives again finds every report grouped and changes nothing. Once it commits, the
+   * live dashboards of the event are told to read its incidents again.
    *
    * @throws RuleViolationException when the AI's summary is not a valid one
    */
@@ -110,6 +115,7 @@ public class ReportGroupingService {
       report.join(incident);
       reports.updateIncident(report);
     }
+    updates.announce(command.eventId());
     Counter.builder("crowded.reports.grouped")
         .description("Reports put into an incident, by how they were grouped")
         .tag("method", command.groupingMethod().name())
@@ -140,7 +146,8 @@ public class ReportGroupingService {
 
   /**
    * Moves wrongly grouped reports of the incident to a new one, and records it in the audit log.
-   * Their reporters are not notified: nothing was decided about what they reported.
+   * Their reporters are not notified: nothing was decided about what they reported. The live
+   * dashboards are told as after a grouping.
    *
    * @return the new incident's id
    * @throws NotFoundException when the incident does not exist
@@ -164,6 +171,7 @@ public class ReportGroupingService {
     List<Report> moved =
         grouped.stream().filter(report -> separate.getId().equals(report.getIncidentId())).toList();
     moved.forEach(reports::updateIncident);
+    updates.announce(event.getId());
     audit.record(
         userId,
         event.getId(),
