@@ -14,6 +14,7 @@ import {
 import { Logo } from '../layout/Shell'
 import { Button } from '../ui/components'
 import { Field, TextInput, type ControlProps } from '../ui/forms'
+import { usePageTitle } from '../ui/pageTitle'
 
 /** Split screen of C1 and C4: the photo on the left (on top on phones) and
  * the form on the right. */
@@ -104,6 +105,7 @@ export function SignInPage({
   /** A member signed in with a temporary password: C4 replaces it. */
   onTemporaryPassword: (email: string, temporaryPassword: string) => void
 }) {
+  usePageTitle('Entrar')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<{ title: string; text: string }>()
@@ -281,6 +283,7 @@ export function NewPasswordPage({
   choosePassword: ChoosePassword
   onSignedIn: (session: Session) => void
 }) {
+  usePageTitle('Nova palavra-passe')
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')

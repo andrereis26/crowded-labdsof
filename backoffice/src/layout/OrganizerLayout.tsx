@@ -12,6 +12,7 @@ import { NavLink, useLocation } from 'react-router'
 import { eventSubtitle, organization, statusTag, type OrgEvent } from '../data/organizer'
 import { Avatar, EventThumb, Tag } from '../ui/components'
 import { usePageEnter } from '../ui/motion'
+import { usePageTitle } from '../ui/pageTitle'
 import { Sidebar, TopBar, type NavItem } from './Shell'
 
 export type OrganizerScope =
@@ -59,6 +60,7 @@ export function OrganizerLayout({
   ]
   const tag = currentEvent && statusTag[currentEvent.status]
 
+  usePageTitle(scope.title)
   const mainRef = usePageEnter<HTMLElement>()
   return (
     <div className="min-h-screen pb-20 lg:pb-0 lg:pl-[248px]">
@@ -76,13 +78,16 @@ export function OrganizerLayout({
         }
       />
 
+      {/* The top bar is hidden on phones, so the page's heading is outside it. */}
+      <h1 className="sr-only">{scope.title}</h1>
       {scope.kind === 'organization' || !currentEvent || !tag ? (
         <TopBar>
-          <h1 className="text-base font-semibold">{scope.title}</h1>
+          <p aria-hidden className="text-base font-semibold">
+            {scope.title}
+          </p>
         </TopBar>
       ) : (
         <TopBar>
-          <h1 className="sr-only">{scope.title}</h1>
           <EventSelector
             events={events}
             current={currentEvent}
@@ -172,7 +177,6 @@ function EventSelector({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`Evento: ${current.name}. Mudar de evento`}
         onClick={() => setOpen((o) => !o)}
         className={`flex items-center gap-2.5 rounded-[10px] border border-border bg-surface py-1.5 pr-3 pl-1.5 text-left transition-colors duration-150 hover:bg-background ${block ? 'w-full' : ''}`}
       >
@@ -183,8 +187,10 @@ function EventSelector({
           rounded="rounded-[7px]"
         />
         <span className="min-w-0 flex-1">
+          <span className="sr-only">Evento: </span>
           <span className="block truncate text-sm font-semibold">{current.name}</span>
           <span className="block truncate text-[11px] text-ink-secondary">{subtitle}</span>
+          <span className="sr-only">. Mudar de evento</span>
         </span>
         <ChevronDown
           size={16}

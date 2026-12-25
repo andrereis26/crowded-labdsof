@@ -314,6 +314,17 @@ describe('O2–O4 with Core', () => {
     expect(api.events.some((e) => e.id === 'margens-inverno')).toBe(false)
   })
 
+  it('names each page in the browser tab and in one main heading', async () => {
+    const user = userEvent.setup()
+    await renderAt('/organization/live')
+    expect(document.title).toBe('Ao vivo · Crowded')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ao vivo')
+
+    await user.click(screen.getAllByRole('link', { name: 'Alertas' })[0])
+    expect(document.title).toBe('Alertas · Crowded')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Alertas')
+  })
+
   it('starts the form over when another event is picked in the top bar', async () => {
     const user = userEvent.setup()
     await renderAt('/organization/events/margens-inverno/edit')
