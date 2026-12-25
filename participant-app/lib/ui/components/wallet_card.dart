@@ -32,8 +32,8 @@ class WalletCardNote {
 /// Ticket card in the wallet (P1), styled like an iPhone wallet pass.
 ///
 /// The event photo fills the card under a shade that keeps the white text
-/// readable. When stacked, only the header (about 62 px) of the cards behind
-/// shows. The status always has text, never colour alone.
+/// readable. The card grows with the text when the participant enlarges it.
+/// The status always has text, never colour alone.
 class WalletCard extends StatelessWidget {
   const WalletCard({
     super.key,
@@ -79,7 +79,6 @@ class WalletCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const height = 224.0;
-  static const collapsedHeight = 62.0;
   static const _radius = BorderRadius.all(AppRadii.card);
 
   @override
@@ -92,6 +91,8 @@ class WalletCard extends StatelessWidget {
     ];
 
     return Semantics(
+      container: true,
+      header: onTap == null,
       button: onTap != null,
       label: [
         eventName,
@@ -100,10 +101,10 @@ class WalletCard extends StatelessWidget {
         for (final (label, value) in fields) '$label $value',
         statusLabel,
         for (final note in notes) note.text,
+        source,
       ].join(', '),
-      excludeSemantics: true,
       child: Container(
-        height: height,
+        constraints: const BoxConstraints(minHeight: height),
         decoration: const BoxDecoration(
           borderRadius: _radius,
           boxShadow: [
@@ -134,7 +135,7 @@ class WalletCard extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                  child: _content(fields),
+                  child: ExcludeSemantics(child: _content(context, fields)),
                 ),
               ),
             ),
@@ -144,133 +145,159 @@ class WalletCard extends StatelessWidget {
     );
   }
 
-  Widget _content(List<(String, String)> fields) {
+  Widget _content(BuildContext context, List<(String, String)> fields) {
     final white = AppTextStyles.body.copyWith(color: Colors.white);
+    // Enlarged text wraps instead of being cut, and the card grows with it.
+    final enlarged = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final maxLines = enlarged ? null : 1;
+    final overflow = enlarged ? null : TextOverflow.ellipsis;
+    final fieldColumns = [
+      for (final (label, value) in fields)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 2,
+          children: [
+            Text(
+              label,
+              maxLines: maxLines,
+              overflow: overflow,
+              style: white.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.8,
+                color: Colors.white.withValues(alpha: 0.75),
+              ),
+            ),
+            Text(
+              value,
+              maxLines: maxLines,
+              overflow: overflow,
+              style: white.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+    ];
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                eventName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: white.copyWith(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.19,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              dateLabel,
-              style: white.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.78,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          venue,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: white.copyWith(
-            fontSize: 13,
-            color: Colors.white.withValues(alpha: 0.85),
-          ),
-        ),
-        if (notes.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          for (final note in notes)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Row(
-                spacing: 6,
-                children: [
-                  Icon(note.icon, size: 14, color: Colors.white),
-                  Expanded(
-                    child: Text(
-                      note.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: white.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    eventName,
+                    maxLines: maxLines,
+                    overflow: overflow,
+                    style: white.copyWith(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.19,
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  dateLabel,
+                  style: white.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.78,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              venue,
+              maxLines: maxLines,
+              overflow: overflow,
+              style: white.copyWith(
+                fontSize: 13,
+                color: Colors.white.withValues(alpha: 0.85),
               ),
             ),
-        ],
-        const Spacer(),
-        Row(
-          spacing: 28,
-          children: [
-            for (final (label, value) in fields)
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: white.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.8,
-                        color: Colors.white.withValues(alpha: 0.75),
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              for (final note in notes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      Icon(note.icon, size: 14, color: Colors.white),
+                      Expanded(
+                        child: Text(
+                          note.text,
+                          maxLines: maxLines,
+                          overflow: overflow,
+                          style: white.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: white.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+            ],
           ],
         ),
-        const SizedBox(height: 10),
-        Row(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: statusTone.background,
-                borderRadius: const BorderRadius.all(AppRadii.pill),
+            if (enlarged) ...[
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: 28,
+                runSpacing: AppSpacing.sm,
+                children: fieldColumns,
               ),
-              child: Text(
-                statusLabel,
-                style: AppTextStyles.tag.copyWith(
-                  fontSize: 12,
-                  color: statusTone.foreground,
+            ] else
+              Row(
+                spacing: 28,
+                children: [
+                  for (final column in fieldColumns) Flexible(child: column),
+                ],
+              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusTone.background,
+                    borderRadius: const BorderRadius.all(AppRadii.pill),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: AppTextStyles.tag.copyWith(
+                      fontSize: 12,
+                      color: statusTone.foreground,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                source,
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.source.copyWith(
-                  color: Colors.white.withValues(alpha: 0.8),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    source,
+                    textAlign: TextAlign.end,
+                    maxLines: maxLines,
+                    overflow: overflow,
+                    style: AppTextStyles.source.copyWith(
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

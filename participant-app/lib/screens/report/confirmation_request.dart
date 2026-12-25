@@ -128,6 +128,7 @@ class ConfirmationRequestView extends StatelessWidget {
       children: [
         if (showTag) const Center(child: _tag),
         Semantics(
+          container: true,
           header: true,
           child: Text(
             'Confirmas isto?',

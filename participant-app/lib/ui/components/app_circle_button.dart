@@ -34,25 +34,26 @@ class AppCircleButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      excludeSemantics: true,
       child: Material(
         color: dark ? AppColors.ink : AppColors.border,
         shape: const CircleBorder(),
         child: InkWell(
           onTap: onPressed,
           customBorder: const CircleBorder(),
-          child: SizedBox.square(
-            dimension: size,
-            child: Center(
-              child: Badge(
-                isLabelVisible: badgeCount > 0,
-                backgroundColor: AppColors.counter,
-                offset: const Offset(10, -10),
-                label: Text('$badgeCount'),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: dark ? Colors.white : AppColors.ink,
+          child: ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: size,
+              child: Center(
+                child: Badge(
+                  isLabelVisible: badgeCount > 0,
+                  backgroundColor: AppColors.counter,
+                  offset: const Offset(10, -10),
+                  label: Text('$badgeCount'),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: dark ? Colors.white : AppColors.ink,
+                  ),
                 ),
               ),
             ),
