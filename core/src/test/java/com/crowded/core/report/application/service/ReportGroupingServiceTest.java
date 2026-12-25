@@ -21,6 +21,7 @@ import com.crowded.core.event.domain.model.Schedule;
 import com.crowded.core.event.domain.model.StoredEvents;
 import com.crowded.core.event.domain.model.Venue;
 import com.crowded.core.event.domain.repository.EventRepository;
+import com.crowded.core.event.domain.repository.EventUpdates;
 import com.crowded.core.event.domain.repository.ReportCategoryRepository;
 import com.crowded.core.report.application.dto.ApplyGroupingCommand;
 import com.crowded.core.report.application.dto.GroupedReports;
@@ -65,6 +66,7 @@ class ReportGroupingServiceTest {
   private final IncidentRepository incidents = mock(IncidentRepository.class);
   private final ReportRepository reports = mock(ReportRepository.class);
   private final ReportCategoryRepository categories = mock(ReportCategoryRepository.class);
+  private final EventUpdates updates = mock(EventUpdates.class);
   private final AuditLog audit = mock(AuditLog.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final ReportGroupingService service =
@@ -74,6 +76,7 @@ class ReportGroupingServiceTest {
           incidents,
           reports,
           categories,
+          updates,
           audit,
           meters,
           Clock.fixed(NOW, ZoneOffset.UTC));
@@ -100,6 +103,7 @@ class ReportGroupingServiceTest {
     assertThat(List.of(one, two)).allMatch(report -> opened.getId().equals(report.getIncidentId()));
     verify(reports).updateIncident(one);
     verify(reports).updateIncident(two);
+    verify(updates).announce(EVENT.getId());
     assertGrouped("AI_SIMILARITY", "new", 2);
   }
 
@@ -127,6 +131,7 @@ class ReportGroupingServiceTest {
     assertThat(incident.getStatus()).isEqualTo(IncidentStatus.ACKNOWLEDGED);
     assertThat(incident.getSummary()).isEqualTo("Fila");
     verify(reports, never()).updateIncident(grouped);
+    verify(updates).announce(EVENT.getId());
     assertGrouped("CATEGORY_TIME_WINDOW", "existing", 1);
   }
 
@@ -155,6 +160,7 @@ class ReportGroupingServiceTest {
 
     verify(incidents, never()).save(any());
     verify(reports, never()).updateIncident(any());
+    verifyNoInteractions(updates);
     assertThat(elsewhere.getIncidentId()).isNull();
   }
 
@@ -172,6 +178,7 @@ class ReportGroupingServiceTest {
     assertThat(wrong.getIncidentId()).isEqualTo(separate);
     verify(reports).updateIncident(wrong);
     verify(reports, never()).updateIncident(stays);
+    verify(updates).announce(EVENT.getId());
     verify(audit)
         .record(
             MEMBER,
@@ -203,7 +210,7 @@ class ReportGroupingServiceTest {
     assertThatThrownBy(() -> service.split(MEMBER, incident.getId(), some))
         .isInstanceOf(NotAllowedException.class);
 
-    verifyNoInteractions(reports, audit);
+    verifyNoInteractions(reports, updates, audit);
     verify(incidents, never()).save(any());
   }
 
