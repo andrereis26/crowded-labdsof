@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { admin } from '../data/admin'
 import { Avatar } from '../ui/components'
 import { usePageEnter } from '../ui/motion'
+import { usePageTitle } from '../ui/pageTitle'
 import { Sidebar, TopBar, type NavItem } from './Shell'
 
 const nav: NavItem[] = [{ label: 'Organizações', to: '/organizations', icon: Building2 }]
@@ -17,6 +18,7 @@ export function AdminLayout({
   onSignOut: () => void
   children: ReactNode
 }) {
+  usePageTitle('Organizações')
   const mainRef = usePageEnter<HTMLElement>()
   return (
     <div className="min-h-screen lg:pl-[248px]">
