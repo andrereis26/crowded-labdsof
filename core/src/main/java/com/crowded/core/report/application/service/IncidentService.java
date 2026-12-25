@@ -4,6 +4,7 @@ import com.crowded.core.audit.application.service.AuditLog;
 import com.crowded.core.event.application.service.EventAccess;
 import com.crowded.core.event.domain.model.Event;
 import com.crowded.core.event.domain.repository.EventRepository;
+import com.crowded.core.event.domain.repository.EventUpdates;
 import com.crowded.core.outbox.application.service.NotificationRequester;
 import com.crowded.core.report.application.dto.IncidentOverview;
 import com.crowded.core.report.application.dto.IncidentReport;
@@ -53,6 +54,7 @@ public class IncidentService {
   private final ReportPhotoRepository photos;
   private final RecognitionRepository recognitions;
   private final NotificationRequester notifications;
+  private final EventUpdates updates;
   private final AuditLog audit;
   private final MeterRegistry meters;
   private final Clock clock;
@@ -65,6 +67,7 @@ public class IncidentService {
       ReportPhotoRepository photos,
       RecognitionRepository recognitions,
       NotificationRequester notifications,
+      EventUpdates updates,
       AuditLog audit,
       MeterRegistry meters,
       Clock clock) {
@@ -75,6 +78,7 @@ public class IncidentService {
     this.photos = photos;
     this.recognitions = recognitions;
     this.notifications = notifications;
+    this.updates = updates;
     this.audit = audit;
     this.meters = meters;
     this.clock = clock;
@@ -127,7 +131,8 @@ public class IncidentService {
 
   /**
    * Acknowledges or resolves the incident, records it in the audit log and asks Notifications to
-   * tell its reporters, all in one transaction.
+   * tell its reporters, all in one transaction. Once it commits, the live dashboards of the event
+   * are told to read its incidents again.
    *
    * @return the incident's new status
    * @throws NotFoundException when the incident does not exist
@@ -160,6 +165,7 @@ public class IncidentService {
             .distinct()
             .toList();
     notifications.requestFor(INCIDENT_STATUS, event.getId(), incidentId, reporters);
+    updates.announce(event.getId());
     audit.record(
         userId,
         event.getId(),

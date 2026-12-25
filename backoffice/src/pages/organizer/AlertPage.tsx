@@ -20,6 +20,7 @@ import {
   type AlertSeverity,
   type AlertType,
   type OrgEvent,
+  type SentAlert,
 } from '../../data/organizer'
 import {
   AiTag,
@@ -343,27 +344,34 @@ export function AlertPage({
           </Panel>
 
           <Panel title="Alertas ativos" titleClassName="text-sm" className="gap-1">
-            {(event.alerts ?? []).length === 0 && (
-              <p className="py-2 text-sm text-ink-secondary">Ainda não enviaste alertas.</p>
-            )}
-            <ul>
-              {(event.alerts ?? []).slice(0, 4).map((a) => (
-                <li key={a.id} className="flex items-start gap-2.5 py-2.5">
-                  <Megaphone size={18} className="mt-0.5 shrink-0" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{alertLabel(a)}</p>
-                    <p className="line-clamp-2 text-xs">{a.message}</p>
-                    <p className="text-xs text-ink-secondary">
-                      {formatTime(a.sentAt)} · {alertSeverities[a.severity]}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <SentAlerts alerts={event.alerts ?? []} />
           </Panel>
         </div>
       </div>
     </form>
+  )
+}
+
+/** The four alerts sent last, each with its severity in words. */
+export function SentAlerts({ alerts }: { alerts: SentAlert[] }) {
+  if (alerts.length === 0) {
+    return <p className="py-2 text-sm text-ink-secondary">Ainda não enviaste alertas.</p>
+  }
+  return (
+    <ul>
+      {alerts.slice(0, 4).map((a) => (
+        <li key={a.id} className="flex items-start gap-2.5 py-2.5">
+          <Megaphone size={18} className="mt-0.5 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{alertLabel(a)}</p>
+            <p className="line-clamp-2 text-xs">{a.message}</p>
+            <p className="text-xs text-ink-secondary">
+              {formatTime(a.sentAt)} · {alertSeverities[a.severity]}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }
 

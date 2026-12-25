@@ -4,12 +4,10 @@ import type { EventsApi, QueueWait } from './data/eventsApi'
 import type { CrowdLevel } from './ui/styles'
 import type { Geocoder } from './data/geocoding'
 import {
-  demoLive,
   type AlertType,
   type EventChange,
   type Incident,
   type IncidentStatus,
-  type LiveState,
   type OrgEvent,
 } from './data/organizer'
 import { OrganizerLayout, type OrganizerScope } from './layout/OrganizerLayout'
@@ -34,14 +32,16 @@ const titles: [string, string][] = [
   ['/organization/more', 'Mais'],
 ]
 
-/** The demo event whose live state stands in for any event until that page
- * reads Core. */
-const DEMO_EVENT = 'festival-margens-2026'
+/** How often the times on screen ("há 3 min") are worked out again. */
+const CLOCK_MS = 30_000
 
-/** Organizer area: the member's events, their alerts, incidents and requests
- * come from Core; the other live operations of O5–O12 are still demo state. */
+/** How long to wait before reading an event again after a failed read. */
+const RETRY_MS = 5_000
+
+/** Organizer area: the member's events, their live state, alerts, incidents
+ * and requests, all from Core. `startedAt` is the time until the clock ticks. */
 export function OrganizerApp({
-  now,
+  now: startedAt,
   api,
   geocode,
   onSignOut,
@@ -53,7 +53,7 @@ export function OrganizerApp({
 }) {
   const [loaded, setLoaded] = useState<OrgEvent[]>()
   const [loadError, setLoadError] = useState(false)
-  const [live, setLive] = useState<Record<string, LiveState>>(() => demoLive(now))
+  const [now, setNow] = useState(startedAt)
   /** The current event's incidents; `list` is undefined while they load. */
   const [incidents, setIncidents] = useState<{
     eventId?: string
@@ -62,6 +62,11 @@ export function OrganizerApp({
   }>({})
   const location = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const clock = setInterval(() => setNow(new Date()), CLOCK_MS)
+    return () => clearInterval(clock)
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -116,6 +121,46 @@ export function OrganizerApp({
     }
   }, [api, currentEventId, incidentsAttempt])
 
+  // While the dashboard is open, each change in Core reads the event again.
+  const onDashboard = location.pathname === '/organization/live'
+  const [liveSince, setLiveSince] = useState<Date>()
+  useEffect(() => {
+    if (!onDashboard || !currentEventId) return
+    let latest = 0
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const refresh = async () => {
+      clearTimeout(retry)
+      const read = ++latest
+      try {
+        const [events, list] = await Promise.all([api.list(), api.incidents(currentEventId)])
+        // A later change is already being read, or the dashboard is closed.
+        if (read !== latest) return
+        setLoaded(events)
+        setIncidents({ eventId: currentEventId, list })
+        setLiveSince(new Date())
+      } catch {
+        if (read !== latest) return
+        setLiveSince(undefined)
+        retry = setTimeout(() => void refresh(), RETRY_MS)
+      }
+    }
+    const stop = api.watch(currentEventId, {
+      onUpdate: () => void refresh(),
+      onDisconnected: () => {
+        // What is being read may already be old when the stream reopens.
+        latest++
+        clearTimeout(retry)
+        setLiveSince(undefined)
+      },
+    })
+    return () => {
+      latest = -1
+      clearTimeout(retry)
+      stop()
+      setLiveSince(undefined)
+    }
+  }, [api, currentEventId, onDashboard])
+
   if (!loaded) {
     return (
       <main className="mx-auto max-w-md p-6">
@@ -143,7 +188,6 @@ export function OrganizerApp({
   const eventIncidents = ownIncidents.list
   const incidentsFailed = !!ownIncidents.failed
   const openIncidents = (eventIncidents ?? []).filter((i) => i.status !== 'resolved').length
-  const currentLive = current ? (live[current.id] ?? live[DEMO_EVENT]) : undefined
 
   const path = location.pathname
   const onEventPage = isEvent(routeEventId)
@@ -210,8 +254,8 @@ export function OrganizerApp({
   }
 
   /** Publishes the level in Core and keeps it on the event. */
-  const publishCrowd = async (event: OrgEvent, level: CrowdLevel) => {
-    const crowd = await api.publishCrowd(event.id, level)
+  const publishCrowd = async (event: OrgEvent, level: CrowdLevel, headCount?: number) => {
+    const crowd = await api.publishCrowd(event.id, level, headCount)
     setLoaded((all = []) => all.map((e) => (e.id === event.id ? { ...e, crowd } : e)))
   }
 
@@ -253,8 +297,8 @@ export function OrganizerApp({
 
   /** Pages about the current event need one: without events, O2 explains how
    * to create the first. */
-  const forEvent = (page: (event: OrgEvent, state: LiveState) => ReactNode) =>
-    current && currentLive ? page(current, currentLive) : <Navigate to="/organization/events" />
+  const forEvent = (page: (event: OrgEvent) => ReactNode) =>
+    current ? page(current) : <Navigate to="/organization/events" />
 
   return (
     <OrganizerLayout
@@ -311,21 +355,19 @@ export function OrganizerApp({
         />
         <Route
           path="live"
-          element={forEvent((event, state) => (
-            <LivePage event={event} live={state} incidents={eventIncidents ?? []} now={now} />
+          element={forEvent((event) => (
+            <LivePage event={event} liveSince={liveSince} incidents={eventIncidents} now={now} />
           ))}
         />
         <Route
           path="live/crowd"
-          element={forEvent((event, state) => (
+          element={forEvent((event) => (
             <CrowdPage
               key={event.id}
               event={event}
-              live={state}
               now={now}
-              onPublishLevel={(level) => publishCrowd(event, level)}
+              onPublishLevel={(level, headCount) => publishCrowd(event, level, headCount)}
               onPublishQueues={(waits) => publishQueues(event, waits)}
-              onChange={(next) => setLive((all) => ({ ...all, [event.id]: next }))}
             />
           ))}
         />

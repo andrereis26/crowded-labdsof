@@ -52,12 +52,12 @@ public class CrowdLevelService {
   }
 
   /**
-   * Publishes the command's level, with the organization as its source.
+   * Publishes the command's level and head count, with the organization as its source.
    *
    * @return the crowd level participants read now
    * @throws NotFoundException when the event does not exist
    * @throws NotAllowedException when the user is not an active member of its organization
-   * @throws RuleViolationException when the level is missing
+   * @throws RuleViolationException when the level is missing or the head count is out of range
    * @throws ConflictException when the event is cancelled or ended
    */
   @Transactional
@@ -73,7 +73,9 @@ public class CrowdLevelService {
             .findById(event.getOrganizationId())
             .orElseThrow(() -> new IllegalStateException("Event without its organization"));
     event.publishCrowdLevel(
-        command.level(), Provenance.organization(organization.getName(), clock.instant()));
+        command.level(),
+        command.headCount(),
+        Provenance.organization(organization.getName(), clock.instant()));
     events.save(event);
     updates.announce(event.getId());
     Counter.builder("crowded.event.crowd.published")

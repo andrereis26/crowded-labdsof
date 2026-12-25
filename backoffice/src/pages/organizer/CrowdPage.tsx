@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, DoorClosed, Info, Send } from 'lucide-react'
+import { ChartNoAxesColumn, DoorClosed, Send, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { eventErrorMessage, EventsApiError, type QueueWait } from '../../data/eventsApi'
@@ -7,42 +7,31 @@ import {
   formatNumber,
   isOutdated,
   suggestedLevel,
-  type LiveState,
   type OrgEvent,
   type PublishedQueue,
 } from '../../data/organizer'
-import {
-  Button,
-  CrowdMeter,
-  Notice,
-  PageHeader,
-  Panel,
-  SuccessBanner,
-  Tag,
-} from '../../ui/components'
+import { Button, CrowdMeter, PageHeader, Panel, SuccessBanner, Tag } from '../../ui/components'
 import { crowdLevels, type CrowdLevel } from '../../ui/styles'
-import { RadioOption, Stepper } from '../../ui/forms'
+import { Field, RadioOption, Stepper, TextInput } from '../../ui/forms'
 
 const levels = Object.keys(crowdLevels) as CrowdLevel[]
 
-/** O5 · Atualizar lotação e filas. The crowd level and the queue times are
- * published in Core; the entry counter is still demo state. */
+/** O5 · Atualizar lotação e filas, published in Core. The member may count the
+ * people at the venue, which the dashboard compares with its capacity. */
 export function CrowdPage({
   event,
-  live,
   now,
   onPublishLevel,
   onPublishQueues,
-  onChange,
 }: {
   event: OrgEvent
-  live?: LiveState
   now: Date
-  onPublishLevel: (level: CrowdLevel) => Promise<void>
+  onPublishLevel: (level: CrowdLevel, headCount?: number) => Promise<void>
   onPublishQueues: (waits: QueueWait[]) => Promise<void>
-  onChange: (state: LiveState) => void
 }) {
   const [level, setLevel] = useState<CrowdLevel>(event.crowd?.level ?? 'low')
+  // Digits only; empty when the people were not counted.
+  const [people, setPeople] = useState(String(event.crowd?.headCount ?? ''))
   // Only the points with a time, published or set here, are published.
   const [minutes, setMinutes] = useState<Record<string, number>>(() =>
     Object.fromEntries((event.queues ?? []).map((q) => [q.point, q.minutes])),
@@ -53,29 +42,14 @@ export function CrowdPage({
   const [sending, setSending] = useState(false)
   const [sendingQueues, setSendingQueues] = useState(false)
 
-  if (!live) {
-    return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Lotação e filas" />
-        <Notice icon={Info} title="Disponível quando o evento estiver a decorrer">
-          A lotação e as filas de {event.name} aparecem aqui no dia do evento, a partir do contador
-          de entradas e das tuas atualizações.
-        </Notice>
-      </div>
-    )
-  }
-
-  const suggestion = suggestedLevel(live.entries, event.capacity)
-  const ratio = Math.round((live.entries / event.capacity) * 100)
+  const headCount = people === '' ? undefined : Number(people)
 
   const publishLevel = async () => {
     setSending(true)
     setFailure('')
     setMessage('')
     try {
-      await onPublishLevel(level)
-      // The live dashboard still reads the demo state.
-      onChange({ ...live, level, levelPublishedAt: now })
+      await onPublishLevel(level, headCount)
       setMessage(`Lotação publicada: ${crowdLevels[level].label}.`)
     } catch (error) {
       setFailure(eventErrorMessage(error instanceof EventsApiError ? error.code : 'UNKNOWN'))
@@ -104,16 +78,7 @@ export function CrowdPage({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
-      <PageHeader
-        title="Lotação e filas"
-        actions={
-          <span className="max-sm:hidden">
-            <Tag tone="success" dot>
-              Contador de entradas ligado
-            </Tag>
-          </span>
-        }
-      />
+      <PageHeader title="Lotação e filas" />
       <SuccessBanner>{message}</SuccessBanner>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
@@ -139,17 +104,29 @@ export function CrowdPage({
               </RadioOption>
             ))}
           </div>
-          <p className="flex items-center gap-2 rounded-[10px] bg-success-soft px-3 py-2.5 text-[13px] font-medium text-success">
-            <ChartNoAxesColumn size={18} className="shrink-0" aria-hidden />
-            <span>
-              <span className="max-sm:hidden">
-                Sugestão do contador: {crowdLevels[suggestion].label} ·{' '}
-              </span>
-              <span className="sm:hidden">Contador: </span>
-              {formatNumber(live.entries)} de {formatNumber(event.capacity)}
-              <span className="max-sm:hidden"> pessoas</span> ({ratio}%)
-            </span>
-          </p>
+          <Field
+            label="Pessoas no recinto (opcional)"
+            help="Mostra a lotação em percentagem da capacidade no teu painel ao vivo."
+          >
+            {(p) => (
+              <TextInput
+                {...p}
+                icon={Users}
+                inputMode="numeric"
+                maxLength={7}
+                value={people}
+                onChange={(e) => setPeople(e.target.value.replace(/\D/g, ''))}
+              />
+            )}
+          </Field>
+          {headCount !== undefined && event.capacity > 0 && (
+            <p className="flex items-center gap-2 rounded-[10px] bg-success-soft px-3 py-2.5 text-[13px] font-medium text-success">
+              <ChartNoAxesColumn size={18} className="shrink-0" aria-hidden />
+              Sugestão: {crowdLevels[suggestedLevel(headCount, event.capacity)].label} ·{' '}
+              {formatNumber(headCount)} de {formatNumber(event.capacity)} pessoas (
+              {Math.round((headCount / event.capacity) * 100)}%)
+            </p>
+          )}
           <p className="text-xs text-ink-secondary">
             {event.crowd
               ? `Publicado por ${event.crowd.publishedBy} ${ago(event.crowd.publishedAt, now)}`

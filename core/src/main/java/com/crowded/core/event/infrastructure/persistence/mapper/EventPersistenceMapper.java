@@ -95,6 +95,7 @@ public interface EventPersistenceMapper {
     }
     return new CrowdStatus(
         entity.getCrowdLevel(),
+        entity.getHeadCount(),
         new Provenance(
             entity.getCrowdSourceType(),
             entity.getCrowdSourceName(),
@@ -158,6 +159,7 @@ public interface EventPersistenceMapper {
   @Mapping(target = "highConfidenceAnswers", source = "confirmations.rules.highConfidenceAnswers")
   @Mapping(target = "maxPromptsPerHour", source = "confirmations.rules.maxPromptsPerHour")
   @Mapping(target = "crowdLevel", source = "crowd.level")
+  @Mapping(target = "headCount", source = "crowd.headCount")
   @Mapping(target = "crowdSourceType", source = "crowd.provenance.sourceType")
   @Mapping(target = "crowdSourceName", source = "crowd.provenance.sourceName")
   @Mapping(target = "crowdLastUpdatedAt", source = "crowd.provenance.lastUpdatedAt")

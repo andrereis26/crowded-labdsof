@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The crowd level an organization publishes on its event. */
 class EventCrowdTest {
@@ -26,18 +27,18 @@ class EventCrowdTest {
   void publishesTheLevelWithItsSource() {
     Event event = event(EventStatus.ONGOING);
 
-    event.publishCrowdLevel(CrowdLevel.HIGH, RIBEIRA);
+    event.publishCrowdLevel(CrowdLevel.HIGH, null, RIBEIRA);
 
-    assertThat(event.getCrowd()).isEqualTo(new CrowdStatus(CrowdLevel.HIGH, RIBEIRA));
+    assertThat(event.getCrowd()).isEqualTo(new CrowdStatus(CrowdLevel.HIGH, null, RIBEIRA));
   }
 
   @Test
   void theSameLevelAgainTellsItIsStillCurrent() {
     Event event = event(EventStatus.ONGOING);
-    event.publishCrowdLevel(CrowdLevel.FULL, RIBEIRA);
+    event.publishCrowdLevel(CrowdLevel.FULL, null, RIBEIRA);
     Provenance later = Provenance.organization("Ribeira Live", NOW.plusSeconds(600));
 
-    event.publishCrowdLevel(CrowdLevel.FULL, later);
+    event.publishCrowdLevel(CrowdLevel.FULL, null, later);
 
     assertThat(event.getCrowd().provenance()).isEqualTo(later);
   }
@@ -49,7 +50,7 @@ class EventCrowdTest {
   void refusesALevelForAnEventThatIsOver(EventStatus status) {
     Event event = event(status);
 
-    assertThatThrownBy(() -> event.publishCrowdLevel(CrowdLevel.LOW, RIBEIRA))
+    assertThatThrownBy(() -> event.publishCrowdLevel(CrowdLevel.LOW, null, RIBEIRA))
         .isInstanceOf(ConflictException.class)
         .hasFieldOrPropertyWithValue("code", "EVENT_CLOSED");
     assertThat(event.getCrowd()).isNull();
@@ -59,9 +60,31 @@ class EventCrowdTest {
   void refusesAMissingLevel() {
     Event event = event(EventStatus.ONGOING);
 
-    assertThatThrownBy(() -> event.publishCrowdLevel(null, RIBEIRA))
+    assertThatThrownBy(() -> event.publishCrowdLevel(null, null, RIBEIRA))
         .isInstanceOf(RuleViolationException.class)
         .hasFieldOrPropertyWithValue("code", "CROWD_LEVEL_REQUIRED");
+  }
+
+  @Test
+  void keepsHowManyPeopleWereCountedUntilALevelComesWithoutThem() {
+    Event event = event(EventStatus.ONGOING);
+
+    event.publishCrowdLevel(CrowdLevel.HIGH, 11_200, RIBEIRA);
+    assertThat(event.getCrowd().headCount()).isEqualTo(11_200);
+
+    event.publishCrowdLevel(CrowdLevel.FULL, null, RIBEIRA);
+    assertThat(event.getCrowd().headCount()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 1_000_001})
+  void refusesAnImpossibleHeadCount(int headCount) {
+    Event event = event(EventStatus.ONGOING);
+
+    assertThatThrownBy(() -> event.publishCrowdLevel(CrowdLevel.HIGH, headCount, RIBEIRA))
+        .isInstanceOf(RuleViolationException.class)
+        .hasFieldOrPropertyWithValue("code", "HEAD_COUNT_OUT_OF_RANGE");
+    assertThat(event.getCrowd()).isNull();
   }
 
   private static Event event(EventStatus status) {

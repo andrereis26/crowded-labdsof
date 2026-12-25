@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   errorField,
   eventErrorMessage,
@@ -307,6 +307,14 @@ describe('events in Core', () => {
     expect(JSON.parse(String(published.calls[0].init?.body))).toEqual({ level: 'HIGH' })
     expect(fromJson({ ...json, crowd: { ...crowd, level: 'FULL' } }).crowd?.level).toBe('full')
     expect(fromJson({ ...json, crowd: null }).crowd).toBeUndefined()
+
+    const counted = recording(200, { ...crowd, headCount: 3600 })
+    const api = httpEventsApi(counted.fetchImpl, '/api')
+    expect((await api.publishCrowd('e-1', 'high', 3600)).headCount).toBe(3600)
+    expect(JSON.parse(String(counted.calls[0].init?.body))).toEqual({
+      level: 'HIGH',
+      headCount: 3600,
+    })
 
     const closed = recording(409, { code: 'EVENT_CLOSED' })
     await expect(httpEventsApi(closed.fetchImpl).publishCrowd('e-1', 'low')).rejects.toMatchObject({
@@ -771,5 +779,57 @@ describe('events in Core', () => {
     ]) {
       expect(eventErrorMessage(code)).not.toBe(eventErrorMessage('UNKNOWN'))
     }
+  })
+})
+
+describe('watching an event', () => {
+  afterEach(() => vi.useRealTimers())
+
+  /** A stream the test drives; `readyState` 2 is one the browser gave up on. */
+  class FakeStream extends EventTarget {
+    readyState = 1
+    onerror?: () => void
+    close() {
+      this.readyState = 2
+    }
+    drop(readyState: number) {
+      this.readyState = readyState
+      this.onerror?.()
+    }
+  }
+
+  it('tells each update, and reopens a refused stream after refreshing the session', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('EventSource', { CLOSED: 2 })
+    const streams: { url: string; stream: FakeStream }[] = []
+    const { calls, fetchImpl } = recording(200, {})
+    const api = httpEventsApi(fetchImpl, '/api', (url) => {
+      const stream = new FakeStream()
+      streams.push({ url, stream })
+      return stream as unknown as EventSource
+    })
+    const watcher = { onUpdate: vi.fn(), onDisconnected: vi.fn() }
+
+    const stop = api.watch('e-1', watcher)
+    expect(streams[0].url).toBe('/api/events/e-1/live')
+    streams[0].stream.dispatchEvent(new Event('event'))
+    expect(watcher.onUpdate).toHaveBeenCalledTimes(1)
+
+    // The browser reopens this one itself.
+    streams[0].stream.drop(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(watcher.onDisconnected).toHaveBeenCalledTimes(1)
+    expect(streams).toHaveLength(1)
+
+    streams[0].stream.drop(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(calls.map((c) => c.url)).toEqual(['/api/events/e-1'])
+    expect(streams).toHaveLength(2)
+
+    streams[1].stream.drop(2)
+    stop()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(streams).toHaveLength(2)
+    vi.unstubAllGlobals()
   })
 })

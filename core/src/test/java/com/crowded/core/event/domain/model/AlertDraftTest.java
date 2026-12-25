@@ -33,7 +33,7 @@ class AlertDraftTest {
   @Test
   void givesTheCurrentCrowdLevelQueueTimesAndOpenIncidents() {
     Event event = event(EventStatus.ONGOING);
-    event.publishCrowdLevel(CrowdLevel.HIGH, organization(NOW.minusSeconds(60)));
+    event.publishCrowdLevel(CrowdLevel.HIGH, null, organization(NOW.minusSeconds(60)));
     event.publishQueueTimes(
         List.of(new QueueWait("Porta B", 15), new QueueWait("Porta C", 5)),
         organization(NOW.minusSeconds(120)));
@@ -50,7 +50,7 @@ class AlertDraftTest {
   @Test
   void leavesOutWhatIsOutOfDateSoADraftCannotPresentItAsCurrent() {
     Event event = event(EventStatus.ONGOING);
-    event.publishCrowdLevel(CrowdLevel.FULL, organization(NOW.minus(Duration.ofMinutes(30))));
+    event.publishCrowdLevel(CrowdLevel.FULL, null, organization(NOW.minus(Duration.ofMinutes(30))));
     event.publishQueueTimes(
         List.of(new QueueWait("Porta B", 40)), organization(NOW.minus(Duration.ofMinutes(20))));
     event.publishQueueTimes(

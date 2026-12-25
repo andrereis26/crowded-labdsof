@@ -27,10 +27,9 @@ function codeOf(error: unknown): string {
   return error instanceof AdminApiError ? error.code : 'UNKNOWN'
 }
 
-/** `now` is fixed at start-up so demo times stay stable between renders.
- * Sign-in, the platform administration (A2) and the organization's events
- * (O2–O4) go to Core; the other organizer pages still show demo data. Who is
- * signed in comes from the {@link AuthProvider} around it. */
+/** `now` is the time at start-up; the organizer area keeps it going. Sign-in,
+ * the platform administration (A2) and the organizer pages (O2–O12) go to
+ * Core. Who is signed in comes from the {@link AuthProvider} around it. */
 export default function App({
   now,
   signIn = signInWithCore,

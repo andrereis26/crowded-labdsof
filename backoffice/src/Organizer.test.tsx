@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AppWithSession } from './test/renderApp'
 import type { Session } from './data/auth'
 import {
@@ -9,6 +9,7 @@ import {
   applyChange,
   demoEvents,
   formatNumber,
+  occupancy,
   suggestedLevel,
   validateEvent,
 } from './data/organizer'
@@ -47,6 +48,11 @@ describe('organizer helpers', () => {
     expect(formatNumber(312)).toBe('312')
     expect(suggestedLevel(2790, 4500)).toBe('moderate')
     expect(suggestedLevel(4400, 4500)).toBe('full')
+    const crowd = { level: 'high' as const, publishedBy: 'Ribeira Live', publishedAt: now }
+    expect(occupancy({ capacity: 4500, crowd: { ...crowd, headCount: 2790 } })).toBe(62)
+    expect(occupancy({ capacity: 4500, crowd: { ...crowd, headCount: 0 } })).toBe(0)
+    expect(occupancy({ capacity: 0, crowd: { ...crowd, headCount: 2790 } })).toBeUndefined()
+    expect(occupancy({ capacity: 4500, crowd })).toBeUndefined()
   })
 
   it('checks event codes and applies time changes', () => {
@@ -155,7 +161,7 @@ describe('O2–O4 events', () => {
   it('keeps field hints in tooltips that stay readable by screen readers', async () => {
     const user = userEvent.setup()
     await renderAt('/organization/events/new')
-    const hint = 'Usada para calcular a lotação a partir do contador de entradas.'
+    const hint = 'Usada para mostrar a lotação do recinto em percentagem.'
 
     expect(screen.getByLabelText('Capacidade')).toHaveAccessibleDescription(hint)
     expect(screen.getByLabelText('Respostas para confiança alta')).toHaveAccessibleDescription(
@@ -502,6 +508,7 @@ describe('O5–O7 live operations', () => {
     expect(await screen.findByText('Lotação publicada: Elevada.')).toBeInTheDocument()
     expect(events.calls).toContain('publishCrowd')
     expect(events.events[0].crowd?.level).toBe('high')
+    expect(events.events[0].crowd?.headCount).toBeUndefined()
     expect(screen.getByText(/^Publicado por Ribeira Live/)).toBeInTheDocument()
 
     // Nothing to publish until a point has a time.
@@ -518,6 +525,18 @@ describe('O5–O7 live operations', () => {
     expect(events.calls).toContain('publishQueues')
     expect(events.events[0].queues).toMatchObject([{ point: 'Bar principal', minutes: 1 }])
     expect(screen.getByText('Manual · agora')).toBeInTheDocument()
+  })
+
+  it('publishes the people counted and suggests a level from the capacity', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/live/crowd')
+
+    await user.type(screen.getByLabelText('Pessoas no recinto (opcional)'), '3 600')
+    expect(screen.getByText('Sugestão: Elevada · 3 600 de 4 500 pessoas (80%)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Publicar lotação' }))
+
+    await screen.findByText('Lotação publicada: Baixa.')
+    expect(events.events[0].crowd).toMatchObject({ level: 'low', headCount: 3600 })
   })
 
   it('shows the queue times Core has, flags old ones and why Core refused new ones', async () => {
@@ -753,10 +772,121 @@ describe('O5–O7 live operations', () => {
     expect(screen.getByText('Último há 3 min')).toBeInTheDocument()
   })
 
-  it('shows the live dashboard from the shared state', async () => {
-    await renderAt('/organization/live')
-    expect(screen.getByText('Porta C · 25 min')).toBeInTheDocument()
+  const crowdAt = (publishedAt: Date, headCount?: number) => ({
+    level: 'high' as const,
+    headCount,
+    publishedBy: 'Ribeira Live',
+    publishedAt,
+  })
+  const card = (label: string) => screen.getByText(label).parentElement!
+
+  it('shows the crowd level relative to the capacity, the queues, the incidents and the alerts', async () => {
+    const events = fakeEventsApi(
+      demoEvents().map((e) => ({
+        ...e,
+        crowd: crowdAt(now, 3600),
+        queues: [
+          { point: 'Porta A', minutes: 10, publishedBy: 'Ribeira Live', publishedAt: now },
+          {
+            point: 'Porta C',
+            minutes: 25,
+            publishedBy: 'Ribeira Live',
+            publishedAt: new Date(now.getTime() - 25 * 60000),
+          },
+        ],
+        alerts: [
+          {
+            id: 'a1',
+            type: 'ENTRANCE_CLOSURE',
+            severity: 'critical' as const,
+            message: 'A Porta B está fechada.',
+            sentAt: now,
+          },
+        ],
+      })),
+    )
+    await renderAt('/organization/live', events)
+
+    expect(card('Lotação')).toHaveTextContent(/Elevada · 80%\s*3\s600 de 4\s500/)
+    expect(card('Fila mais longa')).toHaveTextContent('Porta C · 25 minDesatualizado')
     expect(await screen.findByText('3 por reconhecer')).toBeInTheDocument()
+    expect(card('Incidentes abertos')).toHaveTextContent('4')
+    expect(screen.getByText('A Porta B está fechada.')).toBeInTheDocument()
+    expect(screen.getByText('22:47 · Crítico')).toBeInTheDocument()
+  })
+
+  it('shows only the level and the capacity when the people were not counted', async () => {
+    const old = new Date(now.getTime() - 25 * 60000)
+    const [event] = demoEvents()
+    const events = fakeEventsApi([{ ...event, crowd: crowdAt(old) }])
+    await renderAt('/organization/live', events)
+    expect(card('Lotação')).toHaveTextContent(/Elevada\s*Capacidade: 4\s500 · Desatualizado/)
+
+    act(() => events.change({ events: [{ ...event, capacity: 0, crowd: crowdAt(now, 3600) }] }))
+    await waitFor(() => expect(card('Lotação')).toHaveTextContent('Sem capacidade definida'))
+    expect(card('Lotação')).not.toHaveTextContent('%')
+  })
+
+  it('updates the open dashboard when Core changes, and stops when it closes', async () => {
+    const user = userEvent.setup()
+    const { events } = await renderAt('/organization/live')
+    expect(await screen.findByText(/^Em direto · atualizado às/)).toBeInTheDocument()
+    expect(screen.getByText('Ainda por publicar')).toBeInTheDocument()
+    expect(screen.getByText('Ainda não publicaste tempos de espera.')).toBeInTheDocument()
+    expect(screen.getByText('Ainda não enviaste alertas.')).toBeInTheDocument()
+
+    const [event, ...others] = events.events
+    act(() =>
+      events.change({
+        events: [
+          {
+            ...event,
+            crowd: crowdAt(now, 4500),
+            queues: [{ point: 'Bar', minutes: 15, publishedBy: 'Ribeira Live', publishedAt: now }],
+            alerts: [
+              {
+                id: 'a1',
+                type: 'OTHER',
+                severity: 'warning',
+                message: 'Água grátis.',
+                sentAt: now,
+              },
+            ],
+          },
+          ...others,
+        ],
+        incidents: events.incidents.map((i) => ({ ...i, status: 'resolved' as const })),
+      }),
+    )
+
+    expect(await screen.findByText('Elevada · 100%')).toBeInTheDocument()
+    expect(screen.getByText('Bar · 15 min')).toBeInTheDocument()
+    expect(screen.getByText('Água grátis.')).toBeInTheDocument()
+    expect(card('Incidentes abertos')).toHaveTextContent('0')
+
+    await user.click(screen.getAllByRole('link', { name: 'Editar' })[0])
+    expect(events.watchers.size).toBe(0)
+  })
+
+  it('says when the live connection is down and reads again after a failed read', async () => {
+    const { events } = await renderAt('/organization/live')
+    await screen.findByText(/^Em direto/)
+
+    act(() => events.watchers.forEach((w) => w.onDisconnected()))
+    expect(screen.getByRole('status')).toHaveTextContent('A ligar às atualizações em direto…')
+    act(() => events.change({}))
+    expect(await screen.findByText(/^Em direto/)).toBeInTheDocument()
+
+    vi.useFakeTimers()
+    try {
+      events.refuse = 'NETWORK'
+      await act(async () => events.change({}))
+      expect(screen.getByRole('status')).toHaveTextContent('A ligar às atualizações em direto…')
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(screen.getByText(/^Em direto/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
