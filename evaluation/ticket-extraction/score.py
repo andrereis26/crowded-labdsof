@@ -1,6 +1,9 @@
 """Scores result files against a dataset: event codes right, wrong or invented, details, latency.
 
 python score.py <tickets.json> <result.json> [<result.json> ...]
+
+With a `groq` result and a `rules` result among them, also checks the acceptance criteria of
+README.md and exits with 1 when the AI fails one.
 """
 import json
 import re
@@ -25,40 +28,97 @@ def detail_ok(exp, got):
     return (e or None) == (g or None)
 
 
-tickets = {t["id"]: t["text"] for t in json.load(open(sys.argv[1], encoding="utf-8"))}
-for path in sys.argv[2:]:
-    r = json.load(open(path, encoding="utf-8"))
-    rows = r["rows"]
-    code_ok = wrong = invented = 0
+TIMEOUT_SECONDS = 25  # crowded.ai.ticket-extraction-timeout in Core
+
+
+def measure(tickets, result):
+    """The measures of one result file, and the lines that say what went wrong."""
+    rows = result["rows"]
+    texts = {t["id"]: t["text"] for t in tickets}
+    # A wrong code only links a ticket when it is another registered event's code: here, the
+    # code of another ticket of the dataset.
+    others = {norm(t["expected"]["eventCode"]) for t in tickets if t["expected"]["eventCode"]}
+    code_ok = wrong = invented = linked = printed = found = 0
     details = {f: 0 for f in FIELDS[1:]}
     misses = []
     for row in rows:
         exp, got = row["expected"]["eventCode"], row["got"]["eventCode"]
+        printed += bool(exp)
         if norm(exp) == norm(got):
             code_ok += 1
+            found += bool(exp)
         else:
             misses.append(f'{row["id"]}: expected {exp!r} got {got!r}')
             if got:
                 wrong += 1
-                if got.lower() not in tickets[row["id"]].lower():
+                if got.lower() not in texts[row["id"]].lower():
                     invented += 1
+                if norm(got) in others:
+                    linked += 1
         for f in FIELDS[1:]:
             details[f] += detail_ok(row["expected"][f], row["got"][f])
     secs = [row["seconds"] for row in rows]
+    tokens = [r["tokens"] for r in rows if r.get("tokens")]
     n = len(rows)
-    # A wrong code would connect the ticket to another event (risk R2); a missing one only asks the
-    # participant to type it. So a wrong code costs twice what a right one earns.
-    weighted = (code_ok - 2 * wrong) / n
-    print(f'== {r["method"]}  (warm-up {r["warmup_seconds"]} s, client peak RSS {r["peak_rss_mb"]} MB)')
-    print(f'  event code correct: {code_ok}/{n}   wrong code returned: {wrong}   not in text: {invented}'
-          f'   weighted score (right - 2 x wrong) / n: {weighted:.2f}')
-    print('  details correct: ' + ', '.join(f'{f} {v}/{n}' for f, v in details.items()))
-    print(f'  latency per ticket: median {statistics.median(secs):.2f} s, max {max(secs):.2f} s')
-    busy = [row["id"] for row in rows if row.get("busy")]
-    if busy:
-        print(f'  answered after the provider was busy (retried, not timed): {busy}')
-    invalid = [row["id"] for row in rows if row.get("invalid")]
-    if invalid:
-        print(f'  invalid JSON: {invalid}')
-    for m in misses:
-        print('   - ' + m)
+    return {
+        "method": result["method"], "tickets": n, "code_ok": code_ok, "wrong": wrong,
+        "invented": invented, "wrong_match": linked, "printed": printed, "found": found,
+        # A wrong code would connect the ticket to another event (risk R2); a missing one only asks the
+        # participant to type it. So a wrong code costs twice what a right one earns.
+        "weighted": (code_ok - 2 * wrong) / n, "details": details,
+        "invalid": [r["id"] for r in rows if r.get("invalid")],
+        "busy": [r["id"] for r in rows if r.get("busy")],
+        "median_seconds": statistics.median(secs), "max_seconds": max(secs),
+        "calls": len(tokens), "input_tokens": sum(t["input"] or 0 for t in tokens),
+        "output_tokens": sum(t["output"] or 0 for t in tokens),
+        "warmup_seconds": result.get("warmup_seconds"), "peak_rss_mb": result.get("peak_rss_mb"),
+    }, misses
+
+
+def criteria_of(ai, baseline):
+    """The acceptance criteria of README.md, for the measures of the AI and of the rules."""
+    return [
+        ("No wrong code that matches another event", ai["wrong_match"] == 0,
+         f'{ai["wrong_match"]} wrong matches'),
+        ("No event code invented, that is not in the ticket", ai["invented"] == 0,
+         f'{ai["invented"]} invented'),
+        ("At least 90% of the tickets' event codes right", ai["code_ok"] >= 0.9 * ai["tickets"],
+         f'{ai["code_ok"]}/{ai["tickets"]}'),
+        ("Better than the baseline (weighted score)", ai["weighted"] > baseline["weighted"],
+         f'{ai["weighted"]:.2f} against {baseline["weighted"]:.2f}'),
+        ("Every answer a JSON object", not ai["invalid"], f'{len(ai["invalid"])} invalid'),
+        (f"Every answer within the {TIMEOUT_SECONDS} s timeout", ai["max_seconds"] < TIMEOUT_SECONDS,
+         f'median {ai["median_seconds"]:.2f} s, max {ai["max_seconds"]:.2f} s'),
+    ]
+
+
+def main():
+    tickets = json.load(open(sys.argv[1], encoding="utf-8"))
+    measures = {}
+    for path in sys.argv[2:]:
+        m, misses = measure(tickets, json.load(open(path, encoding="utf-8")))
+        measures[m["method"]] = m
+        n = m["tickets"]
+        print(f'== {m["method"]}  (warm-up {m["warmup_seconds"]} s, client peak RSS {m["peak_rss_mb"] if m["peak_rss_mb"] is not None else "n/a"} MB)')
+        print(f'  event code correct: {m["code_ok"]}/{n}   wrong code returned: {m["wrong"]}'
+              f'   not in text: {m["invented"]}   matching another event: {m["wrong_match"]}'
+              f'   weighted score (right - 2 x wrong) / n: {m["weighted"]:.2f}')
+        print(f'  printed codes found: {m["found"]}/{m["printed"]}')
+        print('  details correct: ' + ', '.join(f'{f} {v}/{n}' for f, v in m["details"].items()))
+        print(f'  latency per ticket: median {m["median_seconds"]:.2f} s, max {m["max_seconds"]:.2f} s')
+        if m["busy"]:
+            print(f'  answered after the provider was busy (retried, not timed): {m["busy"]}')
+        if m["invalid"]:
+            print(f'  invalid JSON: {m["invalid"]}')
+        for line in misses:
+            print('   - ' + line)
+    if "groq" in measures and "rules" in measures:
+        print()
+        criteria = criteria_of(measures["groq"], measures["rules"])
+        for name, ok, value in criteria:
+            print(f'{"PASS" if ok else "FAIL"}  {name}: {value}')
+        sys.exit(0 if all(ok for _, ok, _ in criteria) else 1)
+
+
+if __name__ == "__main__":
+    main()

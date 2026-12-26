@@ -96,7 +96,9 @@ def groq(content):
         start = time.perf_counter()
         try:
             raw = json.loads(urllib.request.urlopen(req, timeout=60).read())
-            return raw["choices"][0]["message"]["content"], round(time.perf_counter() - start, 3)
+            usage = raw.get("usage") or {}
+            return (raw["choices"][0]["message"]["content"], round(time.perf_counter() - start, 3),
+                    {"input": usage.get("prompt_tokens"), "output": usage.get("completion_tokens")})
         except urllib.error.HTTPError as e:
             # A busy free plan answers 429 or 503 for a moment. Jobs would use the rules at once;
             # here it is asked again, since the model is what is measured.
@@ -118,10 +120,10 @@ def group(scenario, method):
         candidates = list(candidates.items())[:MAX_CANDIDATES]
         row = {}
         if candidates and method == "groq":
-            answer, seconds = groq(jobs_input(report, candidates))
+            answer, seconds, tokens = groq(jobs_input(report, candidates))
             time.sleep(2.5)  # The free plan allows about 30 requests a minute.
             parsed = parse(answer, candidates)
-            row = {"answer": answer, "seconds": seconds, "valid": parsed is not None}
+            row = {"answer": answer, "seconds": seconds, "tokens": tokens, "valid": parsed is not None}
             found, summary = parsed or (by_rules(report, candidates), None)
             row["summary"] = summary
         else:

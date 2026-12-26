@@ -8,11 +8,15 @@ sends, with the key in GROQ_API_KEY and the model in GROQ_MODEL (default qwen/qw
 import json
 import os
 import re
-import resource
 import sys
 import time
 import urllib.error
 import urllib.request
+
+try:
+    import resource
+except ImportError:  # Not on Windows: the client's memory is then not recorded.
+    resource = None
 
 FIELDS = ["eventCode", "gate", "sector", "seat"]
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b")
@@ -67,7 +71,13 @@ def groq(text):
                 raise
             time.sleep(15)
     got = fields(raw["choices"][0]["message"]["content"] or "")
-    return got | {"_seconds": time.perf_counter() - start, "_busy": attempt}
+    return got | {"_seconds": time.perf_counter() - start, "_busy": attempt, "_tokens": tokens(raw)}
+
+
+def tokens(raw):
+    """The tokens Groq counted for the request, which the cost of the run is worked out from."""
+    usage = raw.get("usage") or {}
+    return {"input": usage.get("prompt_tokens"), "output": usage.get("completion_tokens")}
 
 
 def fields(raw):
@@ -97,13 +107,13 @@ def main():
         seconds = got.get("_seconds", time.perf_counter() - start)
         rows.append({"id": t["id"], "kind": t["kind"], "expected": t["expected"],
                      "got": {f: got.get(f) for f in FIELDS}, "invalid": got.get("_invalid"),
-                     "seconds": round(seconds, 3), "busy": got.get("_busy", 0)})
+                     "seconds": round(seconds, 3), "busy": got.get("_busy", 0), "tokens": got.get("_tokens")})
         if method == "groq":
             time.sleep(2.5)  # The free plan allows about 30 requests a minute.
     # The client's own memory, to show the scripts stay small.
-    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    peak_mb = resource and resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     with open(dst, "w", encoding="utf-8") as out:
-        json.dump({"method": method, "warmup_seconds": round(load, 2), "peak_rss_mb": round(peak_mb),
+        json.dump({"method": method, "warmup_seconds": round(load, 2), "peak_rss_mb": peak_mb and round(peak_mb),
                    "rows": rows}, out, ensure_ascii=False, indent=1)
     print(method, "done", round(load, 1), "s warm-up")
 
