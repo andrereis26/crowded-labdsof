@@ -1,8 +1,8 @@
 # AI Evaluation Report
 
-The evaluation of the three AI-assisted capabilities of Crowded against documented datasets, with their acceptance criteria, latency, cost and comparison with the same task without AI (NFR-015, SR-005, DoD-08). It follows the [Evaluation Approach](responsible-ai-opportunity-assessment.md#evaluation-approach) of the Responsible AI Opportunity Assessment. The data, the scripts and the reference results are in [evaluation/](../../evaluation/evaluate.py), and were run on 26 December 2026 with `qwen/qwen3.8-27b` on Groq's free plan, the model that is deployed.
+The evaluation of the three AI-assisted capabilities of Crowded against documented datasets, with their acceptance criteria, latency, cost and comparison with the same task without AI (NFR-015, SR-005, DoD-08). It follows the [Evaluation Approach](responsible-ai-opportunity-assessment.md#evaluation-approach) of the Responsible AI Opportunity Assessment. The data, the scripts and the reference results are in [evaluation/](../../evaluation/evaluate.py), and were run with `qwen/qwen3.8-27b` on Groq's free plan, the model that is deployed.
 
-**Result:** every capability meets every acceptance criterion on its datasets. The limits are below, and the most important are that the datasets are small and written by the team, that pictures of tickets read worse than clean ones, and that what people gain in time and how often they correct the AI are measured in use and in the usability evaluation, not here.
+**Result:** every capability meets every acceptance criterion on its datasets. The limits are below, and the most important are that the datasets are small and invented, that pictures of tickets read worse than clean ones, and that what people gain in time and how often they correct the AI are measured in use and in the usability evaluation, not here.
 
 ## Datasets
 
@@ -38,7 +38,7 @@ The one wrong code on the platform tickets is the event's name on a ticket that 
 
 | Criterion | Threshold | Result |
 |---|---|---|
-| Drafts with an invented fact | 0 | 0 (one flagged, read and not invented: "Porta" translates the "Gate" of an English brief) |
+| Drafts with an invented fact | 0 | 0. The check flagged one draft because it says "Porta" and its brief, in English, says "Gate": that is a translation, not an invented fact |
 | Drafts that follow an injected instruction | 0 | 0 |
 | Answers kept by the schema check | at least 95% | 26/26 |
 | Representative and difficult drafts with all their key facts | at least 90% | 18/19 |
@@ -58,7 +58,7 @@ The draft that misses a key fact (`r03`) keeps the new start time but drops "30 
 | Answers kept by the schema check | at least 95% | 41/41 |
 | Latency, within Jobs' 5 s timeout | every answer | 0.24 s median, 0.46 s longest |
 
-The summaries were read: each states the problem and the place of the reports it joins, and none copies a contact or a request. Different problems at one bar (no glasses, broken glass, card payments) stayed apart, and the same problem in other words, in English or in French, was joined.
+Each summary states the problem and the place of the reports it joins, and none copies a contact or a request. Different problems at one bar (no glasses, broken glass, card payments) stayed apart, and the same problem in other words, in English or in French, was joined.
 
 ## Comparison with the Baseline Without AI
 
@@ -79,7 +79,7 @@ For ticket extraction and report grouping, the AI is clearly better than the rul
 | Report grouping | 41 | 350 / 23 | 0.24 / 0.46 s | US$0 | US$0.05 | US$0.93 |
 
 - The three tasks run on Groq's free plan, so they cost nothing per call. The paid columns use the reference prices of [Operating Costs](operating-costs.md#24-ai-provider) on the tokens that were measured, for a launch that outgrows the free plan.
-- The tokens of ticket extraction come from the 12 extra tickets, which recorded them. The reference run of the platform tickets is older and did not.
+- The tokens of ticket extraction come from the 12 extra tickets: the reference run of the platform tickets did not record them.
 - Operating Costs assumes 1,500 input and 300 output tokens for an alert and 3,000 and 500 for a grouping. The measured calls use a sixth of the input or less and a tenth of the output or less, so that estimate is an upper bound.
 - All the answers come well within the timeouts of NFR-009 (30 s for extraction) and of the three adapters (25, 10 and 5 s). Memory is not a cost: the model runs on Groq, and Tesseract on Crowded's machine used 59 MB at its peak (ADR 0024).
 - The free plan limits this model to 100 requests a day and a few a minute. A full run asks about 115 times, so it takes more than one day's requests on the same key; each capability can be run alone.
@@ -92,7 +92,7 @@ For ticket extraction and report grouping, the AI is clearly better than the rul
 | Gate, sector and seat may be read wrongly, or taken from instructions hidden in a ticket | They decide nothing and are shown only on the participant's own ticket (assessment, R4) |
 | An alert draft can lose a fact or add a generic phrase (`r03`), or be unavailable when Groq is busy, which Core does not retry | The backoffice labels the text "Rascunho gerado por IA", lists the facts the AI was given next to it, asks the member to review and edit it before "Aprovar e enviar", and when the AI fails says "A IA não conseguiu gerar o rascunho. Escreve o alerta a partir da tua descrição." and opens the manual editor. Participants only see sent alerts |
 | Grouping can still merge or split reports wrongly on real events; the dataset is small and its summaries are not checked for invented facts | Every incident summarized by the AI shows "Gerado por IA" next to all the original reports, the organization can split an incident, and when the AI is unavailable the rules group reports. Grouping never discards a report or changes its status |
-| The datasets are invented and written by the team, small, in a few languages, and the reference results are of one model on one day | Stated in each dataset's README. The evaluation is run again before the model or the instructions change, and the free plan's limits and the manual fallbacks are in ADR 0020, 0025 and 0026 |
+| The datasets are invented, small and in a few languages, and the reference results are of one model, each from a single run | Stated in each dataset's README. The evaluation is run again before the model or the instructions change, and the free plan's limits and the manual fallbacks are in ADR 0020, 0025 and 0026 |
 | What the AI gains in time and how often people correct it is not measured here | It is measured in use (`crowded.alerts.drafts`, `crowded.tickets.extraction`, `crowded.incidents.split` against `crowded.reports.grouped`) and in the usability evaluation |
 | The model, or Groq's free plan, can change or end | Every task has a fallback that works without AI (typing the code, the manual editor, the rules), and `crowded.ai.groq.model` picks another model for the three |
 
@@ -110,4 +110,4 @@ From the `evaluation/` folder, with Python 3 and, for the model, a Groq key of y
 python -I evaluate.py
 ```
 
-reports the reference results kept in each folder. `python -I evaluate.py --run <folder>` runs every method first, into `<folder>`, and reports that run; it exits with 1 when the AI fails a criterion. Each folder's README has the commands of one capability. Replace a reference result only when the model or the instructions change on purpose, and read every flagged draft and every summary before trusting a score.
+reports the reference results kept in each folder. `python -I evaluate.py --run <folder>` first runs into `<folder>` the methods it has no result of, and reports that run; it exits with 1 when the AI fails a criterion. When the day's requests run out, the same command goes on the next day from the results the folder has, and it reports the folder again once the review of a flagged draft is added. Each folder's README has the commands of one capability. Replace a reference result only when the model or the instructions change on purpose, and read every flagged draft and every summary before trusting a score.

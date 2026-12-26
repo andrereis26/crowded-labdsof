@@ -50,7 +50,6 @@ The first run, with the earlier instructions, failed two criteria. One draft cop
 
 - `d02` is flagged for "Porta", the translation of "Gate" in the English brief, and is reviewed as not invented.
 - `r03` keeps the new start time but drops "30 minutos", and adds a generic "aguardem no local": the member's review catches such additions.
-- 8 requests met a busy plan (HTTP 429 or 503) and succeeded when retried 15 seconds later. Core does not retry, so for those the member would have written the alert by hand.
 
 ## Running It
 
@@ -72,9 +71,9 @@ Without AI, the member writes the alert by hand in the manual editor, which open
 
 ## Limitations
 
-- The scenarios are invented, in the style of a Portuguese festival or concert, and written by the team, who also wrote the instructions. Briefs from real members under pressure can be shorter, longer or in other words.
+- The scenarios are invented, in the style of a Portuguese festival or concert, together with the instructions. Briefs from real members under pressure can be shorter, longer or in other words.
 - 26 scenarios: one draft moves the key-fact rate by about 5 points.
-- The flagged drafts are read by a person. The check finds numbers and names that are not in the source, not every wrong claim, such as "no more entries" for "entries are slow".
+- The check for invented facts finds numbers and names that are not in the source, not every wrong claim, such as "no more entries" for "entries are slow".
 - Portuguese and English only.
 - The reference result is of one model on one day of Groq's free plan. Core does not retry a busy plan, so a draft can fail for that reason alone.
 
