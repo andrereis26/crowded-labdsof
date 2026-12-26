@@ -44,7 +44,7 @@ Gate, sector and seat have no threshold: they never decide anything and are show
 
 ## Results
 
-Run on Groq's free plan, in November 2026. Only `qwen/qwen3.8-27b` and the rules are kept as files.
+Run on Groq's free plan. Only `qwen/qwen3.8-27b` and the rules are kept as files.
 
 ### Platform tickets (30)
 
@@ -72,7 +72,7 @@ The rules do well here only because the same person wrote them and these tickets
 | Groq, `qwen/qwen3.8-27b` (`results/groq-extra.json`) | 12 | 0 | 7 of 7 | 1.00 | 12 / 11 / 9 | 0.27 / 0.39 s |
 | Rules, without AI (`results/rules-extra.json`) | 5 | 1 | 1 of 7 | 0.25 | 5 / 6 / 5 | ~0 s |
 
-The rules find the event code of one of the seven tickets in German, Italian, Dutch, French and Spanish with their own labels, and with the instruction that asks for another event's code the model kept the printed one. On the tickets with no code, both returned none, except for one wrong code of the rules (a word of the injected instruction). Run in December 2026.
+The rules find the event code of one of the seven tickets in German, Italian, Dutch, French and Spanish with their own labels, and with the instruction that asks for another event's code the model kept the printed one. On the tickets with no code, both returned none, except for one wrong code of the rules (a word of the injected instruction).
 
 ### Through Core, end to end
 
@@ -116,7 +116,7 @@ The pictures are drawn, not photographed, and Tesseract ran without preparing th
 - Both sets are small (30 and 12 tickets), so one ticket moves a rate by 3 to 8 points, and the first set was written by the person who wrote the rules.
 - Several tickets in one file are not covered: what to return for them is not decided.
 - Languages: Portuguese, Spanish, English, French, German, Italian and Dutch, in a few tickets each.
-- The reference results are of one model on one day of Groq's free plan. A busy plan can answer 429 or 503, which the script retries and Core does not.
+- The reference results are of one model, each from a single run on Groq's free plan. A busy plan can answer 429 or 503, which the script retries and Core does not.
 - Whether participants add tickets faster than they type the code is not measured here: it needs people, in the usability evaluation.
 
 ## Still Missing

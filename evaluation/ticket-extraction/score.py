@@ -2,8 +2,8 @@
 
 python score.py <tickets.json> <result.json> [<result.json> ...]
 
-With a `groq` result and a `rules` result among them, also checks the acceptance criteria of
-README.md and exits with 1 when the AI fails one.
+With a `rules` result among them, also checks the acceptance criteria of README.md for each `groq`
+result, a new run and the reference alike, and exits with 1 when one of them fails.
 """
 import json
 import re
@@ -94,12 +94,12 @@ def criteria_of(ai, baseline):
 
 def main():
     tickets = json.load(open(sys.argv[1], encoding="utf-8"))
-    measures = {}
+    results = []
     for path in sys.argv[2:]:
         m, misses = measure(tickets, json.load(open(path, encoding="utf-8")))
-        measures[m["method"]] = m
+        results.append((path, m))
         n = m["tickets"]
-        print(f'== {m["method"]}  (warm-up {m["warmup_seconds"]} s, client peak RSS {m["peak_rss_mb"] if m["peak_rss_mb"] is not None else "n/a"} MB)')
+        print(f'== {m["method"]}, {path}  (warm-up {m["warmup_seconds"]} s, client peak RSS {m["peak_rss_mb"] if m["peak_rss_mb"] is not None else "n/a"} MB)')
         print(f'  event code correct: {m["code_ok"]}/{n}   wrong code returned: {m["wrong"]}'
               f'   not in text: {m["invented"]}   matching another event: {m["wrong_match"]}'
               f'   weighted score (right - 2 x wrong) / n: {m["weighted"]:.2f}')
@@ -112,12 +112,15 @@ def main():
             print(f'  invalid JSON: {m["invalid"]}')
         for line in misses:
             print('   - ' + line)
-    if "groq" in measures and "rules" in measures:
-        print()
-        criteria = criteria_of(measures["groq"], measures["rules"])
-        for name, ok, value in criteria:
-            print(f'{"PASS" if ok else "FAIL"}  {name}: {value}')
-        sys.exit(0 if all(ok for _, ok, _ in criteria) else 1)
+    baseline = next((m for _, m in results if m["method"] == "rules"), None)
+    failed = False
+    for path, m in results:
+        if baseline and m["method"] == "groq":
+            print(f"\nCriteria of {path}")
+            for name, ok, value in criteria_of(m, baseline):
+                failed |= not ok
+                print(f'{"PASS" if ok else "FAIL"}  {name}: {value}')
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

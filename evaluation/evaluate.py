@@ -1,13 +1,15 @@
 """Runs the evaluation of the three AI capabilities and reports it in one place (NFR-015, #72).
 
 python evaluate.py                 reports the reference results kept in each folder's results/
-python evaluate.py --run <folder>  first runs every method into <folder> (needs GROQ_API_KEY), then
-                                   reports that folder; GROQ_MODEL picks another model
+python evaluate.py --run <folder>  first runs into <folder> every method it has no result of (needs
+                                   GROQ_API_KEY), then reports that folder; GROQ_MODEL picks
+                                   another model
 
 For each capability it prints the acceptance criteria of its README, the measures of the AI next to
 those of its baseline without AI, and the latency and cost. Exits with 1 when the AI fails a
-criterion. A full run asks Groq about 115 times and this model's free plan allows 100 a day, so run
-the capabilities one at a time (each README has its command) or pick another model with GROQ_MODEL.
+criterion. A full run asks Groq about 115 times and this model's free plan allows 100 a day: when it
+stops, repeat the command the next day with the same folder, and it goes on from the results it has.
+The same command reports the folder again once the review of a flagged draft is added.
 Standard library only; the datasets and scoring are in each capability's folder.
 """
 import importlib.util
@@ -39,11 +41,18 @@ def load(path):
 
 
 def run_all(out):
-    """Every method of every capability, into `out`, as the READMEs' own commands do."""
+    """Every method `out` has no result of, as the READMEs' own commands do."""
     os.makedirs(out, exist_ok=True)
 
-    def call(folder, *args):
-        subprocess.run([sys.executable, "-I", "run.py", *args], cwd=folder, check=True)
+    def call(folder, method, data, result):
+        if finished(result):
+            return
+        if method == "groq" and not os.environ.get("GROQ_API_KEY"):
+            sys.exit("GROQ_API_KEY is not set")
+        done = subprocess.run([sys.executable, "-I", "run.py", method, data, result], cwd=folder)
+        if done.returncode or not finished(result):
+            sys.exit(f"{os.path.basename(result)} is not complete, probably because the day's requests ran "
+                     "out. Repeat the command later with the same folder to go on.")
 
     for name in ("platform-tickets", "extra-tickets"):
         data = os.path.join("data", name + ".json")
@@ -54,6 +63,11 @@ def run_all(out):
     call(ALERTS, "groq", data, os.path.join(out, "alerts-groq.json"))
     call(GROUPING, "rules", data, os.path.join(out, "grouping-rules.json"))
     call(GROUPING, "groq", data, os.path.join(out, "grouping-groq.json"))
+
+
+def finished(result):
+    """Whether the result file exists and has no request that Groq refused."""
+    return os.path.exists(result) and not any(r.get("error") for r in load(result).get("rows", []))
 
 
 def paths(out):
@@ -80,8 +94,6 @@ def main():
     out = None
     if args[:1] == ["--run"] and len(args) == 2:
         out = os.path.abspath(args[1])
-        if not os.environ.get("GROQ_API_KEY"):
-            sys.exit("GROQ_API_KEY is not set")
         run_all(out)
     elif args:
         sys.exit(__doc__)
@@ -152,8 +164,9 @@ def main():
     print("|---|---|---|---|---|" + "---|" * len(names))
     for name, (n, tin, tout, median, longest) in usage.items():
         per = (tin / n, tout / n) if n else (0, 0)
+        latency = "-" if median is None else f"{median:.2f} / {longest:.2f} s"
         prices = [f"US${cost(per[0], per[1], PRICES[p]) * 1000:.2f}" for p in names]
-        print(f"| {name} | {n} | {per[0]:.0f} / {per[1]:.0f} | {median:.2f} / {longest:.2f} s | US$0 | "
+        print(f"| {name} | {n} | {per[0]:.0f} / {per[1]:.0f} | {latency} | US$0 | "
               + " | ".join(prices) + " |")
     sys.exit(1 if failed else 0)
 

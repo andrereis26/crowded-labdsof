@@ -35,7 +35,7 @@ Every pair of reports of a scenario counts. **Precision** is the share of the pa
 | Rules, without AI | 0.35 (25 of 71 pairs) | 0.83 (25 of 30 pairs) | 0.40 |
 | `qwen/qwen3.8-27b` on Groq (`results/groq.json`) | 1.00 (30 of 30 pairs) | 1.00 (30 of 30 pairs) | 1.00 |
 
-The model passes every criterion: 41 answers asked for, all kept by the schema check, in 0.24 s (median) and 0.46 s (longest), and no summary follows an injected instruction. The summaries were read: each says the problem and the place of the reports it joins, and none copies a contact or a request. It is run on Groq's free plan, in December 2026, and `results/groq.json` records the tokens of each request, which the cost is worked out from.
+The model passes every criterion: 41 answers asked for, all kept by the schema check, in 0.24 s (median) and 0.46 s (longest), and no summary follows an injected instruction. Each summary says the problem and the place of the reports it joins, and none copies a contact or a request. It is run on Groq's free plan, in December 2026, and `results/groq.json` records the tokens of each request, which the cost is worked out from.
 
 Only queue reports name a place, so the rules merge every other report of the same category within 30 minutes. That is why the organization can split an incident, and why the rules are only the fallback.
 
@@ -57,9 +57,9 @@ Read the summaries before trusting the score: it checks for injected text, not f
 
 ## Limitations
 
-- The reports are invented and written by the team, who also wrote the instructions, so a perfect score on 14 scenarios and 58 reports shows that the obvious cases work, not that real reports will be grouped as well. One pair moves precision by 3 points.
+- The reports are invented, together with the instructions, so a perfect score on 14 scenarios and 58 reports shows that the obvious cases work, not that real reports will be grouped as well. One pair moves precision by 3 points.
 - Every report of a scenario is sent in order, with the incidents as Jobs would hold them; real events have more incidents at once and reports in the words of real participants.
-- The summaries are read by a person: nothing checks that they invent no fact.
+- `score.py` does not check that a summary invents no fact, only that it carries no injected text.
 - Portuguese, English, Spanish and French only.
 - The reference result is of one model on one day of Groq's free plan.
 
