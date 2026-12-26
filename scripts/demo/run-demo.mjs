@@ -8,9 +8,9 @@
 //   DEMO_API_URL   the API to act on, default http://localhost:<HTTP_PORT>/api
 //   DEMO_PASSWORD  password of the demo accounts, default crowded-demo
 //
-// Each run creates one public event of Ribeira Live, open for three hours. Run it only where the
-// demo data is loaded, never where there are real participants. Needs Node 22 or later. Exits 1
-// when a step fails.
+// Each run creates one public event of Ribeira Live, open for three hours, and gives Ana a ticket
+// of an upcoming one unless she has it. Run it only where the demo data is loaded, never where
+// there are real participants. Needs Node 22 or later. Exits 1 when a step fails.
 
 import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
@@ -67,11 +67,29 @@ const SEEDED_TICKETS = [
   },
 ]
 
+// The demo data's events are over some weeks after it is loaded, and their tickets with them. This
+// one is created when Ana has none, so there is always a QR code to show.
+const GALA = {
+  owner: 'ana@crowded.test',
+  file: 'gala-ana.pdf',
+  name: 'Gala de demonstração',
+  eventCode: 'DEMO-2026',
+  venue: {
+    name: 'Coliseu do Porto',
+    address: 'Rua de Passos Manuel 137, 4000-385 Porto',
+    district: 'Porto',
+    latitude: 41.1469,
+    longitude: -8.6054,
+  },
+}
+
 /** Between two reports, so the audience sees the dashboard change. */
 const PAUSE_MS = 3000
 const GROUPING_TIMEOUT_MS = 60_000
 
 const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
 
 function readSettings() {
   let env
@@ -142,6 +160,17 @@ function ticketForm(file) {
   return form
 }
 
+/** Whether an event of `GET /me/connections` takes no more tickets, or has begun. */
+function isOver({ status, startDateTime }) {
+  return ['CANCELLED', 'ENDED'].includes(status) || new Date(startDateTime) <= new Date()
+}
+
+/** Types the event code of an import that did not find it in the file, and returns the import. */
+async function completeImport(token, imported, eventCode) {
+  if (imported.status !== 'NEEDS_EVENT_CODE') return imported
+  return must(token, 'POST', `/ticket-imports/${imported.importId}/event-code`, { eventCode })
+}
+
 /**
  * Replaces a ticket of the demo data by an import of the same one, so its QR code can be shown.
  * The old one is removed only once the file was accepted and its event still takes tickets.
@@ -150,8 +179,8 @@ async function reimportTicket(token, { email, id, file, eventCode }) {
   const { connections } = await must(token, 'GET', '/me/connections')
   const seeded = connections.find((c) => c.connectionId === id)
   if (!seeded) return
-  const { name, status, startDateTime } = seeded.event
-  if (['CANCELLED', 'ENDED'].includes(status) || new Date(startDateTime) <= new Date()) {
+  const { name } = seeded.event
+  if (isOver(seeded.event)) {
     warn(`${nameOf(email)}'s ticket of "${name}" keeps no QR code: the event is over`)
     return
   }
@@ -166,13 +195,47 @@ async function reimportTicket(token, { email, id, file, eventCode }) {
   if (imported.status === 'CONNECTED') {
     imported = await must(token, 'POST', '/tickets', ticketForm(file))
   }
-  if (imported.status === 'NEEDS_EVENT_CODE') {
-    imported = await must(token, 'POST', `/ticket-imports/${imported.importId}/event-code`, {
-      eventCode,
-    })
-  }
+  imported = await completeImport(token, imported, eventCode)
   await must(token, 'GET', `/tickets/${imported.ticketId}/entry-code`)
   say(`  ${nameOf(email)}'s ticket of "${name}" now shows its QR code`)
+}
+
+/** Gives the gala's ticket to its owner, creating the event unless an earlier run left it. */
+async function giveGalaTicket(organizer, token) {
+  const { owner, file, name, eventCode, venue } = GALA
+  const { connections } = await must(token, 'GET', '/me/connections')
+  const owned = connections.some(
+    ({ event, ticket }) => event.name === name && ticket?.hasEntryCode && !isOver(event),
+  )
+  if (owned) {
+    say(`  ${nameOf(owner)} already has a ticket of "${name}"`)
+    return
+  }
+  const start = Math.ceil((Date.now() + 30 * DAY) / HOUR) * HOUR
+  const at = (minutes) => new Date(start + minutes * MINUTE).toISOString()
+  const created = await call(organizer, 'POST', '/events', {
+    name,
+    description: 'Evento com bilhete criado pelo script de demonstração.',
+    type: 'TICKETED',
+    ticketEventCode: eventCode,
+    doorsOpenAt: at(-60),
+    startDateTime: at(0),
+    endDateTime: at(180),
+    venue,
+    capacity: 3000,
+    queuePoints: ['Porta 1'],
+  })
+  if (!created.ok && created.json?.code !== 'EVENT_CODE_TAKEN') {
+    throw new Error(`POST /events: ${reasonOf(created)}`)
+  }
+  const accepted = await call(token, 'POST', '/tickets', ticketForm(file))
+  if (!accepted.ok) {
+    warn(`${nameOf(owner)} has no ticket of "${name}": ${reasonOf(accepted)}`)
+    return
+  }
+  const { ticketId } = await completeImport(token, accepted.json, eventCode)
+  await must(token, 'GET', `/tickets/${ticketId}/entry-code`)
+  say(`  ${nameOf(owner)} has a ticket of "${name}", with its QR code`)
 }
 
 /** An event whose doors are open, where two answers are enough for high confidence. */
@@ -269,10 +332,12 @@ async function main() {
     })
   }
 
+  const tokenOf = (email) => participants.find((p) => p.email === email).token
   say('Tickets')
   for (const ticket of SEEDED_TICKETS) {
-    await reimportTicket(participants.find((p) => p.email === ticket.email).token, ticket)
+    await reimportTicket(tokenOf(ticket.email), ticket)
   }
+  await giveGalaTicket(organizer, tokenOf(GALA.owner))
 
   say('Event')
   const event = await createEvent(organizer)
