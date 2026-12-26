@@ -6,6 +6,7 @@ import 'package:crowded/data/app_store.dart';
 import 'package:crowded/ui/ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/offline_fakes.dart';
@@ -61,6 +62,24 @@ Future<void> _loadInter() async {
   await loader.load();
 }
 
+/// How much larger than the phone the pages are drawn. The contrast check reads
+/// the colours from the drawn pixels, and at the real size the strokes of small
+/// text are so thin that some systems only draw them blended with the background.
+const _zoom = 3.0;
+
+/// The [app] laid out on a phone of [size], drawn [_zoom] times larger.
+Widget _zoomed(Size size, Widget app) => FittedBox(
+  child: SizedBox.fromSize(
+    size: size,
+    child: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(size: size),
+        child: app,
+      ),
+    ),
+  ),
+);
+
 /// What a screen reader or a keyboard could not use on the page: no heading,
 /// text fields without a name, and enabled buttons and links that cannot be
 /// activated or never get the focus.
@@ -113,7 +132,7 @@ void main() {
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
-        tester.view.physicalSize = size;
+        tester.view.physicalSize = size * _zoom;
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
         addTearDown(tester.view.reset);
@@ -135,7 +154,7 @@ void main() {
 
         // Content that does not fit throws, which fails the test.
         await tester.pumpWidget(
-          CrowdedApp(store: store, initialLocation: page),
+          _zoomed(size, CrowdedApp(store: store, initialLocation: page)),
         );
         await tester.pumpAndSettle();
 
