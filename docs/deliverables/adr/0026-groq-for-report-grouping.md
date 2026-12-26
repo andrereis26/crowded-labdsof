@@ -1,6 +1,6 @@
 # ADR 0026: Groq for report grouping
 
-- Status: accepted; the evaluation with the model is still to be run
+- Status: accepted
 - Date: 2026-12-23
 - Deciders: Crowded team
 - Amends: [ADR 0010](0010-external-integrations.md) (the AI vendor, for report grouping)
@@ -33,4 +33,4 @@ Merging two different problems can hide one of them, which is worse than leaving
 - What participants wrote is sent to Groq, without who wrote it and with emails and phone numbers masked. A name typed in a description is not detected.
 - While the AI is unavailable, different problems of one category that name no queue point end up in one incident. The organization sees every report and can split it.
 - `crowded.incidents.split` against `crowded.reports.grouped` shows how often the grouping is wrong.
-- **The model has not been measured on this task yet.** The dataset, the criteria (precision at least 0.95, recall at least 0.70, better than the rules, no injected instruction followed) and the scripts are in [evaluation/report-grouping/](../../../evaluation/report-grouping/README.md). It must pass before a release turns the AI on (NFR-015), and again before the model or the instructions change.
+- **The model passes the evaluation.** On the 14 scenarios of [evaluation/report-grouping/](../../../evaluation/report-grouping/README.md), `qwen/qwen3.8-27b` reached precision 1.00 and recall 1.00 (F0.5 1.00 against the rules' 0.40), kept every answer by the schema check, followed no injected instruction and answered in 0.46 seconds at most. The criteria (precision at least 0.95, recall at least 0.70, better than the rules, no injected instruction followed) are met, as the [AI Evaluation Report](../ai-evaluation-report.md) shows with the other two tasks. The evaluation is run again before the model or the instructions change (NFR-015).

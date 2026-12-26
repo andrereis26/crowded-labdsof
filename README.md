@@ -34,6 +34,7 @@ Crowded keeps people informed when something changes or goes wrong at the events
 - [API Outline](/docs/deliverables/api-outline.md)
 - [Asynchronous Flows](/docs/deliverables/asynchronous-flows.md)
 - [AI Usage](/docs/deliverables/ai-usage.md)
+- [AI Evaluation Report](/docs/deliverables/ai-evaluation-report.md)
 - [Accessibility Review](/docs/deliverables/accessibility-review.md)
 - [Load Test of the Principal Journeys](/evaluation/performance/README.md)
 

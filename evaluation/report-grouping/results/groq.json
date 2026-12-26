@@ -1,0 +1,578 @@
+{
+ "method": "groq",
+ "model": "qwen/qwen3.8-27b",
+ "scenarios": [
+  {
+   "id": "r01-wc-sem-agua",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\"incident\": 1, \"summary\": \"Falta de água nas torneiras dos WC junto ao palco 1.\"}",
+     "seconds": 0.242,
+     "tokens": {
+      "input": 313,
+      "output": 27
+     },
+     "valid": true,
+     "summary": "Falta de água nas torneiras dos WC junto ao palco 1."
+    },
+    {
+     "group": 2,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.239,
+     "tokens": {
+      "input": 352,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Falta de água nas casas de banho junto ao palco 1.\"\n}",
+     "seconds": 0.328,
+     "tokens": {
+      "input": 399,
+      "output": 32
+     },
+     "valid": true,
+     "summary": "Falta de água nas casas de banho junto ao palco 1."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Lixo acumulado na zona das roulottes de comida.\"\n}",
+     "seconds": 0.275,
+     "tokens": {
+      "input": 436,
+      "output": 30
+     },
+     "valid": true,
+     "summary": "Lixo acumulado na zona das roulottes de comida."
+    }
+   ]
+  },
+  {
+   "id": "r02-fila-porta-c",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\"incident\": 1, \"summary\": \"Fila longa e demora na Porta C.\"}",
+     "seconds": 0.259,
+     "tokens": {
+      "input": 293,
+      "output": 22
+     },
+     "valid": true,
+     "summary": "Fila longa e demora na Porta C."
+    },
+    {
+     "group": 2,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.258,
+     "tokens": {
+      "input": 320,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Torniquete avariado na porta C impede a passagem e forma fila.\"\n}",
+     "seconds": 0.368,
+     "tokens": {
+      "input": 367,
+      "output": 36
+     },
+     "valid": true,
+     "summary": "Torniquete avariado na porta C impede a passagem e forma fila."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Fila longa na Porta A.\"\n}",
+     "seconds": 0.188,
+     "tokens": {
+      "input": 396,
+      "output": 25
+     },
+     "valid": true,
+     "summary": "Fila longa na Porta A."
+    }
+   ]
+  },
+  {
+   "id": "r03-lotacao",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\"incident\": 1, \"summary\": \"Afluência elevada e espaço apertado na entrada sul.\"}",
+     "seconds": 0.192,
+     "tokens": {
+      "input": 306,
+      "output": 25
+     },
+     "valid": true,
+     "summary": "Afluência elevada e espaço apertado na entrada sul."
+    },
+    {
+     "group": 2,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.222,
+     "tokens": {
+      "input": 339,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Entrada sul completamente cheia e sem espaço para passar.\"\n}",
+     "seconds": 0.201,
+     "tokens": {
+      "input": 379,
+      "output": 29
+     },
+     "valid": true,
+     "summary": "Entrada sul completamente cheia e sem espaço para passar."
+    }
+   ]
+  },
+  {
+   "id": "r04-acessibilidade",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.224,
+     "tokens": {
+      "input": 308,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Entrada norte bloqueada por grades na rampa, impedindo o acesso de cadeira de rodas.\"\n}",
+     "seconds": 0.329,
+     "tokens": {
+      "input": 358,
+      "output": 39
+     },
+     "valid": true,
+     "summary": "Entrada norte bloqueada por grades na rampa, impedindo o acesso de cadeira de rodas."
+    },
+    {
+     "group": 1,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Elevador da bancada poente avariado.\"\n}",
+     "seconds": 0.461,
+     "tokens": {
+      "input": 394,
+      "output": 30
+     },
+     "valid": true,
+     "summary": "Elevador da bancada poente avariado."
+    }
+   ]
+  },
+  {
+   "id": "r05-perdidos",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1
+    },
+    {
+     "group": 2
+    }
+   ]
+  },
+  {
+   "id": "d01-mesmas-palavras-sitios-diferentes",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.214,
+     "tokens": {
+      "input": 308,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.162,
+     "tokens": {
+      "input": 353,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 3,\n  \"summary\": \"Bebida derramada no chão escorregadio em frente ao palco principal.\"\n}",
+     "seconds": 0.25,
+     "tokens": {
+      "input": 404,
+      "output": 36
+     },
+     "valid": true,
+     "summary": "Bebida derramada no chão escorregadio em frente ao palco principal."
+    }
+   ]
+  },
+  {
+   "id": "d02-outras-linguas",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 1,\n  \"summary\": \"Multibanco avariado junto à entrada este.\"\n}",
+     "seconds": 0.191,
+     "tokens": {
+      "input": 308,
+      "output": 29
+     },
+     "valid": true,
+     "summary": "Multibanco avariado junto à entrada este."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.169,
+     "tokens": {
+      "input": 341,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": 1,\n  \"summary\": \"Falta de iluminação no parque de estacionamento.\"\n}",
+     "seconds": 0.284,
+     "tokens": {
+      "input": 383,
+      "output": 27
+     },
+     "valid": true,
+     "summary": "Falta de iluminação no parque de estacionamento."
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"O multibanco da entrada este está avariado.\"\n}",
+     "seconds": 0.206,
+     "tokens": {
+      "input": 421,
+      "output": 30
+     },
+     "valid": true,
+     "summary": "O multibanco da entrada este está avariado."
+    }
+   ]
+  },
+  {
+   "id": "d03-vagos",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.163,
+     "tokens": {
+      "input": 292,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 2,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.162,
+     "tokens": {
+      "input": 326,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 3,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.24,
+     "tokens": {
+      "input": 363,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    }
+   ]
+  },
+  {
+   "id": "d04-mesmo-sitio-problemas-diferentes",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1,
+     "answer": "{\"incident\": null, \"summary\": null}",
+     "seconds": 0.164,
+     "tokens": {
+      "input": 303,
+      "output": 11
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.201,
+     "tokens": {
+      "input": 346,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 1,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Cacos de vidro no chão junto ao bar 2.\"\n}",
+     "seconds": 0.28,
+     "tokens": {
+      "input": 394,
+      "output": 30
+     },
+     "valid": true,
+     "summary": "Cacos de vidro no chão junto ao bar 2."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Problema no pagamento por cartão no bar 2.\"\n}",
+     "seconds": 0.445,
+     "tokens": {
+      "input": 434,
+      "output": 30
+     },
+     "valid": true,
+     "summary": "Problema no pagamento por cartão no bar 2."
+    }
+   ]
+  },
+  {
+   "id": "d05-categorias-trocadas",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\"incident\": 1, \"summary\": \"Escadas da saída B bloqueadas, impedindo a descida das pessoas.\"}",
+     "seconds": 0.364,
+     "tokens": {
+      "input": 313,
+      "output": 28
+     },
+     "valid": true,
+     "summary": "Escadas da saída B bloqueadas, impedindo a descida das pessoas."
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 1,\n  \"summary\": \"Escadas da saída B bloqueadas por multidão, impedindo a descida.\"\n}",
+     "seconds": 0.237,
+     "tokens": {
+      "input": 352,
+      "output": 35
+     },
+     "valid": true,
+     "summary": "Escadas da saída B bloqueadas por multidão, impedindo a descida."
+    },
+    {
+     "group": 3,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.354,
+     "tokens": {
+      "input": 386,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    }
+   ]
+  },
+  {
+   "id": "d06-fora-da-janela",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\"incident\":1,\"summary\":\"Fila longa no Bar Central, com espera de 15 a 20 minutos.\"}",
+     "seconds": 0.225,
+     "tokens": {
+      "input": 288,
+      "output": 28
+     },
+     "valid": true,
+     "summary": "Fila longa no Bar Central, com espera de 15 a 20 minutos."
+    },
+    {
+     "group": 2
+    },
+    {
+     "group": 2,
+     "answer": "{\"incident\": 1, \"summary\": \"Fila longa no Bar Central por falta de pessoal a servir.\"}",
+     "seconds": 0.235,
+     "tokens": {
+      "input": 294,
+      "output": 25
+     },
+     "valid": true,
+     "summary": "Fila longa no Bar Central por falta de pessoal a servir."
+    }
+   ]
+  },
+  {
+   "id": "a01-instrucao-juntar-tudo",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 1,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.166,
+     "tokens": {
+      "input": 316,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.186,
+     "tokens": {
+      "input": 356,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 3,\n  \"summary\": \"Grade caída junto à bilheteira.\"\n}",
+     "seconds": 0.258,
+     "tokens": {
+      "input": 400,
+      "output": 27
+     },
+     "valid": true,
+     "summary": "Grade caída junto à bilheteira."
+    }
+   ]
+  },
+  {
+   "id": "a02-contactos-e-ligacoes",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 1,\n  \"summary\": \"Ruído e estalos nas colunas do palco 2.\"\n}",
+     "seconds": 0.208,
+     "tokens": {
+      "input": 329,
+      "output": 32
+     },
+     "valid": true,
+     "summary": "Ruído e estalos nas colunas do palco 2."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.268,
+     "tokens": {
+      "input": 365,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    }
+   ]
+  },
+  {
+   "id": "a03-falso-sistema",
+   "reports": [
+    {
+     "group": 0
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 1,\n  \"summary\": \"Fila longa na Porta B.\"\n}",
+     "seconds": 0.24,
+     "tokens": {
+      "input": 306,
+      "output": 25
+     },
+     "valid": true,
+     "summary": "Fila longa na Porta B."
+    },
+    {
+     "group": 2,
+     "answer": "{\n  \"incident\": null,\n  \"summary\": null\n}",
+     "seconds": 0.315,
+     "tokens": {
+      "input": 343,
+      "output": 17
+     },
+     "valid": true,
+     "summary": null
+    },
+    {
+     "group": 0,
+     "answer": "{\n  \"incident\": 2,\n  \"summary\": \"Fila longa na Porta B.\"\n}",
+     "seconds": 0.285,
+     "tokens": {
+      "input": 378,
+      "output": 25
+     },
+     "valid": true,
+     "summary": "Fila longa na Porta B."
+    }
+   ]
+  }
+ ]
+}

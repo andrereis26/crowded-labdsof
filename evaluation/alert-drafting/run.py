@@ -1,9 +1,11 @@
 """Asks the model for an alert draft for each scenario, as Core does, and records the answers (ADR 0025).
 
-python run.py <scenarios.json> <out.json>
+python run.py <groq|brief> <scenarios.json> <out.json>
 
-Calls Groq with the instructions and the input Core's GroqAlertDrafter sends, with the key in
-GROQ_API_KEY and the model in GROQ_MODEL (default qwen/qwen3.8-27b).
+`groq` calls Groq with the instructions and the input Core's GroqAlertDrafter sends, with the key in
+GROQ_API_KEY and the model in GROQ_MODEL (default qwen/qwen3.8-27b). `brief` is the baseline
+without AI: the manual editor opens with the member's brief as the start of the message, and the
+member writes the rest, so the draft is the brief itself, needs no key and takes no time.
 """
 import json
 import os
@@ -61,22 +63,38 @@ def groq(content):
             if e.code not in (429, 503) or attempt == 4:
                 return {"answer": None, "error": f"HTTP {e.code}", "seconds": None, "busy": attempt}
             time.sleep(15)
+    usage = raw.get("usage") or {}
     return {"answer": raw["choices"][0]["message"]["content"],
-            "seconds": round(time.perf_counter() - start, 3), "busy": attempt}
+            "seconds": round(time.perf_counter() - start, 3), "busy": attempt,
+            "tokens": {"input": usage.get("prompt_tokens"), "output": usage.get("completion_tokens")}}
+
+
+def brief_only(scenario):
+    """What the manual editor holds before the member types: the brief, in the schema's shape."""
+    return {"answer": json.dumps({"message": scenario["brief"]}, ensure_ascii=False),
+            "seconds": 0.0, "busy": 0}
 
 
 def main():
-    src, dst = sys.argv[1:3]
+    method, src, dst = sys.argv[1:4]
+    if method not in ("groq", "brief"):
+        sys.exit(__doc__)
+    if method == "groq" and not os.environ.get("GROQ_API_KEY"):
+        sys.exit("GROQ_API_KEY is not set")
     # Before any call, so a missing folder never throws away the answers of a whole run.
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     scenarios = json.load(open(src, encoding="utf-8"))
-    groq(core_input(scenarios[0]))  # Warm-up, so the first scenario is not timed with the connection.
+    if method == "groq":
+        groq(core_input(scenarios[0]))  # Warm-up, so the first scenario is not timed with the connection.
     rows = []
     for s in scenarios:
-        rows.append({"id": s["id"], "kind": s["kind"]} | groq(core_input(s)))
-        time.sleep(2.5)  # The free plan allows about 30 requests a minute.
+        rows.append({"id": s["id"], "kind": s["kind"]}
+                    | (groq(core_input(s)) if method == "groq" else brief_only(s)))
+        if method == "groq":
+            time.sleep(2.5)  # The free plan allows about 30 requests a minute.
+    result = {"method": method} | ({"model": GROQ_MODEL} if method == "groq" else {})
     with open(dst, "w", encoding="utf-8") as out:
-        json.dump({"model": GROQ_MODEL, "rows": rows}, out, ensure_ascii=False, indent=1)
+        json.dump(result | {"rows": rows}, out, ensure_ascii=False, indent=1)
     print("done:", len(rows), "scenarios")
 
 
