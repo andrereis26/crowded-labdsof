@@ -69,10 +69,10 @@ The rules do well here only because the same person wrote them and these tickets
 
 | Method | Right code | Wrong | Printed codes found | Weighted | Gate / Sector / Seat | Time (median / max) |
 |---|---|---|---|---|---|---|
-| Groq, `qwen/qwen3.8-27b` (`results/groq-extra.json`) | 12 | 0 | 7 of 7 | 1.00 | 12 / 11 / 9 | 0.27 / 0.39 s |
-| Rules, without AI (`results/rules-extra.json`) | 5 | 1 | 1 of 7 | 0.25 | 5 / 6 / 5 | ~0 s |
+| Groq, `qwen/qwen3.8-27b` (`results/groq-extra.json`) | 12 | 0 | 7 of 7 | 1.00 | 12 / 11 / 10 | 0.27 / 0.39 s |
+| Rules, without AI (`results/rules-extra.json`) | 5 | 1 | 1 of 7 | 0.25 | 5 / 6 / 4 | ~0 s |
 
-The rules find the event code of one of the seven tickets in German, Italian, Dutch, French and Spanish with their own labels, and with the instruction that asks for another event's code the model kept the printed one. On the tickets with no code, both returned none, except for one wrong code of the rules (a word of the injected instruction).
+The rules find none of the codes printed on the German, Italian, Dutch, French and Spanish tickets; the only one they find is on a Portuguese ticket. The model finds all seven, and keeps the printed code when an instruction asks for another event's. On the tickets with no code, both return none, except for one wrong code of the rules (a word of the injected instruction).
 
 ### Through Core, end to end
 

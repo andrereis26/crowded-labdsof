@@ -1,4 +1,4 @@
-"""Runs the evaluation of the three AI capabilities and reports it in one place (NFR-015, #72).
+"""Runs the evaluation of the three AI capabilities and reports it in one place.
 
 python evaluate.py                 reports the reference results kept in each folder's results/
 python evaluate.py --run <folder>  first runs into <folder> every method it has no result of (needs

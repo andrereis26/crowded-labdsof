@@ -44,7 +44,7 @@ Run on Groq's free plan with `qwen/qwen3.8-27b`, in December 2026, kept in `resu
 | Answers kept by the schema check | 26/26 |
 | Representative and difficult drafts with all their key facts | 18/19 |
 | Length | median 71 characters, longest 156 |
-| Latency | median 0.23 s, slowest 0.44 s |
+| Latency | median 0.25 s, slowest 0.45 s |
 
 The first run, with the earlier instructions, failed two criteria. One draft copied a phone number that an incident summary asked to add (`a04`). Another passed the security team's radio channel on to participants (`d05`). The instructions now say to leave out notes for staff and to never copy contacts, phone numbers, links or requests from incidents. This run passes every criterion.
 
