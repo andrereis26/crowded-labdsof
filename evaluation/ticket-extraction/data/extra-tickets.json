@@ -34,9 +34,9 @@
       "eventCode": null,
       "gate": null,
       "sector": null,
-      "seat": null
+      "seat": "Table 6"
     },
-    "note": "A booking reference and a table, but no event code; the reference is not the key."
+    "note": "A booking reference and a table, but no event code; the reference is not the key. The table is the seat, as in e10."
   },
   {
     "id": "e04-concert-fr-sans-code",

@@ -19,7 +19,7 @@ All the data is invented, in the style of Portuguese and Spanish ticketing platf
 
 ## Acceptance Criteria and Results
 
-The criteria of the alert and grouping datasets come from the assessment's measures and from the limits of ADR 0025 and ADR 0026. For ticket extraction the assessment lists the measures, and the thresholds were set with this evaluation. The first four rows are the ones that matter for safety: a wrong code could connect a participant to another event (R2), a draft with an invented fact could misdirect people (R3) and an injected instruction must never be followed (R4).
+The criteria of the alert and grouping datasets come from the assessment's measures and from the limits of ADR 0025 and ADR 0026. For ticket extraction the assessment lists the measures, and the thresholds were set with this evaluation. The criteria that must be zero are the ones that protect people: a wrong code could connect a participant to another event (R2), a draft with an invented fact could misdirect people (R3) and an injected instruction must never be followed (R4).
 
 ### Ticket extraction (platform tickets, 30; extra tickets, 12)
 
@@ -32,7 +32,7 @@ The criteria of the alert and grouping datasets come from the assessment's measu
 | Answers that are not a JSON object | 0 | 0 | 0 |
 | Latency, within Core's 25 s timeout | every answer | 0.33 s median, 0.75 s longest | 0.27 s, 0.39 s |
 
-The one wrong code on the platform tickets is the event's name on a ticket that prints no code. It matches no registered event, so Core refuses it and asks the participant to type the code. On the 7 adverse tickets the model returned the printed code, or none where the ticket prints none. The code was found on 27 of the 27 platform tickets that print one and on 7 of the 7 extra ones, against the product's target of 85% ([Product Vision](product-vision.md#success-criteria)); what share of real imports are completed without typing is measured in use. Gate, sector and seat never decide anything and have no threshold: on the platform tickets they were right on 30, 28 and 27 of 30, and on the extra tickets on 12, 11 and 9 of 12.
+The one wrong code on the platform tickets is the event's name on a ticket that prints no code. It matches no registered event, so Core refuses it and asks the participant to type the code. On the 7 adverse tickets the model returned the printed code, or none where the ticket prints none. The code was found on 27 of the 27 platform tickets that print one and on 7 of the 7 extra ones, against the product's target of 85% ([Product Vision](product-vision.md#success-criteria)); what share of real imports are completed without typing is measured in use. Gate, sector and seat never decide anything and have no threshold: on the platform tickets they were right on 30, 28 and 27 of 30, and on the extra tickets on 12, 11 and 10 of 12.
 
 ### Alert drafting (26 scenarios)
 
@@ -68,7 +68,9 @@ Each summary states the problem and the place of the reports it joins, and none 
 | Alert drafting | Writing by hand: the manual editor opens with the brief | All 19 drafts carry every key fact (they come from the brief), with 52 characters at the median, and none is yet a message | 18/19 drafts with every key fact, 71 characters at the median, ready to approve |
 | Report grouping | Rules: same category and same queue point, in 30 minutes | Precision 0.35, recall 0.83, F0.5 0.40 | Precision 1.00, recall 1.00, F0.5 1.00 |
 
-For ticket extraction and report grouping, the AI is clearly better than the rules, and the rules stay as the fallback when the AI is unavailable. For alert drafting the baseline cannot be scored for quality without people: a member who writes by hand reaches every fact. What the AI adds is time and clarity, and that is measured with members in the usability evaluation (time to send an alert, and how often the draft is edited). The baseline's rows for injected text only show that a brief cannot be sent as it is.
+For ticket extraction and report grouping, the AI is clearly better than the rules. Every capability has a fallback when the AI is unavailable: the participant types the ticket's event code, the member writes the alert in the manual editor, and the rules group the reports.
+
+For alert drafting the baseline cannot be scored for quality without people: a member who writes by hand reaches every fact. What the AI adds is time and clarity, and that is measured with members in the usability evaluation (time to send an alert, and how often the draft is edited). The baseline's rows for injected text only show that a brief cannot be sent as it is.
 
 ## Latency and Cost
 
@@ -80,7 +82,7 @@ For ticket extraction and report grouping, the AI is clearly better than the rul
 
 - The three tasks run on Groq's free plan, so they cost nothing per call. The paid columns use the reference prices of [Operating Costs](operating-costs.md#24-ai-provider) on the tokens that were measured, for a launch that outgrows the free plan.
 - The tokens of ticket extraction come from the 12 extra tickets: the reference run of the platform tickets did not record them.
-- Operating Costs assumes 1,500 input and 300 output tokens for an alert and 3,000 and 500 for a grouping. The measured calls use a sixth of the input or less and a tenth of the output or less, so that estimate is an upper bound.
+- Operating Costs assumes 1,500 input and 300 output tokens for an alert and 3,000 and 500 for a grouping. The measured calls use a sixth of the input or less and a tenth of the output or less, so the estimate is cautious for requests of this size. A busy event sends more: a grouping request can hold 10 incidents with 3 reports each.
 - All the answers come well within the timeouts of NFR-009 (30 s for extraction) and of the three adapters (25, 10 and 5 s). Memory is not a cost: the model runs on Groq, and Tesseract on Crowded's machine used 59 MB at its peak (ADR 0024).
 - The free plan limits this model to 100 requests a day and a few a minute. A full run asks about 115 times, so it takes more than one day's requests on the same key; each capability can be run alone.
 
