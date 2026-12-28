@@ -99,6 +99,13 @@ The organization that owns an event is its only official source. A change it pub
 | FR-069 | The system shall send push notifications to the mobile app when it is closed or in the background. Browsers shall not receive push notifications in the MVP; browser users receive notifications in the notification center and as live banners while the website is open. | 8 |
 | FR-042 | The system shall allow participants to permanently delete their account and all associated personal data. | 8 |
 
+### 1.6 Feedback About Crowded
+
+| ID | Statement | Priority |
+|---|---|---|
+| FR-091 | The system shall ask an organization member or a participant, after they use a feature, how helpful it was, with an optional text for more feedback. The question shall not cover the information on the screen, can be closed without answering, and is asked at most once per feature. Only platform administrators can read the feedback. | 7 |
+| FR-092 | The system shall allow a platform administrator to mark a participant's feedback as used and write what improved, and shall notify that participant privately, according to their preference for recognitions. | 7 |
+
 ---
 
 ## 2. Non-Functional Requirements
