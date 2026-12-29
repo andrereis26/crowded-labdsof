@@ -11,13 +11,6 @@ const DAY = 24 * 3600000
 /** How long a temporary password works. */
 export const TEMPORARY_PASSWORD_DAYS = 7
 
-export const admin = {
-  name: 'Ana Lopes',
-  initials: 'AL',
-  role: 'Administradora',
-  email: 'ana.lopes@crowded.test',
-}
-
 /** Address of "Contactar a equipa Crowded" on the sign-in page. */
 export const contactEmail = 'equipa@crowded.test'
 

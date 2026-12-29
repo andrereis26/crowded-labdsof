@@ -543,6 +543,62 @@ describe('who the organizer area says is signed in', () => {
   })
 })
 
+describe('who the administrator area says is signed in', () => {
+  const administrator = (name?: string): Session => ({
+    ...session('ADMINISTRATOR'),
+    profile: { name },
+  })
+  const menu = () => within(screen.getByRole('complementary'))
+
+  it('asks Core for the name after a sign-in', async () => {
+    const user = userEvent.setup()
+    renderAt(
+      '/sign-in',
+      fakeSignIn({ kind: 'signed-in', session: session('ADMINISTRATOR') }).signIn,
+      { auth: fakeAuthApi(administrator('Joana Reis')).api },
+    )
+    await user.type(screen.getByLabelText('Email'), 'admin@crowded.test')
+    await user.type(screen.getByLabelText('Palavra-passe'), 'crowded-demo')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    await screen.findByRole('heading', { name: 'Organizações' })
+
+    expect(await menu().findByText('Joana Reis')).toBeInTheDocument()
+    expect(menu().getByText('JR')).toBeInTheDocument()
+  })
+
+  it('shows a long name in full on hover', () => {
+    const name = 'Maria do Carmo de Vasconcelos e Albuquerque da Silva Teixeira'
+    renderAt('/organizations', undefined, { session: administrator(name) })
+    expect(menu().getByTitle(name)).toHaveTextContent(name)
+  })
+
+  it('shows a neutral label when Core has no name', () => {
+    renderAt('/organizations', undefined, { session: administrator() })
+    expect(menu().getByText('A tua conta')).toBeInTheDocument()
+    expect(menu().getByText('A tua conta').nextElementSibling).toHaveTextContent('Administração')
+  })
+
+  it('shows the neutral label while Core does not answer, and asks again', async () => {
+    const answers: (Session | undefined)[] = [undefined, administrator('Joana Reis')]
+    const auth: AuthApi = {
+      ...fakeAuthApi().api,
+      currentSession: () => Promise.resolve(answers.shift()),
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      renderAt('/organizations', undefined, { session: session('ADMINISTRATOR'), auth })
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(menu().getByText('A tua conta')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Organizações' })).toBeInTheDocument()
+
+      await act(() => vi.advanceTimersByTimeAsync(30_000))
+      expect(menu().getByText('Joana Reis')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('the session Core keeps in cookies (ADR 0021)', () => {
   /** The app as main.tsx mounts it, asking `auth` who is signed in. */
   function renderStarting(path: string, auth: AuthApi, fetchImpl?: typeof fetch) {

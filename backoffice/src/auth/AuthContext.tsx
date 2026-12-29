@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { sessionFetch, type AuthApi, type Session } from '../data/auth'
 import { AuthContext, type Auth, type AuthState } from './useAuth'
 
-/** How long to wait before asking Core for the member's names again. */
+/** How long to wait before asking Core for the user's names again. */
 const PROFILE_RETRY_MS = 30_000
 
 /** Who is signed in, for the whole backoffice (ADR 0021). It asks Core at
@@ -39,14 +39,10 @@ export function AuthProvider({
     }
   }, [auth, initialSession])
 
-  // After a sign-in, Core still has to say the names of the member and their
+  // After a sign-in, Core still has to say the names of the user and their
   // organization. The pages work without them, so a failure only tries again.
   const unnamed =
-    state.status === 'signed-in' &&
-    state.session.role === 'ORGANIZATION_MEMBER' &&
-    !state.session.profile
-      ? state.session.userId
-      : undefined
+    state.status === 'signed-in' && !state.session.profile ? state.session.userId : undefined
   useEffect(() => {
     if (!unnamed) return
     let current = true

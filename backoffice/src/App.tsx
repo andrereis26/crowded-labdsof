@@ -233,7 +233,7 @@ export default function App({
         path="*"
         element={
           <RequireRole role="ADMINISTRATOR">
-            <AdminLayout onSignOut={signOut}>
+            <AdminLayout profile={session?.profile} onSignOut={signOut}>
               <Routes>
                 <Route
                   path="/organizations"

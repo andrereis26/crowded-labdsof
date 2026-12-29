@@ -1,6 +1,7 @@
 import { Building2, ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { admin } from '../data/admin'
+import type { Profile } from '../data/auth'
+import { initialsOf } from '../data/organizer'
 import { Avatar } from '../ui/components'
 import { usePageEnter } from '../ui/motion'
 import { usePageTitle } from '../ui/pageTitle'
@@ -12,12 +13,20 @@ const nav: NavItem[] = [{ label: 'Organizações', to: '/organizations', icon: B
  * desktop. On small screens the menu is hidden and the page shows its own
  * header. */
 export function AdminLayout({
+  profile,
   onSignOut,
   children,
 }: {
+  /** The name from Core; while it is unknown, the menu names no one. */
+  profile?: Profile
   onSignOut: () => void
   children: ReactNode
 }) {
+  const user = {
+    name: profile?.name ?? 'A tua conta',
+    initials: initialsOf(profile?.name ?? ''),
+    role: 'Administração',
+  }
   usePageTitle('Organizações')
   const mainRef = usePageEnter<HTMLElement>()
   return (
@@ -25,7 +34,7 @@ export function AdminLayout({
       <Sidebar
         label="Administração"
         nav={nav}
-        user={admin}
+        user={user}
         onSignOut={onSignOut}
         identity={
           <>
