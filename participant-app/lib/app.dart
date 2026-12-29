@@ -165,9 +165,18 @@ GoRouter buildRouter({
     ),
     GoRoute(
       path: '/event/:id',
-      builder: (context, state) => EventScreen(
-        eventId: state.pathParameters['id']!,
-        confirmationId: state.uri.queryParameters['confirm'],
+      // go_router shows pages without a transition here; the event's card
+      // needs one to rise from the wallet to the top of its page.
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        transitionDuration: AppMotion.of(context, AppMotion.slow),
+        reverseTransitionDuration: AppMotion.of(context, AppMotion.base),
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        child: EventScreen(
+          eventId: state.pathParameters['id']!,
+          confirmationId: state.uri.queryParameters['confirm'],
+        ),
       ), // P5, P10, P13
       routes: [
         GoRoute(

@@ -383,6 +383,83 @@ void main() {
       expect(find.text('ALTERAÇÃO OFICIAL'), findsNothing);
     });
 
+    Finder card(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(WalletCard));
+
+    testWidgets('overlaps the cards, with the change and the alerts of the '
+        'covered ones in sight', (tester) async {
+      await _pump(tester, _Core(() async => _list(_events())));
+
+      final second = tester.getRect(card('Festival Margens'));
+      expect(
+        tester.getRect(card('Concerto no Cais')).bottom,
+        greaterThan(second.top),
+      );
+      expect(
+        tester.getRect(find.text('Atenção · 1 alerta ativo')).bottom,
+        lessThan(second.top),
+      );
+      expect(
+        tester.getRect(find.text('Importante · Evento cancelado')).bottom,
+        lessThan(tester.getRect(card('Arraial de São João')).top),
+      );
+    });
+
+    for (final name in ['Festival Margens', 'Arraial de São João']) {
+      testWidgets('a tap raises the card of $name whole to the top of its '
+          'page', (tester) async {
+        await _pump(tester, _Core(() async => _list(_events())));
+        final start = tester.getRect(card(name));
+
+        await tester.tap(find.text(name));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+
+        // One card in flight, between the stack and the page.
+        final flying = tester.getRect(card(name));
+        expect(flying.top, lessThan(start.top));
+
+        await tester.pumpAndSettle();
+        expect(find.text('Fechar'), findsOneWidget);
+        expect(tester.getRect(card(name)).top, lessThan(flying.top));
+
+        await tester.tap(find.text('Fechar'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(card(name)), start);
+      });
+    }
+
+    testWidgets('a card opens at once when animations are turned off', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _pump(tester, _Core(() async => _list(_events())));
+
+      await tester.tap(find.text('Festival Margens'));
+      await tester.pump();
+      await tester.pump();
+      final opened = tester.getRect(card('Festival Margens'));
+
+      await tester.pumpAndSettle();
+      expect(tester.getRect(card('Festival Margens')), opened);
+    });
+
+    testWidgets('enlarged text shows every card whole', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, _Core(() async => _list(_events())));
+
+      expect(
+        tester.getRect(card('Concerto no Cais')).bottom,
+        lessThan(tester.getRect(card('Festival Margens')).top),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a pull refreshes the list', (tester) async {
       final core = _Core(() async => _list(_events()));
       await _pump(tester, core, size: const Size(390, 844));

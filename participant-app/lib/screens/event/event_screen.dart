@@ -210,23 +210,26 @@ class _EventPageData {
       now,
       scheduledLabel: event.isPublic ? 'Público' : 'Bilhete',
     );
-    return WalletCard(
-      eventName: event.name,
-      dateLabel: dateLabel,
-      venue: event.place,
-      time: formatTime(event.start),
-      statusLabel: statusLabel,
-      statusTone: tone,
-      source: switch (event.source) {
-        final origin? when offline =>
-          'Fonte: ${sourceName(origin)} · guardado ${formatSavedAt(savedAt, now)}',
-        _ when offline =>
-          'Fonte: organização · guardado ${formatSavedAt(savedAt, now)}',
-        final origin? => formatProvenance(origin, now: now),
-        null => 'Fonte: organização',
-      },
-      image: AppStore.imageOf(context, event),
-      gradient: event.art.gradient,
+    return Hero(
+      tag: ConnectionCard.heroTag(event.id),
+      child: WalletCard(
+        eventName: event.name,
+        dateLabel: dateLabel,
+        venue: event.place,
+        time: formatTime(event.start),
+        statusLabel: statusLabel,
+        statusTone: tone,
+        source: switch (event.source) {
+          final origin? when offline =>
+            'Fonte: ${sourceName(origin)} · guardado ${formatSavedAt(savedAt, now)}',
+          _ when offline =>
+            'Fonte: organização · guardado ${formatSavedAt(savedAt, now)}',
+          final origin? => formatProvenance(origin, now: now),
+          null => 'Fonte: organização',
+        },
+        image: AppStore.imageOf(context, event),
+        gradient: event.art.gradient,
+      ),
     );
   }
 
