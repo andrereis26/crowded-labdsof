@@ -9,6 +9,7 @@ import '../event/event_widgets.dart';
 import '../shared/provenance_label.dart';
 import '../shared/shell.dart';
 import '../shared/ticket_card.dart';
+import 'wallet_stack.dart';
 
 /// P1 · Os meus eventos: the participant's events, tickets and public events
 /// joined with an access code, those that have not ended first.
@@ -149,7 +150,14 @@ class _MobileWallet extends StatelessWidget {
             if ((state is AppErrorState || state is _OfflineNotice) &&
                 connections.isNotEmpty)
               const SizedBox(height: AppSpacing.md),
-            if (connections.isNotEmpty && state is! AppLoadingState)
+            if (state is! AppLoadingState &&
+                WalletStack.fits(context, connections))
+              WalletStack(
+                connections: connections,
+                now: store.now,
+                onOpen: (event) => _openEvent(context, event),
+              )
+            else if (connections.isNotEmpty && state is! AppLoadingState)
               for (final connection in connections) ...[
                 ConnectionCard(
                   event: connection.event,
