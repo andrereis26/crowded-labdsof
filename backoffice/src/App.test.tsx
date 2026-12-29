@@ -254,9 +254,27 @@ describe('C1 and C4 sign-in', () => {
     renderAsAdministrator('/organizations')
     await screen.findByRole('heading', { name: 'Organizações' })
 
-    await user.click(screen.getByRole('button', { name: 'Terminar sessão' }))
+    const menu = within(screen.getByRole('complementary'))
+    await user.click(menu.getByRole('button', { name: 'Terminar sessão' }))
 
     expect(await screen.findByRole('heading', { name: 'Entrar no Crowded' })).toBeInTheDocument()
+  })
+
+  it('says who the administrator is and signs them out from the phone header', async () => {
+    const user = userEvent.setup()
+    const auth = fakeAuthApi()
+    renderAt('/organizations', undefined, {
+      session: { ...session('ADMINISTRATOR'), profile: { name: 'Joana Reis' } },
+      auth: auth.api,
+    })
+    // The desktop top bar comes first; the phone header is the one with the sign-out.
+    const phoneHeader = within(screen.getAllByRole('banner')[1])
+    expect(phoneHeader.getByText('Joana Reis')).toBeInTheDocument()
+
+    await user.click(phoneHeader.getByRole('button', { name: 'Terminar sessão' }))
+
+    expect(await screen.findByRole('heading', { name: 'Entrar no Crowded' })).toBeInTheDocument()
+    expect(auth.signOuts).toHaveLength(1)
   })
 
   it('sends the administrator to the organizations', async () => {
