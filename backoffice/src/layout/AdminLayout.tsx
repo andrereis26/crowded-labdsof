@@ -1,4 +1,4 @@
-import { Building2, ChevronDown } from 'lucide-react'
+import { Building2, ChevronDown, LogOut, User } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Profile } from '../data/auth'
 import { initialsOf } from '../data/organizer'
@@ -10,8 +10,8 @@ import { Sidebar, TopBar, type NavItem } from './Shell'
 const nav: NavItem[] = [{ label: 'Organizações', to: '/organizations', icon: Building2 }]
 
 /** Platform administration (A2): dark side menu and a white top bar on
- * desktop. On small screens the menu is hidden and the page shows its own
- * header. */
+ * desktop. On phones a compact header replaces them, with who is signed in
+ * and the sign-out. */
 export function AdminLayout({
   profile,
   onSignOut,
@@ -48,6 +48,22 @@ export function AdminLayout({
       <TopBar>
         <p className="text-base font-semibold">Administração</p>
       </TopBar>
+
+      <header className="flex items-center gap-2.5 px-4 pt-4 lg:hidden">
+        <Avatar initials={user.initials} icon={User} size={34} className="bg-avatar text-primary" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{user.name}</p>
+          <p className="truncate text-xs text-ink-secondary">{user.role}</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Terminar sessão"
+          onClick={onSignOut}
+          className="-mr-3 inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] text-ink-secondary transition-colors duration-150 hover:text-ink"
+        >
+          <LogOut size={20} aria-hidden />
+        </button>
+      </header>
 
       <main ref={mainRef} className="mx-auto max-w-[1176px] px-4 py-4 lg:px-8 lg:py-9">
         {children}

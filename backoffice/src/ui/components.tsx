@@ -203,8 +203,9 @@ export function PageHeader({
 }) {
   return (
     <div className={`flex flex-wrap items-center justify-between gap-4 ${className}`}>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[26px] leading-tight font-bold tracking-[-0.28px] lg:text-[28px]">
+      {/* As wide as its longest word at least, so the actions wrap instead of covering it. */}
+      <div className="max-w-full min-w-min flex-1">
+        <h2 className="text-[26px] leading-tight font-bold tracking-[-0.28px] wrap-break-word lg:text-[28px]">
           {title}
         </h2>
         {description && (
