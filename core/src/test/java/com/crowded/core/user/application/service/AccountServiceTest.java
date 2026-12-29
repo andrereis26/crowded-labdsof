@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.crowded.core.organization.domain.model.Organization;
+import com.crowded.core.organization.domain.repository.OrganizationRepository;
 import com.crowded.core.shared.domain.exception.NotAuthenticatedException;
 import com.crowded.core.user.application.dto.AccountOverview;
 import com.crowded.core.user.domain.model.Email;
@@ -25,15 +28,17 @@ class AccountServiceTest {
   private static final Instant NOW = Instant.parse("2026-12-20T10:00:00Z");
 
   private final UserRepository users = mock(UserRepository.class);
+  private final OrganizationRepository organizations = mock(OrganizationRepository.class);
   private final AccountService service =
-      new AccountService(users, Clock.fixed(NOW, ZoneOffset.UTC));
+      new AccountService(users, organizations, Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void readsTheSignedInMembersAccount() {
-    UUID organization = UUID.randomUUID();
+    Organization organization = Organization.create("Ribeira Live", UUID.randomUUID(), NOW);
+    when(organizations.findById(organization.getId())).thenReturn(Optional.of(organization));
     UserAccount member =
         UserAccount.addMember(
-            organization, "Rita", new Email("rita@ribeira.pt"), "hash", Instant.now());
+            organization.getId(), "Rita", new Email("rita@ribeira.pt"), "hash", Instant.now());
     when(users.findAccountById(member.getId())).thenReturn(Optional.of(member));
 
     assertThat(service.current(member.getId()))
@@ -43,8 +48,19 @@ class AccountServiceTest {
                 "rita@ribeira.pt",
                 "Rita",
                 Role.ORGANIZATION_MEMBER,
-                organization,
+                organization.getId(),
+                "Ribeira Live",
                 null));
+  }
+
+  @Test
+  void readsNoOrganizationForAParticipant() {
+    UserAccount participant =
+        UserAccount.registerParticipant(new Email("ana@crowded.test"), "hash", NOW);
+    when(users.findAccountById(participant.getId())).thenReturn(Optional.of(participant));
+
+    assertThat(service.current(participant.getId()).organizationName()).isNull();
+    verifyNoInteractions(organizations);
   }
 
   @Test

@@ -218,7 +218,13 @@ export default function App({
         element={
           <RequireRole role="ORGANIZATION_MEMBER">
             {eventsApi && (
-              <OrganizerApp now={now} api={eventsApi} geocode={geocoder} onSignOut={signOut} />
+              <OrganizerApp
+                now={now}
+                profile={session?.profile}
+                api={eventsApi}
+                geocode={geocoder}
+                onSignOut={signOut}
+              />
             )}
           </RequireRole>
         }

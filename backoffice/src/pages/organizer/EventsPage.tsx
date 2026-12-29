@@ -7,7 +7,6 @@ import {
   eventDateLabel,
   eventKinds,
   formatNumber,
-  organization,
   statusTag,
   type OrgEvent,
   type SentAlert,
@@ -24,7 +23,16 @@ import {
 const DAY = 24 * 3600000
 
 /** O2 · Lista de eventos (início do backoffice). */
-export function EventsPage({ events, now }: { events: OrgEvent[]; now: Date }) {
+export function EventsPage({
+  events,
+  organizationName,
+  now,
+}: {
+  events: OrgEvent[]
+  /** Absent until Core says it. */
+  organizationName?: string
+  now: Date
+}) {
   const location = useLocation()
   // Set by the page that sent the member here, such as after deleting an event.
   const [message] = useState<string>((location.state as { message?: string } | null)?.message ?? '')
@@ -46,7 +54,7 @@ export function EventsPage({ events, now }: { events: OrgEvent[]; now: Date }) {
       <SuccessBanner>{message}</SuccessBanner>
       <PageHeader
         title="Eventos"
-        description={`${organization.name} · ${events.length} eventos`}
+        description={[organizationName, `${events.length} eventos`].filter(Boolean).join(' · ')}
         actions={
           <>
             <ButtonLink

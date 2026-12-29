@@ -10,6 +10,14 @@ export interface Session {
   userId: string
   role: 'ADMINISTRATOR' | 'ORGANIZATION_MEMBER' | 'PARTICIPANT'
   organizationId: string | null
+  /** Absent until `GET /me` answers: a sign-in's answer has no names. */
+  profile?: Profile
+}
+
+/** The names to show for who is signed in, each absent when Core has none. */
+export interface Profile {
+  name?: string
+  organizationName?: string
 }
 
 /** The roles that use the backoffice. */
@@ -92,6 +100,14 @@ function sessionOf(user: unknown): Session | undefined {
     role,
     organizationId: typeof organizationId === 'string' ? organizationId : null,
   }
+}
+
+/** The names in Core's `GET /me` answer. */
+function profileOf(user: unknown): Profile {
+  const { name, organizationName } = user as Record<string, unknown>
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined
+  return { name: text(name), organizationName: text(organizationName) }
 }
 
 const isEmail = (email: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
@@ -188,7 +204,9 @@ export function httpAuthApi(
         return undefined
       }
       if (!response.ok) return undefined
-      return sessionOf(await response.json().catch(() => undefined))
+      const user: unknown = await response.json().catch(() => undefined)
+      const session = sessionOf(user)
+      return session && { ...session, profile: profileOf(user) }
     },
     async refresh() {
       let response: Response

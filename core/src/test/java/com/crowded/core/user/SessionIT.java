@@ -164,6 +164,19 @@ class SessionIT extends IntegrationTest {
   }
 
   @Test
+  void namesTheMemberAndTheirOrganization() throws Exception {
+    HttpResponse<String> signedIn =
+        send(fromBrowser("/auth/login", signInBody("equipa@ribeira-live.test", "COOKIE")));
+
+    JsonNode member =
+        json.readTree(
+            send(HttpRequest.newBuilder(uri("/me")).header("Cookie", cookies(signedIn)).GET())
+                .body());
+    assertThat(member.get("name").asString()).isEqualTo("Miguel Sousa");
+    assertThat(member.get("organizationName").asString()).isEqualTo("Ribeira Live");
+  }
+
+  @Test
   void refusesChangesFromAnotherSite() throws Exception {
     String email = participant();
     HttpResponse<String> signedIn = send(fromBrowser("/auth/login", signInBody(email, "COOKIE")));

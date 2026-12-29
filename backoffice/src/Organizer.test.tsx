@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import {
   applyChange,
   demoEvents,
   formatNumber,
+  initialsOf,
   occupancy,
   suggestedLevel,
   validateEvent,
@@ -22,15 +23,16 @@ const member: Session = {
   userId: 'u-1',
   role: 'ORGANIZATION_MEMBER',
   organizationId: 'org-1',
+  profile: { name: 'Rita Ferreira', organizationName: 'Ribeira Live' },
 }
 
 /** Renders `path` for a signed-in member, and waits for the events to load. */
-async function renderAt(path: string, events = fakeEventsApi()) {
+async function renderAt(path: string, events = fakeEventsApi(), session = member) {
   const view = render(
     <MemoryRouter initialEntries={[path]}>
       <AppWithSession
         now={now}
-        session={member}
+        session={session}
         eventsApiFor={() => events.api}
         geocoder={fakeGeocoder}
       />
@@ -79,6 +81,46 @@ describe('organizer helpers', () => {
     expect(applyChange(margens, { kind: 'venue', venue: 'Coliseu', message: '' }).venue).toBe(
       'Coliseu',
     )
+  })
+})
+
+describe('who is signed in', () => {
+  it('shortens a name to its initials', () => {
+    expect(initialsOf('Miguel Sousa')).toBe('MS')
+    expect(initialsOf('  Associação  Sons do minho ')).toBe('AM')
+    expect(initialsOf('Rita')).toBe('R')
+    expect(initialsOf('')).toBe('')
+  })
+
+  it('names the member and their organization on every page that shows them', async () => {
+    await renderAt('/organization/events')
+    const menu = within(screen.getByRole('complementary'))
+    expect(menu.getByText('Rita Ferreira')).toBeInTheDocument()
+    expect(menu.getByText('RF')).toBeInTheDocument()
+    // The side menu, and the header that replaces it on phones.
+    expect(screen.getAllByText('Ribeira Live')).toHaveLength(2)
+    expect(screen.getByText('Ribeira Live · 4 eventos')).toBeInTheDocument()
+    cleanup()
+
+    await renderAt('/organization/events/new')
+    expect(screen.getByText('Fonte: Ribeira Live')).toBeInTheDocument()
+  })
+
+  it('shows long names in full on hover, and nothing invented without names', async () => {
+    const name = 'Maria do Carmo de Vasconcelos e Albuquerque da Silva Teixeira'
+    const organizationName = `Associação Cultural e Recreativa ${'dos Amigos '.repeat(7)}do Porto`
+    await renderAt('/organization/events', undefined, {
+      ...member,
+      profile: { name, organizationName },
+    })
+    expect(screen.getByTitle(name)).toHaveTextContent(name)
+    expect(screen.getByTitle(organizationName)).toHaveTextContent(organizationName)
+    cleanup()
+
+    await renderAt('/organization/events/new', undefined, { ...member, profile: {} })
+    expect(screen.getByTitle('A tua organização')).toBeInTheDocument()
+    expect(screen.getByTitle('A tua conta')).toBeInTheDocument()
+    expect(screen.getByText('Fonte: organização')).toBeInTheDocument()
   })
 })
 

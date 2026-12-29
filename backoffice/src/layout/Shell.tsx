@@ -1,4 +1,4 @@
-import { Bell, LogOut, Users } from 'lucide-react'
+import { Bell, LogOut, User, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { Avatar, type Icon } from '../ui/components'
@@ -50,6 +50,7 @@ export function Sidebar({
   /** Card under the logo: the platform or the organization. */
   identity: ReactNode
   nav: NavItem[]
+  /** Empty initials show an icon. */
   user: { initials: string; name: string; role: string }
   onSignOut: () => void
 }) {
@@ -79,9 +80,11 @@ export function Sidebar({
         ))}
       </nav>
       <div className="mt-auto flex items-center gap-2.5 p-2">
-        <Avatar initials={user.initials} size={30} className="bg-avatar text-primary" />
+        <Avatar initials={user.initials} icon={User} size={30} className="bg-avatar text-primary" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-white">{user.name}</p>
+          <p title={user.name} className="truncate text-[13px] font-semibold text-white">
+            {user.name}
+          </p>
           <p className="truncate text-[11px] text-sidebar-muted">{user.role}</p>
         </div>
         <button

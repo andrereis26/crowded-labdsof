@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router'
 import type { EventsApi, QueueWait } from './data/eventsApi'
+import type { Profile } from './data/auth'
 import type { CrowdLevel } from './ui/styles'
 import type { Geocoder } from './data/geocoding'
 import {
@@ -42,11 +43,14 @@ const RETRY_MS = 5_000
  * and requests, all from Core. `startedAt` is the time until the clock ticks. */
 export function OrganizerApp({
   now: startedAt,
+  profile,
   api,
   geocode,
   onSignOut,
 }: {
   now: Date
+  /** The member's name and their organization's; absent until Core says. */
+  profile?: Profile
   api: EventsApi
   geocode: Geocoder
   onSignOut: () => void
@@ -311,8 +315,11 @@ export function OrganizerApp({
   const forEvent = (page: (event: OrgEvent) => ReactNode) =>
     current ? page(current) : <Navigate to="/organization/events" />
 
+  const organizationName = profile?.organizationName
+
   return (
     <OrganizerLayout
+      profile={profile}
       scope={scope}
       focused={focused}
       events={events}
@@ -324,11 +331,15 @@ export function OrganizerApp({
     >
       <Routes>
         <Route index element={<Navigate to="events" replace />} />
-        <Route path="events" element={<EventsPage events={events} now={now} />} />
+        <Route
+          path="events"
+          element={<EventsPage events={events} organizationName={organizationName} now={now} />}
+        />
         <Route
           path="events/new"
           element={
             <EventFormPage
+              organizationName={organizationName}
               events={events}
               geocode={geocode}
               onCreate={create}
@@ -355,6 +366,7 @@ export function OrganizerApp({
             // the form over, so it never shows or saves the previous event.
             <EventFormPage
               key={routeEventId}
+              organizationName={organizationName}
               events={events}
               geocode={geocode}
               onCreate={create}

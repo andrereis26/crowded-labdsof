@@ -1,5 +1,7 @@
 package com.crowded.core.user.application.service;
 
+import com.crowded.core.organization.domain.model.Organization;
+import com.crowded.core.organization.domain.repository.OrganizationRepository;
 import com.crowded.core.shared.domain.exception.NotAuthenticatedException;
 import com.crowded.core.user.application.dto.AccountOverview;
 import com.crowded.core.user.domain.model.LocationConsent;
@@ -19,10 +21,12 @@ public class AccountService {
   private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
   private final UserRepository users;
+  private final OrganizationRepository organizations;
   private final Clock clock;
 
-  AccountService(UserRepository users, Clock clock) {
+  AccountService(UserRepository users, OrganizationRepository organizations, Clock clock) {
     this.users = users;
+    this.organizations = organizations;
     this.clock = clock;
   }
 
@@ -39,6 +43,7 @@ public class AccountService {
         account.getName(),
         account.getRole(),
         account.getOrganizationId(),
+        organizationName(account.getOrganizationId()),
         consent == null ? null : consent.granted());
   }
 
@@ -60,6 +65,13 @@ public class AccountService {
     users.saveLocationConsent(account);
     log.info("User {} {} location consent", userId, granted ? "granted" : "withdrew");
     return account.hasLocationConsent();
+  }
+
+  private String organizationName(UUID organizationId) {
+    if (organizationId == null) {
+      return null;
+    }
+    return organizations.findById(organizationId).map(Organization::getName).orElse(null);
   }
 
   private UserAccount account(UUID userId) {

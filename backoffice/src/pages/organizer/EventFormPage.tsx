@@ -12,7 +12,6 @@ import {
   eventKinds,
   parseAnswers,
   parseRadius,
-  organization,
   shortDate,
   slug,
   statusTag,
@@ -41,6 +40,7 @@ import { EventImagePanel, type ImageChoice } from './EventImagePanel'
  * corrects what is not an official change; the date, times and venue change
  * through "Alterar ou cancelar" in O4, which notifies the participants. */
 export function EventFormPage({
+  organizationName,
   events,
   geocode,
   onCreate,
@@ -48,6 +48,8 @@ export function EventFormPage({
   onImage,
   onDelete,
 }: {
+  /** Absent until Core says it. */
+  organizationName?: string
   events: OrgEvent[]
   geocode: Geocoder
   onCreate: (event: OrgEvent) => Promise<OrgEvent>
@@ -458,7 +460,7 @@ export function EventFormPage({
                 { label: 'LUGAR', value: isPublic ? 'Livre' : 'Geral' },
               ]}
               status={event.status === 'draft' ? 'Publicado' : statusTag[event.status].label}
-              source={organization.name}
+              source={organizationName ?? 'organização'}
               image={
                 imageChoice.kind === 'new'
                   ? imageChoice.url

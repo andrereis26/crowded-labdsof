@@ -1,7 +1,7 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fakeAuthApi } from './test/fakeAuthApi'
 import { AppWithSession } from './test/renderApp'
 import { AdminApiError, type AdminApi } from './data/adminApi'
@@ -462,6 +462,84 @@ describe('A2 platform administration', () => {
   it('shows a placeholder for sections not built yet', () => {
     renderAsAdministrator('/auditoria')
     expect(screen.getByText('Disponível em breve.')).toBeInTheDocument()
+  })
+})
+
+describe('who the organizer area says is signed in', () => {
+  const named = (name: string, organizationName: string): Session => ({
+    ...session('ORGANIZATION_MEMBER'),
+    profile: { name, organizationName },
+  })
+  const menu = () => within(screen.getByRole('complementary'))
+
+  async function signIn(auth: AuthApi) {
+    const user = userEvent.setup()
+    renderAt(
+      '/sign-in',
+      fakeSignIn({ kind: 'signed-in', session: session('ORGANIZATION_MEMBER') }).signIn,
+      { auth },
+    )
+    await user.type(screen.getByLabelText('Email'), 'rita@ribeira-live.test')
+    await user.type(screen.getByLabelText('Palavra-passe'), 'crowded-demo')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    await screen.findByRole('heading', { name: 'Eventos', level: 2 })
+  }
+
+  it('asks Core for the names after a sign-in', async () => {
+    await signIn(fakeAuthApi(named('Rita Ferreira', 'Ribeira Live')).api)
+
+    expect(await menu().findByText('Rita Ferreira')).toBeInTheDocument()
+    expect(menu().getByText('RF')).toBeInTheDocument()
+    expect(menu().getByText('Membro da organização')).toBeInTheDocument()
+    expect(menu().getByText('Ribeira Live')).toBeInTheDocument()
+  })
+
+  it('names no one while Core does not answer, and asks again', async () => {
+    let answers: (Session | undefined)[] = [undefined]
+    const auth: AuthApi = {
+      ...fakeAuthApi().api,
+      currentSession: () => Promise.resolve(answers.shift()),
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      render(
+        <MemoryRouter initialEntries={['/organization/events']}>
+          <AppWithSession
+            now={now}
+            session={session('ORGANIZATION_MEMBER')}
+            auth={auth}
+            eventsApiFor={() => fakeEventsApi().api}
+          />
+        </MemoryRouter>,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(menu().getByText('A tua organização')).toBeInTheDocument()
+      expect(menu().getByText('A tua conta')).toBeInTheDocument()
+      expect(screen.getByText('4 eventos')).toBeInTheDocument()
+
+      answers = [named('Rita Ferreira', 'Ribeira Live')]
+      await act(() => vi.advanceTimersByTimeAsync(30_000))
+      expect(menu().getByText('Rita Ferreira')).toBeInTheDocument()
+      expect(screen.getByText('Ribeira Live · 4 eventos')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('never keeps the names of the previous member', async () => {
+    const user = userEvent.setup()
+    let current: Session | undefined = named('Rita Ferreira', 'Ribeira Live')
+    await signIn({ ...fakeAuthApi().api, currentSession: () => Promise.resolve(current) })
+    expect(await menu().findByText('Rita Ferreira')).toBeInTheDocument()
+
+    current = undefined
+    await user.click(menu().getByRole('button', { name: 'Terminar sessão' }))
+    await user.type(await screen.findByLabelText('Email'), 'teresa@sons-do-minho.test')
+    await user.type(screen.getByLabelText('Palavra-passe'), 'crowded-demo')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByText('A tua organização', { selector: 'aside p' })).toBeVisible()
+    expect(screen.queryByText('Rita Ferreira')).not.toBeInTheDocument()
   })
 })
 
