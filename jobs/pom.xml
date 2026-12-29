@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.4</version>
+    <version>4.2.1</version>
     <relativePath/> <!-- lookup parent from repository -->
   </parent>
   <groupId>com.crowded</groupId>
@@ -20,7 +20,7 @@
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
     <!-- Latest stable releases; 1.7 of MapStruct is still a beta. -->
-    <mapstruct.version>1.6.3</mapstruct.version>
+    <mapstruct.version>1.7.0</mapstruct.version>
     <archunit.version>1.5.1</archunit.version>
     <!-- CI runs unit and integration tests in separate jobs (ADR 0011):
          -DskipUTs skips the unit tests, -DskipITs the integration tests. -->
@@ -183,7 +183,7 @@
         <!-- Formatting: ./mvnw spotless:apply, checked by spotless:check in verify. -->
         <groupId>com.diffplug.spotless</groupId>
         <artifactId>spotless-maven-plugin</artifactId>
-        <version>3.11.0</version>
+        <version>3.12.0</version>
         <configuration>
           <java>
             <googleJavaFormat>
