@@ -37,6 +37,9 @@ async function renderAt(path: string, events = fakeEventsApi()) {
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.queryByText('A carregar os eventos…')).not.toBeInTheDocument())
+  // The page is on screen before its effects run: without this, a slow machine
+  // sets the title, and asks for the incidents, in the middle of the test.
+  await act(async () => {})
   return { ...view, events }
 }
 
