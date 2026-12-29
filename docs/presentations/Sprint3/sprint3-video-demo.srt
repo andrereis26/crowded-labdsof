@@ -1,0 +1,242 @@
+1
+00:00:01,000 --> 00:00:04,069
+Sexta à noite, no Porto.
+
+2
+00:00:04,109 --> 00:00:09,020
+A Inês chega a um concerto e encontra
+um papel na porta: cancelado.
+
+3
+00:00:09,310 --> 00:00:12,100
+Ninguém a avisou a tempo.
+
+4
+00:00:13,800 --> 00:00:17,878
+Do outro lado está o Miguel, que organiza eventos.
+
+5
+00:00:17,918 --> 00:00:21,072
+Publica a mesma mensagem na plataforma de bilhetes,
+
+6
+00:00:21,112 --> 00:00:24,890
+nas redes sociais e no site,
+e nunca sabe quem a viu.
+
+7
+00:00:26,567 --> 00:00:31,827
+O Crowded junta tudo num só sítio,
+para quem organiza e para quem vai.
+
+8
+00:00:33,467 --> 00:00:37,167
+O Miguel prepara o Festival Margens do Douro.
+
+9
+00:00:39,667 --> 00:00:44,567
+Indica as horas, o local no mapa
+e as entradas do recinto.
+
+10
+00:00:51,267 --> 00:00:55,553
+E junta o código que vem impresso
+em todos os bilhetes.
+
+11
+00:00:55,593 --> 00:00:58,567
+É ele que liga cada pessoa ao festival.
+
+12
+00:01:00,267 --> 00:01:03,797
+Publica, e está pronto a receber o público.
+
+13
+00:01:08,667 --> 00:01:12,891
+A Inês já comprou o bilhete, noutra plataforma.
+
+14
+00:01:12,931 --> 00:01:17,217
+Não precisa de comprar nada
+outra vez: basta uma imagem.
+
+15
+00:01:18,900 --> 00:01:22,150
+A inteligência artificial lê o código do evento,
+
+16
+00:01:22,190 --> 00:01:25,340
+e o festival aparece logo nos eventos dela.
+
+17
+00:01:28,700 --> 00:01:33,190
+Abre o código de entrada, e ele
+fica guardado no telemóvel.
+
+18
+00:01:35,500 --> 00:01:40,780
+E quando o evento é público, sem bilhete,
+basta escrever o código de acesso.
+
+19
+00:01:45,100 --> 00:01:48,102
+Chega o dia do festival, e há uma mudança:
+
+20
+00:01:48,142 --> 00:01:50,890
+o primeiro concerto começa mais tarde.
+
+21
+00:01:52,567 --> 00:01:54,752
+O Miguel escolhe a nova hora,
+
+22
+00:01:54,792 --> 00:01:58,377
+escreve uma mensagem curta e publica uma única vez.
+
+23
+00:02:02,867 --> 00:02:06,447
+A Inês recebe logo o aviso no telemóvel.
+
+24
+00:02:09,167 --> 00:02:12,932
+Abre-o e vê o que mudou, quem o publicou e quando.
+
+25
+00:02:12,972 --> 00:02:17,047
+Sem boatos, e sem ter de procurar em três sítios.
+
+26
+00:02:20,667 --> 00:02:25,997
+Antes de sair de casa, a Inês vê a previsão
+do tempo do IPMA para o Porto.
+
+27
+00:02:28,167 --> 00:02:32,827
+Depois abre o mapa e escolhe como
+chegar, a pé ou de carro.
+
+28
+00:02:39,667 --> 00:02:44,227
+À porta do recinto, com tanta gente, a rede falha.
+
+29
+00:02:46,467 --> 00:02:50,521
+A app avisa que está sem rede
+e mostra o que guardou.
+
+30
+00:02:50,561 --> 00:02:55,567
+O código de entrada continua no telemóvel,
+e a Inês entra na mesma.
+
+31
+00:02:59,867 --> 00:03:04,167
+Quando a rede volta, a informação
+atualiza-se sozinha.
+
+32
+00:03:09,667 --> 00:03:14,734
+Lá dentro, a Entrada Sul está cheia.
+A Inês reporta o que vê,
+
+33
+00:03:14,774 --> 00:03:16,747
+em poucos toques.
+
+34
+00:03:18,433 --> 00:03:23,161
+O Crowded pergunta a outra pessoa que
+está no recinto: confirmas isto?
+
+35
+00:03:23,201 --> 00:03:25,493
+O Bruno responde que sim.
+
+36
+00:03:28,933 --> 00:03:32,774
+Com a confirmação, a estimativa
+aparece na página do festival,
+
+37
+00:03:32,814 --> 00:03:37,795
+com o nível de confiança. Toda a gente
+percebe que vem dos participantes,
+
+38
+00:03:37,835 --> 00:03:40,023
+e não da organização.
+
+39
+00:03:42,433 --> 00:03:46,993
+Na produção está a Rita, responsável pelas entradas.
+
+40
+00:03:48,667 --> 00:03:52,589
+Em vez de uma lista de mensagens
+soltas, vê um só incidente:
+
+41
+00:03:52,629 --> 00:03:55,847
+o Crowded juntou os reportes que falam do mesmo.
+
+42
+00:04:02,167 --> 00:04:06,648
+A Rita decide avisar o público.
+Descreve o que se passa,
+
+43
+00:04:06,688 --> 00:04:10,117
+e a inteligência artificial escreve um rascunho.
+
+44
+00:04:13,167 --> 00:04:20,277
+A última palavra é sempre dela. A Rita
+lê, corrige, e só depois aprova.
+
+45
+00:04:23,767 --> 00:04:28,717
+O alerta chega à Inês nesse momento:
+deve usar a Entrada Norte.
+
+46
+00:04:34,600 --> 00:04:38,970
+A seguir, a Rita publica a lotação
+e os tempos de fila.
+
+47
+00:04:43,400 --> 00:04:48,982
+No telemóvel, os valores mudam em direto,
+sempre com a fonte e a hora.
+
+48
+00:04:49,022 --> 00:04:52,930
+A Inês já não tem de adivinhar: sabe para onde ir.
+
+49
+00:04:54,900 --> 00:04:57,264
+Quando a entrada fica desimpedida,
+
+50
+00:04:57,304 --> 00:05:01,410
+a Rita resolve o incidente e marca
+o reporte da Inês como útil.
+
+51
+00:05:06,900 --> 00:05:11,220
+A Inês fica a saber que o que reportou
+ajudou quem lá estava.
+
+52
+00:05:14,500 --> 00:05:20,580
+Começa o concerto. Desta vez,
+a Inês soube de tudo a tempo.
+
+53
+00:05:20,870 --> 00:05:26,320
+O Miguel publicou uma vez, e a Rita decidiu
+com informação de quem lá estava.
+
+54
+00:05:27,767 --> 00:05:31,757
+Crowded. <i>Stay ahead of the crowd</i>.
