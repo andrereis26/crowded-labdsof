@@ -10,6 +10,7 @@ import 'package:crowded/data/events_api.dart';
 import 'package:crowded/data/models.dart';
 import 'package:crowded/data/notifications_api.dart';
 import 'package:crowded/screens/event/entry_code_screen.dart';
+import 'package:crowded/screens/event/event_widgets.dart';
 import 'package:crowded/screens/import/access_code_screen.dart';
 import 'package:crowded/screens/import/import_screen.dart';
 import 'package:crowded/ui/ui.dart';
@@ -674,14 +675,82 @@ void main() {
 
     await tester.tap(find.text('Data alterada'));
     await tester.pumpAndSettle();
-    expect(find.text('A Tempestade foi adiada'), findsOneWidget);
+    expect(find.text('A Tempestade: nova data'), findsOneWidget);
     expect(find.text('O teu bilhete continua válido'), findsOneWidget);
     expect(find.text('Reembolso, se não puderes ir'), findsOneWidget);
     expect(find.text('Sem alteração'), findsNWidgets(2));
   });
 
+  testWidgets('P1 names the new date above the tickets on a computer', (
+    tester,
+  ) async {
+    final store = await _pump(tester, size: _desktop);
+
+    final start = store.eventById('a-tempestade')!.start;
+    expect(
+      find.text(
+        'A Tempestade: nova data, '
+        '${formatWeekdayDate(start)} · ${formatTime(start)}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('says only that the schedule is new without the previous start', () {
+    final event = Event(
+      id: 'e-1',
+      name: 'Noites do Palácio',
+      venue: 'Jardim',
+      city: 'Porto',
+      start: _now,
+      art: const EventArt(Color(0xFF000000), Color(0xFF111111)),
+    );
+    expect(newStartTitle(event, from: null), 'Noites do Palácio: novo horário');
+  });
+
   group('P5–P6 events from Core', () {
     const page = '/event/${_FakeEventsApi.id}';
+
+    // Every change here starts from 31 October, 21:30 UTC.
+    for (final (what, type, start, heading) in [
+      ('a later date', 'POSTPONEMENT', '2026-11-07T21:30:00Z', 'nova data'),
+      ('an earlier date', 'TIME_CHANGE', '2026-10-30T21:30:00Z', 'nova data'),
+      ('a later hour', 'POSTPONEMENT', '2026-10-31T22:00:00Z', 'nova hora'),
+      ('an earlier hour', 'TIME_CHANGE', '2026-10-31T19:00:00Z', 'nova hora'),
+    ]) {
+      testWidgets('P7 names $what without saying it was postponed', (
+        tester,
+      ) async {
+        final events = _FakeEventsApi()
+          ..start = start
+          ..status = type == 'POSTPONEMENT' ? 'POSTPONED' : 'SCHEDULED'
+          ..history = [
+            _coreChange('c-start', type, {
+              'startDateTime': start,
+            }, at: '2026-10-02T09:05:00Z'),
+          ];
+        await _pump(tester, location: '$page/change/c-start', events: events);
+
+        expect(
+          find.text('Festival Margens do Douro: $heading'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('adiad'), findsNothing);
+
+        if (type == 'POSTPONEMENT') {
+          await tester.tap(find.text('Ver evento'));
+          await tester.pumpAndSettle();
+          final at = DateTime.parse(start).toLocal();
+          expect(
+            find.text(
+              'Festival Margens do Douro: $heading, '
+              '${formatWeekdayDate(at)} · ${formatTime(at)}',
+            ),
+            findsOneWidget,
+          );
+        }
+      });
+    }
 
     testWidgets('shows the current status and the changes, newest first', (
       tester,
@@ -1408,7 +1477,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.read, ['n-change']);
     expect(store.unreadCount, 1);
-    expect(find.text('A Tempestade foi adiada'), findsOneWidget);
+    expect(find.text('A Tempestade: nova data'), findsOneWidget);
     await tester.tap(find.text('Fechar').first);
     await tester.pumpAndSettle();
 
@@ -1482,7 +1551,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.read, ['n-new']);
       expect(store.banner, isNull);
-      expect(find.text('A Tempestade foi adiada'), findsOneWidget);
+      expect(find.text('A Tempestade: nova data'), findsOneWidget);
     });
 
     testWidgets('closes, and hides by itself after 8 seconds', (tester) async {

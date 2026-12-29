@@ -247,7 +247,7 @@ class _EventPageData {
         when event.status == EventStatus.postponed)
       AlertBanner(
         kind: AlertBannerKind.officialChange,
-        message: postponedMessage(event),
+        message: newStartMessage(event),
         origin: formatProvenance(change.source, now: now),
         onTap: () => context.push('/event/${event.id}/change/${change.id}'),
       ),

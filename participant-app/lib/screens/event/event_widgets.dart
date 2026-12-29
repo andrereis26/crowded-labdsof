@@ -340,7 +340,20 @@ String? changeSummary(Event event) {
   };
 }
 
-/// "A Tempestade foi adiada para SÁB 8 NOV · 21:30".
-String postponedMessage(Event event) =>
-    '${event.name} foi adiada para ${formatWeekdayDate(event.start)} · '
-    '${formatTime(event.start)}';
+/// "A Tempestade: nova data", or "nova hora" when the event stays on the same
+/// day. It holds for a later and an earlier start, and agrees with the word
+/// "data" or "hora" instead of the event's name, whose gender is unknown.
+String newStartTitle(Event event, {required DateTime? from, DateTime? to}) {
+  final what = switch (from) {
+    null => 'novo horário',
+    final from when isSameDay(from, to ?? event.start) => 'nova hora',
+    _ => 'nova data',
+  };
+  return '${event.name}: $what';
+}
+
+/// "A Tempestade: nova data, SÁB 8 NOV · 21:30": where the event's latest
+/// change of date leaves it now.
+String newStartMessage(Event event) =>
+    '${newStartTitle(event, from: event.latestDateChange?.previousStart)}, '
+    '${formatWeekdayDate(event.start)} · ${formatTime(event.start)}';

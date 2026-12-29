@@ -347,7 +347,7 @@ class _DesktopWallet extends StatelessWidget {
                   for (final ticket in changed)
                     AlertBanner(
                       kind: AlertBannerKind.officialChange,
-                      message: postponedMessage(ticket.event),
+                      message: newStartMessage(ticket.event),
                       origin: formatProvenance(
                         ticket.event.latestDateChange!.source,
                         now: now,
