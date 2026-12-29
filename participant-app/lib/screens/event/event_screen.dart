@@ -312,31 +312,46 @@ class _EventPageData {
         message: 'Voltam a aparecer quando tiveres rede.',
       );
     }
+    // On a computer the estimates have a panel of their own.
+    final estimates = isDesktopLayout(context) ? null : estimatesLink(context);
     final status = event.venueStatus;
     if (status == null) {
-      return MutedNotice(
+      final notice = MutedNotice(
         icon: Icons.people_outline,
-        title: 'Ainda sem informação do recinto',
+        // With estimates on the page there is some information from the venue,
+        // so the title says only what the organization has not published.
+        title: visibleEstimates.isEmpty
+            ? 'Ainda sem informação do recinto'
+            : 'Lotação e filas por publicar',
         message: event.alerts.isEmpty
             ? 'A organização ainda não publicou a lotação, as filas nem '
                   'alertas. Aparecem aqui assim que forem publicados.'
             : 'A organização ainda não publicou a lotação nem as filas. '
                   'Aparecem aqui assim que forem publicadas.',
       );
+      if (estimates == null) return notice;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          notice,
+          AppListGroup(children: [estimates]),
+        ],
+      );
     }
+    return LiveVenuePanel(status: status, now: now, footer: estimates);
+  }
+
+  /// Opens the participants' estimates (P14); null when there are none.
+  Widget? estimatesLink(BuildContext context) {
     final estimates = visibleEstimates;
-    return LiveVenuePanel(
-      status: status,
-      now: now,
-      footer: estimates.isEmpty || isDesktopLayout(context)
-          ? null
-          : AppListTile(
-              icon: Icons.people_outline,
-              iconColor: AppColors.ink,
-              title: 'Estimativas de participantes · ${estimates.length}',
-              subtitle: estimates.first.title,
-              onTap: () => context.push('/event/${event.id}/estimates'),
-            ),
+    if (estimates.isEmpty) return null;
+    return AppListTile(
+      icon: Icons.people_outline,
+      iconColor: AppColors.ink,
+      title: 'Estimativas de participantes · ${estimates.length}',
+      subtitle: estimates.first.title,
+      onTap: () => context.push('/event/${event.id}/estimates'),
     );
   }
 

@@ -86,8 +86,16 @@ Map<String, dynamic> _estimate({
 
 /// Two estimates a participant reads: a queue and a problem at the venue.
 /// The crowd one is hidden, because the organization published a crowd
-/// level that is still current.
+/// level that is still current, unless [published] is false.
 class _Events implements EventsApi {
+  _Events({this.published = true, this.estimated = true});
+
+  /// Whether the organization published anything about the venue.
+  final bool published;
+
+  /// Whether participants' reports made any estimate.
+  final bool estimated;
+
   @override
   Future<List<Survey>> surveys(String eventId) async => const [];
 
@@ -105,35 +113,38 @@ class _Events implements EventsApi {
         .toIso8601String(),
     'venue': {'name': 'Fontainhas', 'district': 'Porto'},
     'organization': {'id': 'o-1', 'name': 'Arraiais do Porto'},
-    'crowd': {
-      'level': 'MODERATE',
-      'provenance': {
-        ..._provenance(_now, type: 'ORGANIZATION'),
-        'staleAt': _now
-            .add(const Duration(minutes: 20))
-            .toUtc()
-            .toIso8601String(),
+    if (published)
+      'crowd': {
+        'level': 'MODERATE',
+        'provenance': {
+          ..._provenance(_now, type: 'ORGANIZATION'),
+          'staleAt': _now
+              .add(const Duration(minutes: 20))
+              .toUtc()
+              .toIso8601String(),
+        },
       },
-    },
     'estimates': [
-      _estimate(
-        category: 'QUEUE_LENGTH',
-        level: 'MEDIUM',
-        confirmedAt: _now.subtract(const Duration(minutes: 4)),
-        queuePoint: 'Porta C',
-        wait: 15,
-      ),
-      _estimate(
-        category: 'ON_SITE_PROBLEM',
-        level: 'HIGH',
-        confirmedAt: _now.subtract(const Duration(minutes: 9)),
-      ),
-      _estimate(
-        category: 'CROWD_LEVEL',
-        level: 'HIGH',
-        confirmedAt: _now.subtract(const Duration(minutes: 2)),
-        crowd: 'FULL',
-      ),
+      if (estimated) ...[
+        _estimate(
+          category: 'QUEUE_LENGTH',
+          level: 'MEDIUM',
+          confirmedAt: _now.subtract(const Duration(minutes: 4)),
+          queuePoint: 'Porta C',
+          wait: 15,
+        ),
+        _estimate(
+          category: 'ON_SITE_PROBLEM',
+          level: 'HIGH',
+          confirmedAt: _now.subtract(const Duration(minutes: 9)),
+        ),
+        _estimate(
+          category: 'CROWD_LEVEL',
+          level: 'HIGH',
+          confirmedAt: _now.subtract(const Duration(minutes: 2)),
+          crowd: 'FULL',
+        ),
+      ],
     ],
   })!;
 
@@ -161,14 +172,19 @@ class _QuietNotifications implements NotificationsApi {
   Stream<LiveEvent> live() => StreamController<LiveEvent>().stream;
 }
 
-Future<void> _open(WidgetTester tester, Size size, String location) async {
+Future<AppStore> _open(
+  WidgetTester tester,
+  Size size,
+  String location, {
+  _Events? events,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final store = AppStore(
     clock: () => _now,
     notifications: _QuietNotifications(),
-    events: _Events(),
+    events: events ?? _Events(),
     session: const AuthSession(
       accessToken: 'token',
       userId: 'u-1',
@@ -181,9 +197,33 @@ Future<void> _open(WidgetTester tester, Size size, String location) async {
   await store.refreshEvent(_event);
   await tester.pumpWidget(CrowdedApp(store: store, initialLocation: location));
   await tester.pumpAndSettle();
+  return store;
 }
 
 void main() {
+  testWidgets('P5 links the estimates once when the organization published', (
+    tester,
+  ) async {
+    await _open(tester, const Size(390, 844), '/event/$_event');
+
+    expect(find.text('Agora no recinto'), findsOneWidget);
+    expect(find.text('Estimativas de participantes · 2'), findsOneWidget);
+  });
+
+  testWidgets('P5 hides the estimates offline', (tester) async {
+    final store = await _open(
+      tester,
+      const Size(390, 844),
+      '/event/$_event',
+      events: _Events(published: false),
+    );
+    store.setOffline(true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lotação e filas'), findsOneWidget);
+    expect(find.textContaining('Estimativas de participantes'), findsNothing);
+  });
+
   for (final size in [const Size(390, 844), const Size(1440, 900)]) {
     testWidgets(
       'P5 meets the accessibility guidelines with estimates at $size',
@@ -194,6 +234,57 @@ void main() {
         semantics.dispose();
       },
     );
+
+    testWidgets('P5 shows the estimates before the organization publishes '
+        'anything at $size', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(
+        tester,
+        size,
+        '/event/$_event',
+        events: _Events(published: false),
+      );
+
+      expect(find.text('Lotação e filas por publicar'), findsOneWidget);
+      expect(
+        find.textContaining('A organização ainda não publicou a lotação'),
+        findsOneWidget,
+      );
+      expect(find.text('Agora no recinto'), findsNothing);
+      await _expectAccessible(tester);
+
+      // On a phone the estimates are behind a link; on a computer, a panel.
+      final label = find.textContaining('Estimativas de participantes');
+      expect(label, findsOneWidget);
+      if (size.width < 600) {
+        expect(find.text('Estimativas de participantes · 3'), findsOneWidget);
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        await tester.tap(label);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Fila na Porta C · 15 min'), findsOneWidget);
+      expect(find.text('Problema reportado no recinto'), findsOneWidget);
+      expect(
+        find.textContaining('Podem não refletir a realidade'),
+        findsWidgets,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('P5 keeps the plain notice without estimates at $size', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        size,
+        '/event/$_event',
+        events: _Events(published: false, estimated: false),
+      );
+
+      expect(find.text('Ainda sem informação do recinto'), findsOneWidget);
+      expect(find.textContaining('Estimativas de participantes'), findsNothing);
+    });
 
     testWidgets('P14 shows the estimates with their confidence in text and '
         'meets the accessibility guidelines at $size', (tester) async {
