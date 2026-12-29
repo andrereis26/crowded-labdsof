@@ -87,7 +87,7 @@ class _ComponentGalleryState extends State<ComponentGallery> {
                 ),
                 AlertBanner(
                   kind: AlertBannerKind.officialChange,
-                  message: 'A Tempestade foi adiada para SÁB 8 NOV · 21:30',
+                  message: 'A Tempestade: nova data, SÁB 8 NOV · 21:30',
                   origin: formatSource('organização', _ago(120)),
                 ),
                 AlertBanner(

@@ -7,6 +7,7 @@ import '../../utils/pt_format.dart';
 import '../shared/provenance_label.dart';
 import '../shared/shell.dart';
 import 'event_loading.dart';
+import 'event_widgets.dart';
 
 /// P7 · Detalhe da alteração oficial: what changed, what stayed the same and
 /// whether the ticket is still valid.
@@ -85,7 +86,9 @@ class _ChangeDetailScreenState extends State<ChangeDetailScreen>
               container: true,
               header: true,
               child: Text(
-                dateChanged ? '${event.name} foi adiada' : change.title,
+                dateChanged
+                    ? newStartTitle(event, from: from, to: to)
+                    : change.title,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.sheetTitle.copyWith(height: 1.15),
               ),
