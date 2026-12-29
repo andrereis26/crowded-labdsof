@@ -140,13 +140,15 @@ export function Panel({
   )
 }
 
-/** Round avatar with initials. */
+/** Round avatar with initials, or `icon` when there are none. */
 export function Avatar({
   initials,
+  icon: Icon,
   size = 36,
   className = 'bg-organization text-white',
 }: {
   initials: string
+  icon?: Icon
   size?: number
   className?: string
 }) {
@@ -156,7 +158,7 @@ export function Avatar({
       style={{ width: size, height: size, fontSize: size * 0.38 }}
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${className}`}
     >
-      {initials}
+      {initials || (Icon && <Icon size={size * 0.55} />)}
     </span>
   )
 }
@@ -206,7 +208,9 @@ export function PageHeader({
           {title}
         </h2>
         {description && (
-          <p className="mt-1 text-sm leading-[1.4] text-ink-secondary">{description}</p>
+          <p className="mt-1 text-sm leading-[1.4] wrap-anywhere text-ink-secondary">
+            {description}
+          </p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}

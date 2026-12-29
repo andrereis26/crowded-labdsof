@@ -5,10 +5,11 @@ import type { Confidence } from '../ui/components'
 import type { CrowdLevel } from '../ui/styles'
 import festivalImage from '../assets/festival-margens-2026.jpg'
 
-export const organization = {
-  name: 'Organização Margens',
-  initials: 'OM',
-  user: { name: 'Miguel Sousa', initials: 'MS', role: 'Coordenador de operações' },
+/** "MS" for "Miguel Sousa": the first letters of the first and last words. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/)
+  const ends = words.length > 1 ? [words[0], words[words.length - 1]] : words
+  return ends.map((word) => (Array.from(word)[0] ?? '').toUpperCase()).join('')
 }
 
 /** `draft` is an event still being created in O3, not yet sent to Core. */

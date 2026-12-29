@@ -6,6 +6,7 @@ import java.util.UUID;
 /**
  * The signed-in user, as the apps show it. The name is null for a participant.
  *
+ * @param organizationName null when the user belongs to no organization
  * @param locationConsentGranted null when the participant was never asked
  */
 public record AccountOverview(
@@ -14,4 +15,5 @@ public record AccountOverview(
     String name,
     Role role,
     UUID organizationId,
+    String organizationName,
     Boolean locationConsentGranted) {}

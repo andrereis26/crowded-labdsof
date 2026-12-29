@@ -181,6 +181,7 @@ describe('the session Core keeps in cookies', () => {
       userId: 'u-1',
       role: 'ADMINISTRATOR',
       organizationId: null,
+      profile: { name: 'Ana' },
     })
     expect(url).toBe('/api/me')
     expect(await httpAuthApi(answer(401, '')).currentSession()).toBeUndefined()
@@ -189,6 +190,15 @@ describe('the session Core keeps in cookies', () => {
     ).toBeUndefined()
     const offline: typeof fetch = () => Promise.reject(new TypeError('offline'))
     expect(await httpAuthApi(offline).currentSession()).toBeUndefined()
+  })
+
+  it('reads the names of the member and their organization, when Core has them', async () => {
+    const me = { ...signedIn.user, name: 'Rita Ferreira', organizationName: 'Ribeira Live' }
+    const profile = async (body: object) =>
+      (await httpAuthApi(answer(200, { ...me, ...body })).currentSession())?.profile
+
+    expect(await profile({})).toEqual({ name: 'Rita Ferreira', organizationName: 'Ribeira Live' })
+    expect(await profile({ name: null, organizationName: ' ' })).toEqual({})
   })
 
   it('refreshes the session and tells a concurrent refresh apart', async () => {

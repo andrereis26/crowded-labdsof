@@ -54,13 +54,34 @@ class AccountControllerTest {
   void saysWhetherTheParticipantGaveLocationConsent() throws Exception {
     when(service.current(USER))
         .thenReturn(
-            new AccountOverview(USER, "ana@crowded.test", null, Role.PARTICIPANT, null, true));
+            new AccountOverview(
+                USER, "ana@crowded.test", null, Role.PARTICIPANT, null, null, true));
 
     mockMvc
         .perform(asUser(get("/me")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.role").value("PARTICIPANT"))
         .andExpect(jsonPath("$.locationConsentGranted").value(true));
+  }
+
+  @Test
+  void namesTheMemberAndTheirOrganization() throws Exception {
+    when(service.current(USER))
+        .thenReturn(
+            new AccountOverview(
+                USER,
+                "rita@ribeira.pt",
+                "Rita",
+                Role.ORGANIZATION_MEMBER,
+                UUID.randomUUID(),
+                "Ribeira Live",
+                null));
+
+    mockMvc
+        .perform(asUser(get("/me")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Rita"))
+        .andExpect(jsonPath("$.organizationName").value("Ribeira Live"));
   }
 
   @Test

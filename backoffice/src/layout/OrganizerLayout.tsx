@@ -1,4 +1,5 @@
 import {
+  Building2,
   Calendar,
   ChartNoAxesColumn,
   ChevronDown,
@@ -6,10 +7,12 @@ import {
   Menu,
   MessageSquare,
   TriangleAlert,
+  User,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
-import { eventSubtitle, organization, statusTag, type OrgEvent } from '../data/organizer'
+import type { Profile } from '../data/auth'
+import { eventSubtitle, initialsOf, statusTag, type OrgEvent } from '../data/organizer'
 import { Avatar, EventThumb, Tag } from '../ui/components'
 import { usePageEnter } from '../ui/motion'
 import { usePageTitle } from '../ui/pageTitle'
@@ -25,6 +28,7 @@ export type OrganizerScope =
  * compact header and a tab bar. Focused pages (forms) hide the phone chrome
  * and show their own "Cancelar · Guardar" header. */
 export function OrganizerLayout({
+  profile,
   scope,
   focused,
   events,
@@ -35,6 +39,8 @@ export function OrganizerLayout({
   onSignOut,
   children,
 }: {
+  /** The names from Core; while they are unknown, the menu names no one. */
+  profile?: Profile
   scope: OrganizerScope
   focused: boolean
   events: OrgEvent[]
@@ -58,6 +64,15 @@ export function OrganizerLayout({
     { label: 'Alertas', to: '/organization/alerts', icon: Megaphone },
     { label: 'Pedidos', to: '/organization/requests', icon: MessageSquare },
   ]
+  const organization = {
+    name: profile?.organizationName ?? 'A tua organização',
+    initials: initialsOf(profile?.organizationName ?? ''),
+  }
+  const user = {
+    name: profile?.name ?? 'A tua conta',
+    initials: initialsOf(profile?.name ?? ''),
+    role: 'Membro da organização',
+  }
   const tag = currentEvent && statusTag[currentEvent.status]
 
   usePageTitle(scope.title)
@@ -67,12 +82,17 @@ export function OrganizerLayout({
       <Sidebar
         label="Organização"
         nav={nav}
-        user={organization.user}
+        user={user}
         onSignOut={onSignOut}
         identity={
           <>
-            <Avatar initials={organization.initials} size={30} />
-            <p className="min-w-0 flex-1 text-xs font-semibold text-white">{organization.name}</p>
+            <Avatar initials={organization.initials} icon={Building2} size={30} />
+            <p
+              title={organization.name}
+              className="line-clamp-2 min-w-0 flex-1 text-xs font-semibold wrap-anywhere text-white"
+            >
+              {organization.name}
+            </p>
             <ChevronDown size={16} className="text-sidebar-text" aria-hidden />
           </>
         }
@@ -104,7 +124,7 @@ export function OrganizerLayout({
         <header className="flex items-center gap-3 px-4 pt-4 lg:hidden">
           {scope.kind === 'organization' || !currentEvent || !tag ? (
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Avatar initials={organization.initials} size={30} />
+              <Avatar initials={organization.initials} icon={Building2} size={30} />
               <p className="min-w-0 truncate text-sm font-semibold">{organization.name}</p>
             </div>
           ) : (
@@ -119,7 +139,8 @@ export function OrganizerLayout({
             </div>
           )}
           <Avatar
-            initials={organization.user.initials}
+            initials={user.initials}
+            icon={User}
             size={34}
             className="bg-avatar text-primary"
           />
