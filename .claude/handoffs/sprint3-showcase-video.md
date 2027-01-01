@@ -1,6 +1,6 @@
 # Guião: versão longa do vídeo do Sprint 3 (*Sprint Showcase*)
 
-**Estado:** aprovado e ensaiado no sistema local a 1 de janeiro de 2027, com as imagens de `main`. As quatro cenas funcionam. Gravado e montado no mesmo dia (7:42), no *browser*.
+**Estado:** aprovado e ensaiado no sistema local a 1 de janeiro de 2027, com as imagens de `main`. As quatro cenas funcionam. Gravado e montado no mesmo dia, no *browser*, com mais duas cenas de falha da IA (8:26).
 
 ## Objetivo
 
@@ -8,7 +8,7 @@ O enunciado pede um vídeo, com 20 minutos no máximo, das funcionalidades desen
 
 O vídeo atual (`docs/presentations/Sprint3/sprint3-video-demo.mp4`, 5:34) deixa de fora seis funcionalidades do sprint. Este guião acrescenta quatro cenas que as mostram, dentro da mesma história. O vídeo atual fica como está, para o *pitch*.
 
-Resultado: `sprint3-video-showcase.mp4` e `.srt`, na mesma pasta, com **7:42**.
+Resultado: `sprint3-video-showcase.mp4` e `.srt`, na mesma pasta, com **8:26**.
 
 ## Onde entram as cenas
 
@@ -18,6 +18,8 @@ Os cortes caem em pausas da narração atual. Falta confirmar na imagem que cada
 |---|---|---|---|
 | A. Escolher o que se confirma | 0:59, antes de "Publica, e está pronto" | 0:30 | #78 |
 | B. Só o que interessa | 1:43, antes de "Chega o dia do festival" | 0:50 | #90, #62 |
+| E. A IA lê mal o bilhete | 1:44, antes da cena B | 0:21 | #20, #22, #138 |
+| F. A IA não responde | 4:34, antes de "A seguir, a Rita publica a lotação" | 0:22 | alertas com rascunho da IA |
 | C. Perguntar ao público | 4:54, antes de "Quando a entrada fica desimpedida" | 0:55 | #47 |
 | D. Os dados são de cada um | 5:13, antes do fecho animado | 0:45 | #26, #63 |
 
@@ -77,6 +79,32 @@ Nome da cena: **Sair**. Ecrã: primeiro a Inês, depois o Bruno, na app.
 
 Quem apaga a conta é o Bruno, porque a Inês ainda aparece no fecho.
 
+### E. A IA lê mal o bilhete (0:21)
+
+Nome da cena: **Ligar-se**. Ecrã: Bruno, app, com o bilhete ao lado.
+
+| Imagem | Narração |
+|---|---|
+| "Importar bilhete" > "Captura de ecrã ou foto" | E se a inteligência artificial ler mal o código? |
+| "Não conseguimos associar o bilhete a um evento" | O Crowded não adivinha: diz ao Bruno que não encontrou o evento. |
+| O código no bilhete e o campo, lado a lado; escreve "MARG-2026" | O código está impresso no bilhete. O Bruno escreve-o à mão. |
+| "Adicionaste o evento Festival Margens do Douro" | E o festival aparece nos eventos dele. |
+
+A app não mostra o código que a IA leu: o ecrã "Lido: … · sem evento" só existe nos dados de demonstração, porque a API não devolve esse código.
+
+### F. A IA não responde (0:22)
+
+Nome da cena: **Agir**. Ecrã: Rita, *backoffice*, e no fim a Inês, app.
+
+| Imagem | Narração |
+|---|---|
+| Descreve a situação e carrega em "Gerar rascunho com IA" | E se a inteligência artificial não responder? O alerta não fica à espera. |
+| "A IA não conseguiu gerar o rascunho"; a descrição já está na mensagem | O Crowded avisa a Rita, e guarda o que ela já escreveu. |
+| Completa a mensagem e carrega em "Enviar alerta" | A Rita completa a mensagem à mão, e envia. |
+| O aviso e o alerta na app da Inês | O aviso chega na mesma a quem está no festival. |
+
+As duas falhas foram provocadas: o Core local usou, em vez da Groq, um servidor de teste que devolve um código errado para o bilhete e um erro 503 para o rascunho. O resto é a aplicação real.
+
 ## O que não mostrar
 
 | Não mostres | Porquê | O que fazer |
@@ -97,7 +125,7 @@ Valem as regras, o estilo, a voz e a preparação de `.claude/handoffs/sprint3-d
 - **Cena D:** com a base de dados nova, porque o ecrã conta os eventos do Bruno (no ensaio eram 9, de demonstrações anteriores). Grava-a no fim de tudo, porque apagar a conta do Bruno não se desfaz. Para repetir, é preciso repor os dados locais.
 - **Sistema local no Windows:** usa `scripts/local/stack-up.ps1`. Com o `.sh` no Git Bash, o endereço `localhost:8080` mostra a página do nginx em vez da aplicação.
 - **Chaves:** sem `FCM_SERVICE_ACCOUNT`, mostra o aviso dentro da app e não lhe chames *push*. A IA não entra nestas cenas, mas sem `GROQ_API_KEY` o bilhete da Inês tem de entrar por outra via.
-- **Montar:** as legendas atuais estão gravadas na imagem. Corta o MP4 nos quatro pontos, insere as cenas e acerta os tempos do `.srt`.
+- **Montar:** as legendas atuais estão gravadas na imagem. Corta o MP4 nos pontos da tabela, insere as cenas e acerta os tempos do `.srt`.
 
 ### Se for preciso cortar
 
